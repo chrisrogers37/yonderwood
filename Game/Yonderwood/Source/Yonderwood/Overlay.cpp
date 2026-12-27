@@ -1,0 +1,355 @@
+#include "Evening.h"
+#include "Clay.h"
+#include "Glenoran.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Kismet/KismetSystemLibrary.h"
+using namespace Farm;
+namespace
+{
+FString YesNo(bool B){return B?TEXT("On"):TEXT("Off");}
+FString Number(double Value,const TCHAR* Unit){return FString::Printf(TEXT("%.2f %s"),Value,Unit);}
+constexpr int QuitIndex=24;
+}
+TArray<FString> AWalker::OptionsList()const
+{
+    const auto& P=Prefs;
+    int Today=int(Day.Hour/24)+1;
+    return {
+        TEXT("Return to the farm|Enter"),
+        TEXT("Walking pace|")+Number(P.Walk/100,TEXT("m/s")),
+        FString::Printf(TEXT("World clock  /  Enter resets|%g x"),P.Rate),
+        P.Preview<0?TEXT("Preview sky|Live"):FString::Printf(TEXT("Preview sky|%02d:00"),P.Preview),
+        FString::Printf(TEXT("Wait until  /  Enter|Day %d, %02d:00"),Today+int(P.JumpHour<=FMath::Fmod(Day.Hour,24.)),P.JumpHour),
+        TEXT("Navigation|")+FString(P.Map?TEXT("M  /  Farm sketch"):TEXT("Landmarks")),
+        TEXT("Interaction help|")+FString(P.Assist==0?TEXT("Off"):P.Assist==1?TEXT("Prompts"):TEXT("Highlight")),
+        TEXT("Fill watering can|")+Number(P.Fill,TEXT("s")),
+        TEXT("Pick berries|")+Number(P.Pick,TEXT("s")),
+        TEXT("Sprint stamina|")+YesNo(P.Stamina),
+        TEXT("Sprint drain|")+Number(P.Drain*100,TEXT("% / s")),
+        TEXT("Recovery|")+Number(P.Recovery*100,TEXT("% / s")),
+        TEXT("Show all overlays|")+YesNo(P.HUD),
+        TEXT("Stamina bar|")+YesNo(P.ShowEnergy),
+        TEXT("Action text|")+YesNo(P.Prompt),
+        TEXT("Target highlight|")+YesNo(P.Highlight),
+        TEXT("Road notice|")+YesNo(P.Road),
+        P.Interval?TEXT("Quiet between songs|")+Number(P.Interval,TEXT("min")):FString(TEXT("Quiet between songs|Ambience only")),
+        FString::Printf(TEXT("Sound volume|%.0f %%"),P.Volume*100),
+        FString::Printf(TEXT("Look sensitivity|%.0f %%"),P.Sensitivity*100/.13),
+        TEXT("Invert vertical look|")+YesNo(P.Invert),
+        TEXT("Interact key  /  Enter|")+(BindingKey?FString(TEXT("Press a key")):Binding(TEXT("Use"))),
+        TEXT("Restore defaults|Enter"),
+        TEXT("Restart evening|Enter"),
+        TEXT("Quit to desktop|Enter")
+    };
+}
+void AWalker::WaitUntil(int Hour)
+{
+    Day.Choice=Aim::None;
+    Day.SpeechTime=0;
+    Day.AdvanceTo(Garden::NextHour(Day.Hour,Hour));
+    Prefs.Preview=-1;
+    Weather();
+}
+void AWalker::Options(AHands* H)
+{
+    if(Menu==-1){Menu=0; return;}
+    if(BindingKey){
+        for(auto K:H->Pressed)
+        {
+            if(K==EKeys::Escape){BindingKey=false;return;}
+            bool Used=false;
+            for(auto& Pair:Prefs.Keys)if(Pair.Key!=TEXT("Use")&&Pair.Value.Contains(K))Used=true;
+            if(!Used&&K.IsValid()&&!K.IsMouseButton()&&K!=EKeys::Enter){
+                Prefs.Keys[TEXT("Use")]={K}; BindingKey=false;return;
+            }
+        }
+        return;
+    }
+    if(Action(H,TEXT("Menu"),true)){Menu=-1;return;}
+    // The shortcut is only active on the pause screen.
+    auto Morning=[&](){WaitUntil(Garden::Morning);Menu=-1;};
+    if(H->Tap(EKeys::N)){Morning();return;}
+    int Nav=H->Tap(EKeys::Down)-H->Tap(EKeys::Up);
+    Menu=(Menu+Nav+QuitIndex+1)%(QuitIndex+1);
+    int Diff=H->Tap(EKeys::Right)-H->Tap(EKeys::Left);
+    bool Apply=H->Tap(EKeys::Enter);
+    if(H->Click){
+        int W,Ht; H->GetViewportSize(W,Ht);
+        double Scale=FMath::Min(W/1280.,Ht/720.);
+        if(Scale<=0)return;
+        double X=(H->DownAt.X-W*.5)/Scale+640,Y=(H->DownAt.Y-Ht*.5)/Scale+360;
+        if(X>=225&&X<=529&&Y>=552&&Y<=588){Morning();return;}
+        int Row=FMath::FloorToInt((Y-145)/39.);
+        if(X<578||X>1060||Row<0||Row>=11)return;
+        Menu=FMath::Clamp(Menu-5,0,QuitIndex-10)+Row;
+        if(Menu==0||Menu==21)Apply=true;
+        else if(Menu>=22)return; // Require Enter for reset, restart and quit.
+        else if(X>984)Diff=1;
+        else if(X>919)Diff=-1;
+        else if(Menu==2||Menu==4)Apply=true;
+        else return;
+    }
+    if(!Diff&&!Apply)return;
+    if(!Diff)Diff=1;
+    auto& P=Prefs;
+    auto Change=[Diff](float& Val,float By,float Min,float Max) {Val=FMath::Clamp(Val+By*Diff,Min,Max);};
+    switch(Menu){
+        case 0: if(Apply)Menu=-1;break;
+        case 1: Change(P.Walk,20,60,280);break;
+        case 2: if(Apply)P.Rate=Defaults.Rate;else Change(P.Rate,3,0,96);break;
+        case 3: P.Preview=(P.Preview+1+Diff+25)%25-1;break;
+        case 4: if(Apply){ WaitUntil(P.JumpHour); return; }
+            P.JumpHour=(P.JumpHour+Diff+24)%24;break;
+        case 5:P.Map=!P.Map;break;
+        case 6:P.Assist=(P.Assist+Diff+3)%3;break;
+        case 7:Change(P.Fill,.25,.4,5);break;
+        case 8:Change(P.Pick,.1,.22,1.62);break;
+        case 9:P.Stamina=!P.Stamina;break;
+        case 10:Change(P.Drain,.02,.02,.5);break;
+        case 11:Change(P.Recovery,.02,.02,.5);break;
+        case 12:P.HUD=!P.HUD;break;
+        case 13:P.ShowEnergy=!P.ShowEnergy;break;
+        case 14:P.Prompt=!P.Prompt;break;
+        case 15:P.Highlight=!P.Highlight;break;
+        case 16:P.Road=!P.Road;break;
+        case 17:Change(P.Interval,.25,0,8);
+            if(Day.SongTime<=0)Day.SongIn=60*P.Interval;
+            if(P.Interval==0)Day.SongTime=0;
+            break;
+        case 18:Change(P.Volume,.1,0,1); if(P.Volume<.01)P.Volume=0;break;
+        case 19:Change(P.Sensitivity,.02,.03,.39);break;
+        case 20:P.Invert=!P.Invert;break;
+        case 21:if(Apply)BindingKey=true;break;
+        case 22:if(Apply){Prefs=Defaults;if(!Day.SongTime)Day.SongIn=60*Prefs.Interval;}break;
+        case 23:if(Apply)ResetEvening();break;
+        case 24:if(Apply)UKismetSystemLibrary::QuitGame(this,H,EQuitPreference::Quit,false);break;
+    }
+    Weather();
+}
+void AFarmHUD::DrawHUD()
+{
+    Super::DrawHUD();
+    auto* W=Cast<AWalker>(GetOwningPawn());
+    if(!W||!Canvas)return;
+    const auto& P=W->Prefs;
+    const auto& D=W->Day;
+    float Width=Canvas->SizeX,Height=Canvas->SizeY;
+    float S=FMath::Min(Width/1280,Height/720);
+    auto Ink=Dye(0x142620),Paper=Dye(0xffefce),Gold=Dye(0xf3ba68),Ash=Dye(0xb3c1b4);
+    auto Rect=[&](float X,float Y,float A,float B,Color C){
+        DrawRect(C,(Width-1280*S)*.5+X*S,(Height-720*S)*.5+Y*S,A*S,B*S);
+    };
+    auto Text=[&](const FString& Label,float X,float Y,Color C,float Scale=1.f,int Align=0){
+        UFont* Font=GEngine->GetMediumFont();float A=0,B=0;
+        GetTextSize(Label,A,B,Font,S*Scale);
+        DrawText(Label,C,(Width-1280*S)*.5+X*S-Align*A*.5,(Height-720*S)*.5+Y*S,Font,S*Scale);
+    };
+    if(W->Menu>=0)
+    {
+        DrawRect({.004,.012,.012,.58},0,0,Width,Height);
+        Rect(189,60,902,600,Ink); Rect(190,60,901,3,Gold);
+        Text(TEXT("Y O N D E R W O O D"),234,104,Gold,1.04);
+        Text(TEXT("A day on the farm"),232,140,Paper,1.88);
+        int Minutes=int(D.Hour*60)%1440;
+        Text(FString::Printf(TEXT("Day %d    /    %02d:%02d"),int(D.Hour/24)+1,Minutes/60,Minutes%60),235,198,Ash,1.14);
+        TArray<FString> Keys={TEXT("WASD  or  arrows     Move"),TEXT("Drag to look   /   Release pointer"),TEXT("R    Walk or run"),TEXT("Shift    Sprint"),TEXT("Space    Jump      C    Crouch"),
+            W->Binding(TEXT("Use"))+TEXT("  or click    Interact"),TEXT("Q    Check pack       B    Lunch"),TEXT("H    Hide or restore overlays"),TEXT("Esc  or  Tab    Resume")};
+        for(int I=0;I<Keys.Num();++I)Text(Keys[I],235,261+I*33,Ash,1.07);
+        Rect(225,552,304,36,Dye(0x344a39));
+        Text(TEXT("N    Wait until morning  /  07:00"),235,561,Gold,1.06);
+        Text(W->Version,235,605,Gold,.95);
+        Rect(554,104,1,516,Dye(0x52604b));
+        int Menu=W->Menu;
+        auto Rows=W->OptionsList();
+        int First=FMath::Clamp(Menu-5,0,Rows.Num()-11);
+        Text(FString::Printf(TEXT("PLAYTEST     /     %02d   of   %d"),Menu+1,Rows.Num()),590,107,Gold,1.);
+        for(int I=First;I<First+11;++I)
+        {
+            float Y=154+39*(I-First);
+            FString Left,Right;Rows[I].Split(TEXT("|"),&Left,&Right);
+            if(I==Menu)Rect(578,Y-9,483,37,Gold);
+            Text(Left,591,Y,I==Menu?Ink:Paper,1.1);
+            bool Adjust=I>0&&I<21;
+            Text(Right,Adjust?907:1045,Y,I==Menu?Ink:Ash,1.,2);
+            if(Adjust){
+                Text(TEXT("-"),952,Y-3,I==Menu?Ink:Gold,1.22,1);
+                Text(TEXT("+"),1017,Y-3,I==Menu?Ink:Gold,1.22,1);
+            }
+        }
+        Text(TEXT("Up / down    Choose      Left / right    Adjust"),590,594,Ash,1.);
+        return;
+    }
+    if(!P.HUD)return;
+    if(W->Sketch)
+    {
+        DrawRect({.01,.02,.01,.55},0,0,Width,Height);
+        Rect(192,47,896,626,Dye(0xe4d7b5));
+        auto Screen=[&](Point Q){return FVector2D(Width*.5+Q.Y*.024*S,Height*.5-(Q.X+3600)*.024*S);};
+        auto Dot=[&](Point Q,float R,Color C){
+            auto B=Screen(Q);DrawRect(C,B.X-S*R/2,B.Y-S*R/2,R*S,R*S);
+        };
+        for(auto& Trail:W->Map.Trails)for(int I=1;I<Trail.Num();++I)
+        {
+            auto A=Screen(Trail[I-1]),B=Screen(Trail[I]);DrawLine(A.X,A.Y,B.X,B.Y,Dye(0x75543a),2*S);
+        }
+        for(int Y=-7800;Y<7700;Y+=90)Dot({Valley::Stream(Y),double(Y)},6,Dye(0x569897));
+        for(int Y=5250;Y<10100;Y+=85)for(int X=1500;X<4600;X+=85)if(Valley::Lake({double(X),double(Y)})<0)Dot({double(X),double(Y)},4,Dye(0x579491));
+        // The well is where the market path forks off the village road.
+        for(int X=-15500;X<=-11500;X+=90)
+            Dot({double(X),Glenoran::Bank(X)+360},8,Dye(0x569897));
+        Dot({-13880,-74},10,Ink);
+        Dot({-13880,-74},5,Paper);
+        Text(TEXT("FARM   /   footpaths"),228,76,Ink,1.4);
+        Text(TEXT("Cottage"),536,251,Ink,1.05,1);
+        Text(TEXT("High trail"),615,124,Ink,1.05,1);
+        Text(TEXT("Lake"),827,187,Paper,1.,1);
+        Text(TEXT("Bridge"),632,413,Ink,1.);
+        Text(TEXT("Well"),592,574,Ink,1.);
+        Text(TEXT("Village"),651,619,Ink,1.);
+        Text(TEXT("River"),756,589,Ink,1.);
+        Text(TEXT("Potter"),519,610,Ink,1.);
+        Text(TEXT("Mill"),674,369,Ink,1.);
+        Text(TEXT("M   /   Close"),1038,621,Ink,1.,2);
+        Dot(XY(W->Position),16,Paper);Dot(XY(W->Position),10,Dye(0xa03424));
+        return;
+    }
+    if(P.ShowEnergy&&P.Stamina&&D.StaminaFade>.01){
+        Ink.A=D.StaminaFade;Gold.A=D.StaminaFade;
+        Rect(532,663,216,9,Ink);Rect(535,666,210*D.Breath,3,Gold);
+        Ink.A=Gold.A=1;
+    }
+    if(P.Preview>=0){Rect(1032,42,194,34,Ink);Text(FString::Printf(TEXT("Sky preview   %02d:00"),P.Preview),1129,51,Paper,1.,1);}
+    if(P.Road&&D.Notice){
+        Rect(405,88,470,42,Ink); Text(TEXT("The road beyond the village is still closed."),640,100,Paper,1.09,1);
+    }
+    float PackY=47;
+    if(D.Inspect>0){
+        auto Item=[&](const FString& Title,const FString& Note=FString()){
+            const float Height=Note.IsEmpty()?42:65;
+            Rect(48,PackY,289,Height,Ink);
+            Text(Title,64,PackY+10,Paper,1.04);
+            if(!Note.IsEmpty())Text(Note,64,PackY+35,Gold);
+            PackY+=Height+8;
+        };
+        if(D.Trip.HasJar())Item(TEXT("Borrowed jar"),TEXT("Right at the jug in the village"));
+        if(D.Trip.Flowers())Item(TEXT("Flowers for Etta"),TEXT("For the vase on the porch"));
+        if(D.Plot.Bunches>0)
+            Item(FString::Printf(TEXT("Harvest    %d %s"),D.Plot.Bunches,D.Plot.Bunches==1?TEXT("bunch"):TEXT("bunches")),TEXT("For the pot by the fire"));
+        if(D.Jam.Holding())Item(TEXT("Wild berries"),D.Jam.Packed()||D.Jam.Ready()?TEXT("For the next batch"):TEXT("For Granny's pantry dish"));
+        if(D.Jam.Packed())Item(TEXT("Berry jam"),D.Meal.Packed()?TEXT("For the heel of bread"):TEXT("For my next lunch"));
+        if(D.Memory.Kept())Item(TEXT("Seeds in Granny's linen bag"));
+    }
+    const bool Prompt=D.Choice!=Aim::None;
+    const bool Speaking=D.Looking==Aim::Crock||D.Looking==Aim::Potter||D.Looking==Aim::Fergus||D.Looking==Aim::Greet||D.Looking==Aim::None;
+    if(Prompt||(Speaking&&D.SpeechTime>0)){
+        const float Top=Prompt?535:578;
+        Rect(284,Top,712,Prompt?151:84,Ink);
+        Rect(284,Top,4,Prompt?151:84,Gold);
+        Text(D.Speaker,309,Top+12,Gold,1.05);
+        Text(D.Words,309,Top+40,Paper,1.09);
+        if(Prompt){
+            const bool Taking=D.Choice==Aim::Crock;
+            Rect(309,626,324,45,Gold);
+            Rect(647,626,324,45,Dye(0x375046));
+            Text(W->Binding(TEXT("Use"))+(Taking?TEXT("    Take the jar"):TEXT("    Give the jar back")),471,639,Ink,1.07,1);
+            Text(W->Binding(TEXT("Lunch"))+TEXT("    Another time"),809,639,Paper,1.07,1);
+        }
+        return;
+    }
+    if(!P.Assist)return;
+    if(D.Home.Resting()){
+        if(P.Prompt&&D.Home.Sitting&&D.Home.Seat==1.){
+            Rect(1032,638,196,40,Ink);
+            Text(W->Binding(TEXT("Use"))+TEXT("    Stand up"),1130,648,Paper,1.,1);
+        }
+        return;
+    }
+    if(D.Dinner.Seated){
+        if(P.Prompt&&D.Dinner.Blend==1.){
+            Rect(1032,638,196,40,Ink);
+            Text(W->Binding(TEXT("Use"))+TEXT("    Stand up"),1130,648,Paper,1.,1);
+            if(D.Dinner.Elapsed>2.1&&D.Dinner.Elapsed<Supper::Duration){
+                Rect(325,43,630,44,Ink);
+                Text(D.Dinner.FromGarden()?TEXT("She nods. We'll plant those again."):
+                    TEXT("She still saves the crust for me."),640,55,Paper,1.04,1);
+            }
+        }
+        return;
+    }
+    if(P.Prompt&&D.Meal.Packed()&&(D.ParcelLift>0||D.Inspect>0)){
+        const float Y=PackY;
+        Rect(48,Y,293,65,Ink);
+        Text(TEXT("Bread and hard cheese"),64,Y+9,Paper,1.08);
+        Text(W->Binding(TEXT("Lunch"))+TEXT("    Unwrap outside"),64,Y+35,Gold);
+    }
+    bool Low=D.Looking==Aim::Pat||D.Meal.InHands()||D.Find(1)>=0||D.Inspect>0||
+        D.Ewe.Holding!=Supply::None||D.ParcelLift>0;
+    float Y=Low?38:555;
+    if(P.Prompt&&D.HintTime>0){
+        float Top=Low?Y:591;
+        Rect(350,Top,580,44,Ink);Text(D.Hint,640,Top+12,Paper,1.04,1);
+        return;
+    }
+    if(D.Looking==Aim::None||D.Looking==Aim::Occupied)return;
+    if(D.Looking==Aim::Fergus&&!D.Mill.Ready())return;
+    if(IsRoadObject(D.Looking)&&(D.Touch>0||!D.Road.CanUse(D.Looking)))return;
+    if(IsFarmObject(D.Looking)&&(D.Touch>0||!D.Yard.CanUse(D.Looking)))return;
+    if(IsCottageObject(D.Looking)&&(D.Touch>0||!D.Home.Available()))return;
+    if(D.Looking==Aim::Lavender&&!D.Home.CanBrush())return;
+    if(D.Looking==Aim::Bench&&(D.Crouched||D.Moving))return;
+    if(P.Highlight&&P.Assist==2&&D.Looking!=Aim::Eat)
+    {
+        auto Spot=Project(D.Target);
+        if(Spot.Z>0)DrawLine(Spot.X-15*S,Spot.Y,Spot.X+15*S,Spot.Y,Gold,3*S);
+    }
+    if(!P.Prompt)return;
+    FString Verb;
+    switch(D.Looking){
+        case Aim::Crock:Verb=D.Trip.Available()?TEXT("Look at the borrowed jar"):
+            D.Trip.Flowers()?TEXT("Put flowers in the vase"):D.Trip.Home()?TEXT("Smell the flowers"):TEXT("Look at the vase");break;
+        case Aim::Rustle:Verb=TEXT("Tap the hollow log");break;
+        case Aim::Chimes:Verb=TEXT("Brush the clay chimes");break;
+        case Aim::Scales:Verb=TEXT("Tip the apple scales");break;
+        case Aim::Well:Verb=TEXT("Turn the well crank");break;
+        case Aim::Boat:Verb=TEXT("Launch the reed boat");break;
+        case Aim::Spinner:Verb=TEXT("Spin the little bird");break;
+        case Aim::Bell:Verb=TEXT("Ring the yard bell");break;
+        case Aim::Stone:Verb=TEXT("Flick a pebble");break;
+        case Aim::Badge:Verb=TEXT("Turn the sheep sign");break;
+        case Aim::Hollow:Verb=D.Yard.Open?TEXT("Close the little door"):TEXT("Open the little door");break;
+        case Aim::Lantern:Verb=D.Home.Lit?TEXT("Shade the lantern"):TEXT("Open the lantern hood");break;
+        case Aim::Workbox:Verb=D.Home.TinOpen?TEXT("Close the sewing tin"):TEXT("Open the sewing tin");break;
+        case Aim::Lavender:Verb=TEXT("Brush the lavender");break;
+        case Aim::Bench:Verb=TEXT("Sit a while");break;
+        case Aim::Fergus:Verb=TEXT("Talk to Fergus");break;
+        case Aim::Potter:Verb=TEXT("Talk to the potter");break;
+        case Aim::Join:Verb=D.Dinner.Served()?TEXT("Sit with Granny"):TEXT("Join Granny for supper");break;
+        case Aim::Seeds:Verb=TEXT("Take the seeds she saved");break;
+        case Aim::Parcel:Verb=TEXT("Take the lunch she packed");break;
+        case Aim::Eat:Verb=TEXT("Eat lunch       ")+W->Binding(TEXT("Lunch"))+TEXT("  /  Wrap up");break;
+        case Aim::Lake:Verb=TEXT("Hold to fill the can");break;
+        case Aim::Door:Verb=D.DoorOpen?TEXT("Close the door"):TEXT("Open the door");break;
+        case Aim::Greet:Verb=TEXT("Greet Granny");break;
+        case Aim::Pat:Verb=D.Ewe.Holding==Supply::Blanket?TEXT("Tuck her in"):
+            D.Ewe.Holding==Supply::Hay?TEXT("Offer the hay"):TEXT("Stroke the sheep");break;
+        case Aim::Hay:Verb=D.Ewe.Fed?TEXT("Check the rack"):D.Ewe.Holding==Supply::Hay?TEXT("Put the hay back"):TEXT("Take some hay");break;
+        case Aim::Blanket:Verb=D.Ewe.Warm?TEXT("Check the rail"):D.Ewe.Holding==Supply::Blanket?TEXT("Fold it back up"):TEXT("Take the blanket");break;
+        case Aim::Garden:Verb=W->GardenPrompt();break;
+        case Aim::Pot:Verb=D.Plot.Bunches?TEXT("Add vegetables to soup"):TEXT("Smell the soup");break;
+        case Aim::Post:Verb=TEXT("Trace the height marks");break;
+        case Aim::Barn:Verb=TEXT("Check the barn latch");break;
+        case Aim::Table:Verb=TEXT("Check the table");break;
+        case Aim::Berries:Verb=D.Jam.CanPick()?TEXT("Pick berries"):TEXT("Check the basket");break;
+        case Aim::Pantry:
+            Verb=D.Jam.Ready()?TEXT("Pack the berry jam"):D.Jam.Waiting()?TEXT("Check the berries"):
+                D.Jam.Packed()?TEXT("Check the pantry"):D.Jam.Holding()?TEXT("Leave berries for Granny"):TEXT("Look at the berry dish");
+            break;
+        case Aim::Shelf:Verb=D.Find(1)<0?TEXT("Take a bowl"):TEXT("Return the bowl");break;
+        default:Verb=TEXT("Set this place");break;
+    }
+    Rect(439,Y,402,46,Ink);Rect(450,Y+8,97,29,Gold);
+    Text(W->Binding(TEXT("Use"))+TEXT(" / Click"),498,Y+13,Ink,.98,1);
+    Text(Verb,565,Y+13,Paper,1.1);
+    if(D.Doing!=Aim::None)Rect(440,Y+43,400*D.Contact/D.TargetTime,3,Gold);
+}

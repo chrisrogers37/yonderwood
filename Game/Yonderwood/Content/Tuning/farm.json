@@ -1,0 +1,109 @@
+{
+  "build": "living-01",
+  "propY": 135.0,
+  "seed": 61226,
+  "steps": [
+    -500,
+    -2984
+  ],
+  "berry": [
+    2125,
+    -8688
+  ],
+  "stray": [
+    -3380,
+    -4450
+  ],
+  "gate": [
+    -665,
+    -215
+  ],
+  "bridge": [
+    -5344,
+    -1016
+  ],
+  "shelf": [
+    -215,
+    -2570,
+    154
+  ],
+  "places": [
+    [
+      -118,
+      -2750,
+      103
+    ],
+    [
+      0,
+      -2750,
+      103
+    ]
+  ],
+  "chair": [
+    83,
+    -2750
+  ],
+  "mending": [
+    -178,
+    -3260
+  ],
+  "walk": 140,
+  "run": 328,
+  "sprint": 545,
+  "clock": 12,
+  "startHour": 16.7,
+  "drain": 0.14,
+  "recovery": 0.2,
+  "fill": 1.65,
+  "pick": 0.52,
+  "keys": {
+    "Forward": [
+      "W",
+      "Up"
+    ],
+    "Back": [
+      "S",
+      "Down"
+    ],
+    "Left": [
+      "A",
+      "Left"
+    ],
+    "Right": [
+      "D",
+      "Right"
+    ],
+    "Sprint": [
+      "LeftShift",
+      "RightShift"
+    ],
+    "Run": [
+      "R"
+    ],
+    "Crouch": [
+      "C"
+    ],
+    "Jump": [
+      "SpaceBar"
+    ],
+    "Use": [
+      "E"
+    ],
+    "Lunch": [
+      "B"
+    ],
+    "Inspect": [
+      "Q"
+    ],
+    "Menu": [
+      "Escape",
+      "Tab"
+    ],
+    "Map": [
+      "M"
+    ],
+    "Hide": [
+      "H"
+    ]
+  }
+}

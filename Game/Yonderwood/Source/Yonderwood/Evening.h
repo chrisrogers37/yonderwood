@@ -1,0 +1,241 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/HUD.h"
+#include "Life.h"
+#include "Arms.h"
+#include "Evening.generated.h"
+namespace Farm { struct Clay; }
+UCLASS()
+class AEvening : public AGameModeBase
+{
+    GENERATED_BODY()
+public:
+    AEvening();
+};
+
+UCLASS()
+class AHands : public APlayerController
+{
+    GENERATED_BODY()
+public:
+    virtual void BeginPlay() override;
+    void PointerMode(bool InMenu);
+    void ClearPointer();
+    bool Click=false, Drag=false, InOverlay=false, ScriptLook=false, LostWindow=false;
+    double DragLength=0;
+    FVector2D DownAt=FVector2D(-1,-1);
+    virtual bool InputKey(const FInputKeyEventArgs& Args) override;
+    virtual void FlushPressedKeys() override;
+    TSet<FKey> Held, Pressed;
+    FVector2D Delta = FVector2D::ZeroVector;
+    bool Down(FKey K) const { return Held.Contains(K); }
+    bool Tap(FKey K) const { return Pressed.Contains(K); }
+};
+
+UCLASS()
+class AFarmHUD : public AHUD
+{
+    GENERATED_BODY()
+public:
+    virtual void DrawHUD() override;
+};
+
+UCLASS()
+class AWalker : public APawn
+{
+    GENERATED_BODY()
+public:
+    AWalker();
+    virtual void BeginPlay() override;
+    virtual void Tick(float Delta) override;
+    void Play(float Dt,AHands* Hands);
+    void SetUp();
+    void ResetEvening();
+    void Landscape();
+    void Cottage();
+    void Grove();
+    void Lakeside();
+    void LayTable();
+    void ShowSupper();
+    void SeatPlayer(AHands* Hands,float Dt);
+    void PrepareShelf();
+    void ShowShelf();
+    static FVector PantrySpot(){return {162,-2984,126};}
+    void PrepareLunch();
+    void ShowLunch(double Bob);
+    bool LunchAction(AHands* Hands,bool Activate);
+    static FVector WindowParcel(){return {-380,-3243,123};}
+    static FVector WindowSeeds(){return WindowParcel()+FVector(5,33,-6);}
+    void Pasture();
+    void DressPaddock();
+    void PoseSheep(float Dt);
+    TArray<Farm::Point> FlowerBanks;
+    bool BeyondBanks=false;
+    int Butterflies=0,Fireflies=0;
+    void Woodland();
+    void KilnHouse();
+    void Village();
+    void Riverside();
+    void ShowRiver();
+    void Wayfinding();
+    double RiverLevel=0;
+    void Watermill();
+    void PrepareMillWheel();
+    void ShowMillWheel();
+    void PrepareFergus();
+    void ShowFergus();
+    static FVector FergusSpot(){return {-4630,990,-241};}
+    void PreparePotter();
+    void ShowPotter();
+    void PrepareErrand();
+    void ShowErrand();
+    bool InspectGift() const;
+    void VisitLine(const TCHAR* Speaker,const FString& Words);
+    void Talk(Farm::Aim Target);
+    bool AnswerVisit(AHands* Hands,bool Press);
+    static FVector CrockSpot(){return {-514,-3103,117};}
+    // Anchor the kiln, character, collision, pottery and dialogue to the same yard.
+    static FVector PotterYard(){return {-14350,-2380,-560};}
+    static FVector PotterSpot(){return PotterYard()+FVector(0,0,113);}
+    void Flutter(float Light);
+    void Barn();
+    void PlantGarden();
+    void ShowGarden();
+    void ShowBasket(bool Visible,double Bob);
+    void TendRow();
+    FString GardenPrompt() const;
+    Farm::Crop Displayed[Farm::Garden::Rows]{};
+    bool GardenReady=false;
+    void WaitUntil(int Hour);
+    void Horizon(float Light);
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> Sky;
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> Stars;
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> StreamLines;
+    void CastAndProps();
+    Farm::HandPose Poses[2];
+    UPROPERTY() TArray<TObjectPtr<class UProceduralMeshComponent>> ArmMeshes;
+    void MakeArms();
+    void PlaceArms();
+    void Present(float Dt);
+    void Weather();
+    void UpdateAudio(float Dt);
+    void SetupAudio();
+    void Interact(AHands* H,float Dt,bool Press,bool Held);
+    void Doorway();
+    void HomeDetails();
+    void ShowLantern();
+    void ShowLavender();
+    void PrepareWorkbox();
+    void ShowWorkbox();
+    void GardenBench();
+    void GardenSpinner();
+    void ShowSpinner();
+    void ShowBell();
+    void BridgeStones();
+    void ShowStones();
+    void PaddockBadge();
+    void ShowBadge();
+    void OakHollow();
+    void ShowHollow();
+    void HerbBorder();
+    void MouseLog();
+    void ShowMouseLog();
+    void RoadChimes();
+    void ShowChimes();
+    void FruitScales();
+    void ShowScales();
+    void ShowWell();
+    void ReedBoat();
+    void ShowBoat();
+    void MarketCart();
+    void WaysideDetails();
+    void PrepareBaker();
+    void ShowBaker();
+    void PrepareKingfisher();
+    void ShowKingfisher();
+    void ForestLife();
+    void ForestLight(float Light);
+    void DressTrunk(Farm::Clay& Wood,Farm::Clay& LeavesMesh,Farm::Point Base,double Height,bool Deciduous);
+    void ShowForestLife(float Dt);
+    void BankLife();
+    void ShowBankLife();
+    void ShowChimneys();
+    void MarketBreeze();
+    void ShowMarketBreeze();
+    UPROPERTY() TArray<TObjectPtr<USceneComponent>> MarketFlags;
+    UPROPERTY() TArray<TObjectPtr<USceneComponent>> MarketLeaves;
+    void StreetLife(float Dt);
+    Farm::PassingVisit BakerVisit,PoolVisit;
+    double BakerLook=0,BakerWork=0,BirdFlight=-1,FlockAge=-1;
+    static FVector BakerSpot(){return {-13128,300,-408};}
+    static FVector PerchSpot(){return {-13756,3820,-544};}
+    static FVector MouseSpot(){return Farm::Valley::At({-8400,-882},78);}
+    static FVector ChimeSpot(){return Farm::Valley::At({-10460,300},134);}
+    static FVector ScaleSpot(){return {-12755,-1222,-444};}
+    static FVector WellSpot(){return {-13751,-74,-438};}
+    static FVector BoatSpot();
+    static FVector SpinnerSpot(){return Farm::Valley::At({-700,-2720},133);}
+    static FVector BellSpot(){return Farm::Valley::At({942,-1210})+FVector(-389,219,142);}
+    static FVector StoneSpot(){return Farm::Valley::At({-5019,-882},99);}
+    static FVector BadgeSpot(){return Farm::Valley::At({-665,-75},142);}
+    static FVector HollowSpot(){return Farm::Valley::At({-3460,-5380})+FVector(0,86,79);}
+    void RestOutside(AHands* Hands,float Dt);
+    static FVector LanternSpot(){return {-511,-2880,191};}
+    static FVector WorkboxSpot(){return {-286,-3351,107};}
+    static FVector LavenderSpot(){return {211,-3186,204};}
+    static FVector BenchSpot(){return Farm::Valley::At({-872,-3360},48);}
+    void CottageSound(Farm::Aim Item);
+    void DressGran();
+    void UpdateDoor(float Dt);
+    double DoorGap(Farm::Point P,double Open)const;
+    void MovePlayer(float Dt,AHands* H);
+    void Company(float Dt);
+    void Options(AHands* H);
+    void Rehearse(AHands* Hands);
+    void RecordSession() const;
+    TSharedRef<FJsonObject> Snapshot() const;
+    bool Action(AHands* H,const TCHAR* Bind,bool Tap=false) const;
+    FString Binding(const TCHAR* Bind)const;
+    UPROPERTY() TObjectPtr<class UCameraComponent> Eye;
+    UPROPERTY() TObjectPtr<UMaterialInterface> Earth;
+    UPROPERTY() TObjectPtr<UMaterialInterface> Glow;
+    UPROPERTY() TObjectPtr<UMaterialInterface> Leaves;
+    UPROPERTY() TObjectPtr<USceneComponent> Land;
+    UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Lit;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Wind;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Grain;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Flow;
+    UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Pool;
+    UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Handwork;
+    UPROPERTY() TObjectPtr<class UDirectionalLightComponent> Sun;
+    UPROPERTY() TObjectPtr<class UExponentialHeightFogComponent> Fog;
+    UPROPERTY() TObjectPtr<class UPointLightComponent> Fire;
+    UPROPERTY() TMap<FName,TObjectPtr<USceneComponent>> Parts;
+    UPROPERTY() TArray<TObjectPtr<class UAudioComponent>> Sounds;
+    UPROPERTY() TObjectPtr<class UAudioComponent> CottageVoice;
+    float CottageVoiceLeft=0;
+    float MarketGain=0,ForestGain=0;
+    UPROPERTY() TArray<TObjectPtr<class USoundWaveProcedural>> Waves;
+    TArray<TArray<uint8>> Samples;
+    TArray<int32> Cursors;
+    Farm::Controls Prefs,Defaults;
+    Farm::Valley Map;
+    Farm::Life Day;
+    float StartHour=0,LastLight=-100,LastLog=0,Angle=0;
+    int Menu=-1;
+    bool Sketch=false,BindingKey=false;
+    TArray<FString> OptionsList() const;
+    FString Version,TestDir;
+    TArray<FString> Commands;
+    TArray<float> FrameMs;
+    double LastPlayMs=0,LastPresentMs=0;
+    double Wait=0,Elapsed=0,LastFrame=0,Walked=0;
+    int32 NextCommand=0, Blocked=0;
+    double Stalled=0,BestDistance=1.e10;
+    bool WaitingForFrame=false;
+    FVector Position=FVector(-500,-2984,0);
+    double Heading=180,Tilt=-7,PostY=0;
+};

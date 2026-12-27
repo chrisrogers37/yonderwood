@@ -1,0 +1,348 @@
+#!/usr/bin/env python3
+"""Validate, report and promote one immutable Mac app. All evidence stays local."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import subprocess as sp
+import sys
+import tempfile
+import time
+
+sys.dont_write_bytecode=True
+import build
+from build import ROOT, ENV, version, inputs
+from install import fingerprint, Releases, recovery_trial
+from playtest import test
+from probe import CODES, check
+import scenarios
+
+CASES = ('market_life','wild_banks','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','borrowed_jar','potter_visit','jar_choices','preserves','jam_clock','berry_trail','seeds','seeds_lunch','shared_supper','candlelight','arms','lunch','picnic','lunch_clock','care','woodland','supplies','pasture','garden_clock','garden','garden_field','supper','homefront','pointer','first','bridge','lake','west','sheep','mixed','reverse','interruptions',
+         'movement','outskirts','options','quiet','keys','navigation','market_time','performance','window')
+ISSUES = [
+    'Temporary meshes, articulated characters, sound and materials. Art direction remains grounded stylized realism.',
+    'The mill yard and placement are provisional. Only the market, pottery yard and river lane are open in the village. No mill or village interiors, trade or chapter progression.',
+    'Visits to Fergus and the potter, preserves, lunch, garden, paddock and cottage state last for the current session. Relaunching starts fresh. No permanent save or inventory.',
+    'Local Mac Development package. Keyboard and pointer only.',
+    'Silent provisional baker and wildlife are visual studies. The market has no trading or new conversations.',
+    'The scene appears in Play mode. The editor level alone is empty.',
+    'Rehearsals inject controller events. Physical trackpad feel and app switching still need a human check.',
+    'Frame time comparisons use the 1280 by 720 route. A separate 2560 by 1440 window request checks repeated crossings.'
+]
+
+def read(path):
+    return json.loads(path.read_text())
+
+def save(path, data):
+    temp=path.with_suffix('.tmp')
+    temp.write_text(json.dumps(data,indent=2)+'\n')
+    temp.replace(path)
+
+def command(*args):
+    return sp.check_output(args,cwd=ROOT,env=ENV,text=True,timeout=35).strip()
+
+def host():
+    ue=read(build.ENGINE/'Build/Build.version')
+    return dict(chip=command('sysctl','-n','machdep.cpu.brand_string'),
+                memory_gib=int(command('sysctl','-n','hw.memsize'))//2**30,
+                macos=command('sw_vers','-productVersion'),
+                xcode=command('xcodebuild','-version').replace('\n',' '),
+                sdk=command('xcrun','--sdk','macosx','--show-sdk-version'),
+                unreal='.'.join(str(ue[k+'Version']) for k in ('Major','Minor','Patch')))
+
+def candidate():
+    folder=ROOT/'Builds'/version()/'Mac'
+    evidence=ROOT/'Evidence'/version()
+    if not (evidence/'build.json').is_file():
+        build.build()
+    info=read(evidence/'build.json')
+    lock=evidence/'package.json'
+    if not lock.is_file():
+        check(info.get('inputs')==inputs(),'Game inputs changed. Assign a new build ID in farm.json.')
+        check((folder/'Yonderwood.app/Contents/MacOS/Yonderwood').is_file(),'Missing packaged executable')
+        save(lock,dict(inputs=info['inputs'],sha256=fingerprint(folder)))
+    stamp=read(lock)
+    check(info['build_id']==version() and stamp['inputs']==inputs(),
+          'Game inputs changed. Assign a new build ID in farm.json before building.')
+    check(stamp['sha256']==fingerprint(folder),'The package has changed since the build.')
+    return folder,evidence,info,stamp
+
+def harness_id():
+    return hashlib.sha256(b''.join((ROOT/'Tools'/f).read_bytes() for f in
+        ('scenarios.py','probe.py','playtest.py','game','install.py','test_probe.py','test_care.cpp','test_garden.cpp','test_lunch.cpp','test_supper.cpp','test_family_memory.cpp','test_preserves.cpp','test_errand.cpp','test_visit_dialogue.cpp','test_mill_visit.cpp','test_cottage_objects.cpp','test_farm_objects.cpp','test_road_objects.cpp','test_passing_visit.cpp'))).hexdigest()
+
+def check_rules(log):
+    rules={}
+    with tempfile.TemporaryDirectory(prefix='yw-rules-') as tmp:
+        for name in ('care','garden','lunch','supper','family_memory','preserves','errand','visit_dialogue','mill_visit','cottage_objects','farm_objects','road_objects','passing_visit'):
+            source=ROOT/'Tools'/('test_'+name+'.cpp')
+            exe=Path(tmp)/name
+            print('Checking',source.name,file=log,flush=True)
+            sp.run(['xcrun','clang++','-std=c++20','-Wall','-Wextra','-Werror',source,'-o',exe],
+                   cwd=ROOT,env=ENV,stdout=log,stderr=sp.STDOUT,check=True,timeout=60)
+            sp.run([exe],cwd=tmp,env=ENV,stdout=log,stderr=sp.STDOUT,check=True,timeout=15)
+            rules[name]='pass'
+    return rules
+
+def state(result, label):
+    return read(Path(result['script']).parent/(label+'.json'))
+
+def previous(evidence, app, name):
+    """Accept old evidence only for an identical script, app and version."""
+    walk=getattr(scenarios,name)()
+    for run in sorted(evidence.glob(name+'-*'),reverse=True):
+        if not (run/'result.json').exists():
+            continue
+        report=read(run/'result.json')
+        if (report['result']!='pass' or report['app']!=str(app) or report['build_id']!=version()
+            or (run/'walk.txt').read_text()!=walk.text().strip()+'\nwait 0.2\nexit\n'):
+            return None
+        if not (run/'game.log').is_file():
+            return None
+        states={k:read(run/(k+'.json')) for k in walk.expected}
+        for s in states.values():
+            check(s['build']==version() and 'Evening' in s['map'],'Unexpected map or version')
+        shots={line.split()[1] for line in walk.steps if line.startswith('shot ')}
+        check(shots=={Path(f['file']).stem for f in report['frames']},'Missing screenshot')
+        for f in report['frames']:
+            check(hashlib.sha256((run/f['file']).read_bytes()).hexdigest()==f['digest'],'Frame changed')
+        walk.validate(states,{'checks':[]})
+        return report
+    return None
+
+def add_check(report,name,result):
+    run=Path(result['script']).parent
+    walk=getattr(scenarios,name)()
+    obs={k:str(run/(k+'.json')) for k in walk.expected if (run/(k+'.json')).is_file()}
+    report['checks'].append(dict(id=name,required=True,result=result['result'],seconds=result['seconds'],
+        expected=walk.expected,observed=obs,screenshots=[str(run/f['file']) for f in result['frames']],
+        log=str(run/('engine.log' if (run/'engine.log').exists() else 'game.log')),script=result['script'],
+        detail=result.get('detail','')))
+    if result['result']!='pass':
+        report['result']=result['result']
+        report['next_action']='Investigate '+name+' before installing'
+        print(name,result.get('detail',''),flush=True)
+        return False
+    return True
+
+def measurements(report,runs):
+    report['lane_discoveries']={key:{k:s[k] for k in ('mouse_out','chime_pitch','pan_z','pail_z','boat_y','invites')}
+        for key in runs['lane_walk']['checks'] for s in [state(runs['lane_walk'],key)]}
+    report['village_life']={key:{k:s[k] for k in ('baker_look','loaf_height','flock','kingfisher','bird_ring',
+        'market_level','woods_level','street_wind','awning','blocked')} for name in ('market_life','wild_banks')
+        for key in runs[name]['checks'] for s in [state(runs[name],key)]}
+    report['market_watch']={k:state(runs['market_time'],'watch')[k] for k in
+        ('resolution','frames','elapsed','p95_ms','worst_ms','hitches','peak_gib')}
+    report['market_watch']['watch_seconds']=report['market_watch']['elapsed']-state(runs['market_time'],'watch_start')['elapsed']
+    report['farm_discoveries']={key:{k:s[k] for k in ('spin_age','bell_age','stone_age','ripple','badge','oak_door','invites')}
+        for key in runs['farm_walk']['checks'] for s in [state(runs['farm_walk'],key)]}
+    report['cottage_objects']={key:{k:s[k] for k in ('lamp_open','tin_lid','brush_age','bench_blend','invites','greetings')}
+        for key in runs['home_objects']['checks'] for s in [state(runs['home_objects'],key)]}
+    joined=state(runs['first'],'supper')
+    report['supper']=dict(bowl_locations=[joined['bowl_a'],joined['bowl_b']],
+        invitations=joined['invites'],acknowledged_seconds=joined['acknowledged_s'],
+        seated_seconds=joined['seated_s'],door_crossings=state(runs['mixed'],'home')['crossings'])
+    phases=('outbound','inbound','doorway','table','response')
+    points={k:state(runs['performance'],k) for k in phases}
+    report['performance']=dict(resolution=points['outbound']['resolution'],
+        route='Real time jog to bridge, cross and return, enter on foot, set both places, wait for her',
+        frame_time_ms={k:{j:round(s[j],3) for j in ('p50_ms','p95_ms','worst_ms','frames','hitches')} for k,s in points.items()},
+        peak_memory_gib=max(s['peak_gib'] for s in points.values()),hitch_threshold_ms=50)
+    report['routes_m']={name:round(state(runs[name],label)['distance']/100,2) for name,label in
+        [('bridge','clear'),('lake','back'),('west','east'),('mixed','home'),('reverse','returned')]}
+    report['window']={}
+    for label in ('warm','hearth','yard','again','last'):
+        sample=state(runs['window'],label)
+        report['window'][label]={k:sample[k] for k in ('resolution','elapsed','peak_gib','p95_ms','worst_ms','hitches')}
+    garden=state(runs['garden'],'family')
+    report['garden']={k:garden[k] for k in ('water','watered','picked','sown','shared','clock')}
+    report['routes_m']['garden']=round(garden['distance']/100,2)
+    visit=state(runs['care'],'knows_me')
+    report['routes_m']['care']=round(visit['distance']/100,2)
+    report['paddock']={label:{k:sample[k] for k in ('warm','fed','covered','folded','familiar','welcomed','at_ease','offer_cheek','muzzle_pitch','muzzle_roll','clock')}
+        for label in ('home','quiet','snug','late_supper','dawn','knows_me','once','cheek','answers','just_hay','clean')
+        for sample in [state(runs['care'],label)]}
+    report['woodland']={label:{k:sample[k] for k in ('preview','butterflies','fireflies')}
+        for label in ('flowers','evening','trail','beyond') for sample in [state(runs['woodland'],label)]}
+    report['lunch']={label:{k:sample[k] for k in ('lunch','meals','parcel','pours','seatings','clock')}
+        for case,label in [('lunch','waiting'),('picnic','bank'),('picnic','back'),('lunch','joined'),
+                           ('lunch_clock','tomorrow'),('lunch_clock','fresh_food'),('lunch_clock','again')]
+        for sample in [state(runs[case],label)]}
+    report['routes_m']['picnic']=round(state(runs['picnic'],'back')['distance']/100,2)
+    report['grips']={label:{k:sample[k] for k in ('left_grip','right_grip','visible_arms','handle_error') if k in sample}
+        for label in runs['arms']['checks'] for sample in [state(runs['arms'],label)]}
+    report['shared_table']={label:{k:s[k] for k in ('soup','roots','two_bowls','at_supper','supper_seconds','meals','invites','seatings','shared')}
+        for name,label in [('shared_supper','one_only'),('shared_supper','cancelled'),('shared_supper','served'),
+            ('shared_supper','dip'),('shared_supper','outside'),('shared_supper','return'),
+            ('candlelight','light'),('garden','our_soup'),('garden','fresh')]
+        for s in [state(runs[name],label)]}
+    report['family_memory']={label:{k:s[k] for k in ('shared','seeds_pending','seed_bag','seeds_kept','parcel','invites','clock')}
+        for name,label in [('seeds','usual'),('seeds','shared'),('seeds','tomorrow'),('seeds','missed'),
+                           ('seeds','kept'),('seeds','both'),('seeds','later'),('seeds','reset'),('seeds_lunch','sunrise'),
+                           ('seeds_lunch','lunch_first'),('seeds_lunch','no_second'),('garden','beside_lunch')]
+        for s in [state(runs[name],label)]}
+    report['routes_m']['preserves']=round(state(runs['preserves'],'crumbs')['distance']/100,2)
+    report['preserves']={label:{k:s[k] for k in ('berries','harvested','ripe_berries','patch_visible','fruit_basket',
+        'jam_waiting','jam_ready','jam_packed','dish_visible','shelf_fruit','jar_visible','jam_visible','lunch','meals','clock')}
+        for name,labels in [('preserves',('basket','waiting','ready','taken','jam_open','rewrapped','jam_raised','crumbs')),
+                            ('jam_clock',('preview_only','sunrise','lunch_first','full','second_batch','reset'))]
+        for label in labels for s in [state(runs[name],label)]}
+    report['routes_m']['borrowed_jar']=round(state(runs['borrowed_jar'],'bouquet')['distance']/100,2)
+    report['borrowed_jar']={label:{k:s[k] for k in ('jar_ready','has_jar','jar_returned','flowers','flowers_home',
+        'remembered','porch_jar','wheel_jar','porch_vase','porch_flowers','holding_jar','holding_flowers','reply','speaker','words')}
+        for name,labels in [('borrowed_jar',('porch','request','lift','choice','gift','bouquet','tomorrow')),
+                            ('potter_visit',('welcome','later','again','recognized','fresh'))]
+        for label in labels for s in [state(runs[name],label)]}
+    river=runs['river_walk']
+    departure=state(river,'well')['distance']
+    report['routes_m']['well_to_water']=round((state(river,'river')['distance']-departure)/100,2)
+    report['routes_m']['river_round_trip']=round((state(river,'square_again')['distance']-departure)/100,2)
+    report['river']={label:{k:s[k] for k in ('x','y','heading','depth','river_level','volume','hud','notice')}
+        for name,labels in [('river_walk',('well','halfway','reveal','river','well_return','square_again','river_home')),
+                            ('river_turn',('turn_early','turned_back','quiet_bank','waterline','back_from_edge','quiet_square')),
+                            ('river_light',('flow','river_pause','river_resumed','river_dusk','well_dusk'))]
+        for label in labels for s in [state(runs[name],label)]}
+    report['routes_m']['village']=round(state(runs['village'],'back_from_village')['distance']/100,2)
+    report['routes_m']['mill_walk']=round(state(runs['mill_walk'],'mill_home')['distance']/100,2)
+    report['mill']={label:{k:s[k] for k in ('mill_near','mill_busy','mill_ready','mill_familiar','mill_spoken',
+        'mill_tie','mill_attention','mill_pitch','fergus_pitch','speaker','words')}
+        for name,labels in [('mill_walk',('tying','miller','greeting','mill_home')),
+                            ('mill_light',('passerby','daylight','wheel_bank','mill_dusk')),
+                            ('mill_visit',('early','interrupted','finished','click','once','returning','restart'))]
+        for label in labels for s in [state(runs[name],label)]}
+    report['coverage']={k:'pass' for k in ('market_life','wild_banks','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','outdoor_only','supper_only','mixed','reset','two_harvests','dry_recovery','natural_morning','optional_care','return_visit','woodland_light','field_lunch','lunch_next_day','grips','shared_supper','candlelight','seeds','seeds_lunch','preserves','jam_clock','berry_trail','borrowed_jar','potter_visit','jar_choices')}
+
+def verify(folder,evidence,info,stamp,resume):
+    report=dict(milestone='Discoveries on the road to Glenoran, around the farm, cottage discoveries, Glenoran market to the river, Fergus at the mill, a secluded farm and the village pottery, the borrowed jar, woodland preserves, a second morning at home, shared supper, first-person arms, packed lunch, sheep care, woodland walk, working garden and cottage supper',build_id=version(),scenario='farm',
+        revision=info['revision'],harness=harness_id(),host=host(),seed=scenarios.DATA['seed'],
+        settings=scenarios.DATA,artifact=dict(package_path=str(folder),**stamp),
+        timings_seconds=dict(build=info['seconds']),checks=[],result='not_run',rollback_checked=False,
+        known_issues=ISSUES,creator_feedback=[
+            'Let the existing road, square and river come alive even when the player stands still.',
+            'Make the road to Glenoran and the village feel lived in with optional interactions and little surprises.',
+            'Let the player investigate small details around the cottage without adding an errand.',
+            'She packs bread and hard cheese for him when he goes to work or runs errands.',
+            'Free the cursor between drags and make clock speed easy to reset.',
+            'Give the cottage a working door and brighten the exterior. Make the world easier to interact with.',
+            'Give Granny a braided hairstyle, dark pupils in silver irises and natural dyes. Show the son’s farm strength.',
+            'Increase visual clarity and weathering. Aim for grounded northern medieval architecture in clear daylight.'
+        ],skipped=[])
+    path=evidence/'report.json'
+    save(path,report)
+    with (evidence/'runner.log').open('w') as log:
+        report['rules']=check_rules(log)
+        sp.run([sys.executable,'-B',ROOT/'Tools/test_probe.py'],stdout=log,stderr=sp.STDOUT,check=True,timeout=45)
+    report['failure_modes']=['fail','crash','missing_prerequisite','timeout']
+    report['rollback_fixture']=recovery_trial()
+    runs={}
+    for name in CASES:
+        old=previous(evidence,folder/'Yonderwood.app',name) if resume else None
+        if old:
+            print('Validated recorded state and frames',name,flush=True)
+        result=runs[name]=old or test(name)
+        if not add_check(report,name,result):
+            report['skipped']=list(CASES[len(runs):])
+            save(path,report)
+            return report
+        save(path,report)
+    measurements(report,runs)
+    check(fingerprint(folder)==stamp['sha256'] and inputs()==stamp['inputs'],'Package or inputs changed during test')
+    report['timings_seconds']['verify']=round(sum(r['seconds'] for r in runs.values()),3)
+    report.update(result='pass',next_action='Review rendered frames and install this artifact')
+    save(path,report)
+    return report
+
+def recovery(folder,evidence,digest):
+    # A private rehearsal of a broken update. The real shortcut is untouched.
+    with tempfile.TemporaryDirectory(prefix='yw-trial-') as tmp:
+        parent=Path(tmp)
+        trial=Releases(parent/'releases',parent/'Yonderwood.app')
+        link=trial.promote(folder,'known',digest)
+        try:
+            trial.promote(folder,'broken','bad-digest')
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('Damaged update was accepted')
+        check(link.resolve().parent.name=='known','Lost previous build')
+        check(fingerprint(link.resolve().parent)==digest,'Recovery differs from original')
+        return test('first',link,evidence/('recovery-'+str(time.time_ns())),shortcut=True)
+
+def install(folder,evidence,stamp,report):
+    path=evidence/'report.json'
+    manager=Releases()
+    check(report['result']=='pass' and report['artifact']['sha256']==stamp['sha256'],'Candidate has not passed')
+    check({c['id'] for c in report['checks'] if c['result']=='pass'}>=set(CASES),'Incomplete candidate')
+    if not report.get('rollback_checked'):
+        trial=recovery(folder,evidence,stamp['sha256'])
+        report['recovery_run']=trial
+        report['rollback_checked']=trial['result']=='pass'
+        if not report['rollback_checked']:
+            report['result']=trial['result']
+            report['next_action']='Investigate recovery launch'
+            save(path,report)
+            return report
+        save(path,report)
+    start=time.monotonic()
+    prior=manager.read()
+    link=manager.promote(folder,version(),stamp['sha256'])
+    report['timings_seconds']['install']=round(time.monotonic()-start,3)
+    report['previous_working_build']=manager.read()['previous']
+    report['artifact'].update(shortcut=str(link),installed_path=str(link.resolve()))
+    try:
+        exercise=test('installed',link,shortcut=True)
+        report['checks']=[c for c in report['checks'] if c['id']!='installed']
+        if not add_check(report,'installed',exercise):
+            if prior['current'] and prior['current']!=version():
+                manager.rollback()
+            save(path,report)
+            return report
+        check(fingerprint(link.resolve().parent)==stamp['sha256'],'Installed artifact differs')
+        fresh=state(exercise,'fresh')
+        report['artifact']['installed_build_id']=fresh['build']
+        report['timings_seconds']['launch_to_first_sample']=state(exercise,'doorstep')['startup_s']
+        report['next_action']='Set two places and join Granny from the empty chair, or explore outside.'
+        save(path,report)
+        return report
+    except Exception:
+        if prior['current'] and prior['current']!=version():
+            manager.rollback()
+        raise
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('action',choices=['verify','install','play','rollback'])
+    p.add_argument('--scenario',choices=['farm'],default='farm')
+    p.add_argument('--resume',action='store_true',help='Recheck completed walks for this exact package')
+    args=p.parse_args()
+    if args.action=='rollback':
+        print(Releases().rollback())
+        return 0
+    folder,evidence,info,stamp=candidate()
+    path=evidence/'report.json'
+    report=read(path) if path.exists() else {}
+    if (args.action=='verify' or report.get('result')!='pass' or report.get('harness')!=harness_id()
+        or report.get('artifact',{}).get('sha256')!=stamp['sha256']):
+        report=verify(folder,evidence,info,stamp,args.resume)
+    if args.action!='verify' and report['result']=='pass':
+        manager=Releases()
+        if (manager.read()['current']!=version() or not manager.shortcut.exists()
+            or report['artifact'].get('installed_build_id')!=version()
+            or fingerprint(manager.shortcut.resolve().parent)!=stamp['sha256']):
+            report=install(folder,evidence,stamp,report)
+        if args.action=='play' and report['result']=='pass':
+            sp.run(['/usr/bin/open',manager.shortcut],check=True)
+    print(version(),report['result'],path)
+    return CODES[report['result']]
+
+if __name__=='__main__':
+    try:
+        code=main()
+    except (AssertionError,ValueError,FileNotFoundError,sp.SubprocessError,OSError) as err:
+        result='missing_prerequisite' if isinstance(err,FileNotFoundError) else 'timeout' if isinstance(err,sp.TimeoutExpired) else 'fail'
+        problem=ROOT/'Evidence'/version()
+        problem.mkdir(parents=True,exist_ok=True)
+        save(problem/('problem-'+str(time.time_ns())+'.json'),dict(build_id=version(),result=result,detail=str(err)))
+        print(result,err,file=sys.stderr)
+        code=CODES[result]
+    sys.exit(code)

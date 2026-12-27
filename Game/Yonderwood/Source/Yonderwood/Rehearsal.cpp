@@ -1,0 +1,379 @@
+#include "Evening.h"
+#include "UnrealClient.h"
+#include "Camera/CameraComponent.h"
+#include "ProceduralMeshComponent.h"
+#include "Engine/World.h"
+#include "Engine/GameViewportClient.h"
+#include "InputKeyEventArgs.h"
+#include "Serialization/JsonSerializer.h"
+#include "Misc/FileHelper.h"
+
+TSharedRef<FJsonObject> AWalker::Snapshot() const
+{
+    auto State=MakeShared<FJsonObject>();
+    State->SetStringField(TEXT("build"),Version);
+    State->SetNumberField(TEXT("baker_look"),BakerLook);
+    State->SetNumberField(TEXT("baker_time"),BakerWork);
+    State->SetNumberField(TEXT("baker_pitch"),Parts.FindChecked(TEXT("BakerHead"))->GetRelativeRotation().Pitch);
+    State->SetNumberField(TEXT("loaf_height"),Parts.FindChecked(TEXT("BakerLoaf"))->GetRelativeLocation().Z);
+    State->SetNumberField(TEXT("kingfisher"),BirdFlight);
+    State->SetNumberField(TEXT("bird_y"),Parts.FindChecked(TEXT("Kingfisher"))->GetComponentLocation().Y);
+    State->SetBoolField(TEXT("bird_ring"),Parts.FindChecked(TEXT("KingfisherRing"))->IsVisible());
+    State->SetNumberField(TEXT("flock"),FlockAge);
+    State->SetBoolField(TEXT("chimneys"),Parts.Contains(TEXT("BreadSmoke"))&&Parts.Contains(TEXT("LinenSmoke")));
+    State->SetNumberField(TEXT("street_wind"),MarketFlags[3]->GetRelativeRotation().Pitch);
+    State->SetNumberField(TEXT("awning"),Parts.FindChecked(TEXT("AppleValance"))->GetRelativeRotation().Roll);
+    State->SetNumberField(TEXT("market_level"),MarketGain);
+    State->SetNumberField(TEXT("woods_level"),ForestGain);
+    State->SetStringField(TEXT("map"),GetWorld()->GetMapName());
+    State->SetStringField(TEXT("scenario"),TEXT("farm"));
+    State->SetNumberField(TEXT("startup_s"),FPlatformTime::Seconds()-GStartTime);
+    State->SetBoolField(TEXT("harvested"),Day.Jam.Holding());
+    State->SetBoolField(TEXT("ripe_berries"),Day.Jam.Ripe());
+    State->SetBoolField(TEXT("jam_waiting"),Day.Jam.Waiting());
+    State->SetBoolField(TEXT("jam_ready"),Day.Jam.Ready());
+    State->SetBoolField(TEXT("jam_packed"),Day.Jam.Packed());
+    State->SetBoolField(TEXT("jam_on_bread"),Day.Jam.OnBread());
+    State->SetBoolField(TEXT("patch_visible"),Parts.FindChecked(TEXT("Fruit"))->IsVisible());
+    State->SetBoolField(TEXT("fruit_basket"),Parts.FindChecked(TEXT("Basket"))->IsVisible());
+    State->SetBoolField(TEXT("dish_visible"),Parts.FindChecked(TEXT("PreserveDish"))->IsVisible());
+    State->SetBoolField(TEXT("shelf_fruit"),Parts.FindChecked(TEXT("PreserveFruit"))->IsVisible());
+    State->SetBoolField(TEXT("jar_visible"),Parts.FindChecked(TEXT("PreserveJar"))->IsVisible());
+    State->SetBoolField(TEXT("jam_visible"),Parts.FindChecked(TEXT("LunchJam"))->IsVisible());
+    State->SetBoolField(TEXT("mill_near"),Day.Mill.Near());
+    State->SetBoolField(TEXT("mill_busy"),Day.Mill.Busy());
+    State->SetBoolField(TEXT("mill_ready"),Day.Mill.Ready());
+    State->SetBoolField(TEXT("mill_spoken"),Day.Mill.Spoken());
+    State->SetBoolField(TEXT("mill_familiar"),Day.Mill.Familiar());
+    State->SetNumberField(TEXT("mill_tie"),Day.Mill.Tie());
+    State->SetNumberField(TEXT("mill_attention"),Day.Mill.Attention());
+    State->SetNumberField(TEXT("mill_pitch"),Parts.FindChecked(TEXT("MillWheel"))->GetRelativeRotation().Pitch);
+    State->SetNumberField(TEXT("fergus_pitch"),Parts.FindChecked(TEXT("FergusHead"))->GetRelativeRotation().Pitch);
+    State->SetBoolField(TEXT("jar_ready"),Day.Trip.Available());
+    State->SetBoolField(TEXT("has_jar"),Day.Trip.HasJar());
+    State->SetBoolField(TEXT("jar_returned"),Day.Trip.Returned());
+    State->SetBoolField(TEXT("flowers"),Day.Trip.Flowers());
+    State->SetBoolField(TEXT("flowers_home"),Day.Trip.Home());
+    State->SetBoolField(TEXT("remembered"),Day.Trip.Remembered());
+    State->SetBoolField(TEXT("porch_jar"),Parts.FindChecked(TEXT("LoanPorch"))->IsVisible());
+    State->SetBoolField(TEXT("wheel_jar"),Parts.FindChecked(TEXT("LoanWheel"))->IsVisible());
+    State->SetBoolField(TEXT("porch_vase"),Parts.FindChecked(TEXT("Vase"))->IsVisible());
+    State->SetBoolField(TEXT("porch_flowers"),Parts.FindChecked(TEXT("HomeFlowers"))->IsVisible());
+    State->SetBoolField(TEXT("holding_jar"),Parts.FindChecked(TEXT("CarryCrock"))->IsVisible());
+    State->SetBoolField(TEXT("holding_flowers"),Parts.FindChecked(TEXT("CarryPosy"))->IsVisible());
+    State->SetNumberField(TEXT("potter_yaw"),Parts.FindChecked(TEXT("PotterHead"))->GetRelativeRotation().Yaw);
+    State->SetNumberField(TEXT("wheel_yaw"),Parts.FindChecked(TEXT("PotterWheel"))->GetRelativeRotation().Yaw);
+    State->SetNumberField(TEXT("reply"),int(Day.Choice));
+    const bool Talking=Day.SpeechTime>0||Day.Choice!=Farm::Aim::None;
+    State->SetStringField(TEXT("speaker"),Talking?Day.Speaker:FString());
+    State->SetStringField(TEXT("words"),Talking?Day.Words:FString());
+    const auto& Plot=Day.Plot;
+    State->SetBoolField(TEXT("can_full"),Plot.Pours==Farm::Garden::Capacity);
+    State->SetNumberField(TEXT("pours"),Plot.Pours);
+    State->SetNumberField(TEXT("pour_animation"),Day.Pour);
+    State->SetNumberField(TEXT("garden_row"),Day.Row);
+    State->SetNumberField(TEXT("watered"),Plot.Watered);
+    State->SetNumberField(TEXT("sown"),Plot.Sown);
+    State->SetNumberField(TEXT("bunches"),Plot.Bunches);
+    State->SetNumberField(TEXT("shared"),Plot.Shared);
+    State->SetNumberField(TEXT("last_row"),Plot.LastHarvest);
+    State->SetNumberField(TEXT("picked"),Plot.Bunches+Plot.Shared);
+    const TCHAR* Stage[]={TEXT("dry"),TEXT("wet"),TEXT("ripe"),TEXT("bare")};
+    for(int I=0;I<Farm::Garden::Rows;++I)
+        State->SetStringField(FString::Printf(TEXT("bed_%d"),I),Stage[int(Plot.Beds[I])]);
+    State->SetNumberField(TEXT("post"),PostY);
+    auto* PC=Cast<AHands>(GetController());
+    if(PC){
+        State->SetBoolField(TEXT("cursor"),PC->ShouldShowMouseCursor());
+        State->SetBoolField(TEXT("drag"),PC->Drag);
+    }
+    if(auto* Viewport=GetWorld()->GetGameViewport()){
+        State->SetBoolField(TEXT("temporary_capture"),Viewport->GetMouseCaptureMode()==EMouseCaptureMode::CaptureDuringMouseDown);
+        State->SetBoolField(TEXT("locked"),Viewport->LockDuringCapture());
+        State->SetBoolField(TEXT("hide_drag"),Viewport->HideCursorDuringCapture());
+    }
+    State->SetBoolField(TEXT("door_open"),Day.DoorOpen);
+    State->SetNumberField(TEXT("door_angle"),Day.DoorAngle);
+    State->SetNumberField(TEXT("door_uses"),Day.DoorUses);
+    State->SetNumberField(TEXT("greetings"),Day.Greetings);
+    State->SetNumberField(TEXT("pats"),Day.Pats);
+    const TCHAR* Items[]={TEXT("none"),TEXT("hay"),TEXT("blanket")};
+    State->SetStringField(TEXT("supply"),Items[int(Day.Ewe.Holding)]);
+    State->SetBoolField(TEXT("fed"),Day.Ewe.Fed);
+    State->SetBoolField(TEXT("warm"),Day.Ewe.Warm);
+    State->SetBoolField(TEXT("familiar"),Day.Ewe.Familiar);
+    State->SetBoolField(TEXT("welcomed"),Day.Ewe.Welcomed);
+    State->SetNumberField(TEXT("quiet_seconds"),Day.Ewe.QuietSeconds);
+    State->SetNumberField(TEXT("at_ease"),Day.Ewe.AtEase());
+    State->SetNumberField(TEXT("offer_cheek"),Day.Ewe.OfferCheek());
+    const FRotator Muzzle=Parts.FindChecked(TEXT("Muzzle"))->GetRelativeRotation();
+    State->SetNumberField(TEXT("muzzle_pitch"),Muzzle.Pitch);
+    State->SetNumberField(TEXT("muzzle_roll"),Muzzle.Roll);
+    State->SetNumberField(TEXT("welcome"),Day.Welcome);
+    State->SetNumberField(TEXT("chew"),Day.Chew);
+    State->SetNumberField(TEXT("rest"),Day.Rest);
+    State->SetNumberField(TEXT("gait"),Day.Gait);
+    // Record what the mesh components are actually displaying, including
+    // unintended overlaps when a grip changes.
+    int VisibleArms=0;
+    for(int I=0;I<2;++I){
+        Farm::Grip Shown=Farm::Grip::Empty;
+        for(int J=1;J<int(Farm::Grip::Count);++J){
+            int Index=I*int(Farm::Grip::Count)+J;
+            if(!ArmMeshes.IsValidIndex(Index))continue;
+            const auto* Part=ArmMeshes[Index].Get();
+            if(!Part||!Part->IsVisible())continue;
+            Shown=Farm::Grip(J);
+            ++VisibleArms;
+            if(Shown==Farm::Grip::Handle){
+                FVector Rod=Parts.FindChecked(TEXT("Can"))->GetRelativeTransform().TransformPosition({-4,19,12});
+                FVector Fingers=Part->GetRelativeTransform().TransformPosition({3.65,-3.1,0});
+                State->SetNumberField(TEXT("handle_error"),FVector::Distance(Rod,Fingers));
+            }
+            if(I==1)State->SetNumberField(TEXT("right_height"),Part->GetRelativeLocation().Z);
+        }
+        State->SetStringField(I?TEXT("right_grip"):TEXT("left_grip"),Farm::GripName(Shown));
+    }
+    State->SetNumberField(TEXT("visible_arms"),VisibleArms);
+    const auto& Dinner=Day.Dinner;
+    const FVector EyeWorld=Position+Eye->GetRelativeLocation();
+    State->SetNumberField(TEXT("bearing"),FRotator::ClampAxis(Heading));
+    State->SetNumberField(TEXT("eye_x"),EyeWorld.X);
+    State->SetNumberField(TEXT("eye_y"),EyeWorld.Y);
+    State->SetNumberField(TEXT("eye_z"),EyeWorld.Z);
+    State->SetNumberField(TEXT("object_audio"),CottageVoiceLeft);
+    State->SetNumberField(TEXT("mouse_age"),Day.Road.MouseAge);
+    State->SetBoolField(TEXT("mouse_out"),Parts.FindChecked(TEXT("RoadMouse"))->IsVisible());
+    State->SetNumberField(TEXT("chime_age"),Day.Road.ChimeAge);
+    State->SetNumberField(TEXT("chime_pitch"),Parts.FindChecked(TEXT("RoadChime"))->GetRelativeRotation().Pitch);
+    State->SetNumberField(TEXT("scale_age"),Day.Road.ScaleAge);
+    State->SetNumberField(TEXT("pan_z"),Parts.FindChecked(TEXT("ApplePan"))->GetComponentLocation().Z);
+    State->SetNumberField(TEXT("well_age"),Day.Road.WellAge);
+    State->SetNumberField(TEXT("pail_z"),Parts.FindChecked(TEXT("TownPail"))->GetComponentLocation().Z);
+    State->SetBoolField(TEXT("well_splash"),Parts.FindChecked(TEXT("WellSplash"))->IsVisible());
+    State->SetNumberField(TEXT("boat_age"),Day.Road.BoatAge);
+    State->SetNumberField(TEXT("boat_y"),Parts.FindChecked(TEXT("ReedHull"))->GetComponentLocation().Y);
+    State->SetNumberField(TEXT("spin_age"),Day.Yard.SpinAge);
+    State->SetNumberField(TEXT("wing_roll"),Parts.FindChecked(TEXT("SpinnerWingNear"))->GetRelativeRotation().Roll);
+    State->SetNumberField(TEXT("bell_age"),Day.Yard.BellAge);
+    State->SetNumberField(TEXT("bell_roll"),Parts.FindChecked(TEXT("YardBell"))->GetRelativeRotation().Roll);
+    State->SetNumberField(TEXT("stone_age"),Day.Yard.StoneAge);
+    State->SetBoolField(TEXT("pebble"),Parts.FindChecked(TEXT("BridgePebble"))->IsVisible());
+    State->SetBoolField(TEXT("spray"),Parts.FindChecked(TEXT("BridgeSpray"))->IsVisible());
+    State->SetBoolField(TEXT("ripple"),Parts.FindChecked(TEXT("BridgeRippleA"))->IsVisible() ||
+        Parts.FindChecked(TEXT("BridgeRippleB"))->IsVisible() || Parts.FindChecked(TEXT("BridgeRippleC"))->IsVisible());
+    State->SetNumberField(TEXT("badge"),Day.Yard.Badge);
+    State->SetNumberField(TEXT("oak_door"),Day.Yard.Door);
+    State->SetNumberField(TEXT("wood_yaw"),FMath::Abs(Parts.FindChecked(TEXT("PaddockBadge"))->GetRelativeRotation().Yaw));
+    State->SetNumberField(TEXT("oak_yaw"),Parts.FindChecked(TEXT("OakDoor"))->GetRelativeRotation().Yaw);
+    State->SetBoolField(TEXT("lamp_lit"),Day.Home.Lit);
+    State->SetNumberField(TEXT("lamp_open"),Day.Home.Lamp);
+    State->SetNumberField(TEXT("tin_lid"),Day.Home.Lid);
+    State->SetNumberField(TEXT("brush_age"),Day.Home.BrushAge);
+    State->SetBoolField(TEXT("petal_visible"),Parts.FindChecked(TEXT("PetalLeft"))->IsVisible());
+    State->SetNumberField(TEXT("petal_z"),Parts.FindChecked(TEXT("PetalLeft"))->GetRelativeLocation().Z);
+    State->SetBoolField(TEXT("on_bench"),Day.Home.Sitting);
+    State->SetNumberField(TEXT("bench_blend"),Day.Home.Seat);
+    State->SetBoolField(TEXT("at_supper"),Dinner.Seated);
+    State->SetNumberField(TEXT("chair_blend"),Dinner.Blend);
+    State->SetNumberField(TEXT("supper_seconds"),Dinner.Elapsed);
+    State->SetStringField(TEXT("soup"),!Dinner.Served()?TEXT("none"):Dinner.FromGarden()?TEXT("garden"):TEXT("onion"));
+    State->SetBoolField(TEXT("crust"),Parts.FindChecked(TEXT("SupperCrust"))->IsVisible());
+    State->SetBoolField(TEXT("pin"),Parts.FindChecked(TEXT("SewingPin"))->IsVisible());
+    State->SetBoolField(TEXT("two_bowls"),Parts.FindChecked(TEXT("Broth0"))->IsVisible()&&Parts.FindChecked(TEXT("Broth1"))->IsVisible());
+    State->SetBoolField(TEXT("roots"),Parts.FindChecked(TEXT("Roots0"))->IsVisible()&&Parts.FindChecked(TEXT("Roots1"))->IsVisible());
+    State->SetNumberField(TEXT("view_height"),Eye->GetComponentLocation().Z);
+    const auto& Meal=Day.Meal;
+    State->SetStringField(TEXT("lunch"),Meal.Ready()?TEXT("window"):Meal.Packed()?TEXT("packed"):
+        Meal.Open()?TEXT("open"):Meal.Eating()?TEXT("eating"):TEXT("finished"));
+    State->SetNumberField(TEXT("meals"),Meal.Meals);
+    State->SetNumberField(TEXT("bite_time"),Meal.Elapsed);
+    State->SetBoolField(TEXT("seeds_pending"),Day.Memory.Pending());
+    State->SetBoolField(TEXT("seeds_ready"),Day.Memory.Ready());
+    State->SetBoolField(TEXT("seeds_kept"),Day.Memory.Kept());
+    State->SetBoolField(TEXT("seed_bag"),Parts.FindChecked(TEXT("WindowSeeds"))->IsVisible());
+    State->SetNumberField(TEXT("head_yaw"),Parts.FindChecked(TEXT("Head"))->GetRelativeRotation().Yaw);
+    State->SetBoolField(TEXT("parcel"),Parts.FindChecked(TEXT("LunchWindow"))->IsVisible());
+    State->SetBoolField(TEXT("lifted"),Parts.FindChecked(TEXT("LunchCarry"))->IsVisible());
+    State->SetBoolField(TEXT("linen"),Parts.FindChecked(TEXT("LunchCloth"))->IsVisible());
+    State->SetBoolField(TEXT("bread"),Parts.FindChecked(TEXT("LunchBread"))->IsVisible());
+    State->SetBoolField(TEXT("cheese"),Parts.FindChecked(TEXT("LunchCheese"))->IsVisible());
+    State->SetBoolField(TEXT("show_can"),Parts.FindChecked(TEXT("Can"))->IsVisible());
+    State->SetBoolField(TEXT("covered"),Parts.FindChecked(TEXT("Cover"))->IsVisible());
+    State->SetBoolField(TEXT("rack_hay"),Parts.FindChecked(TEXT("RackHay"))->IsVisible());
+    State->SetBoolField(TEXT("folded"),Parts.FindChecked(TEXT("Fold"))->IsVisible());
+    State->SetBoolField(TEXT("carry_hay"),Parts.FindChecked(TEXT("CarryHay"))->IsVisible());
+    State->SetBoolField(TEXT("carry_wool"),Parts.FindChecked(TEXT("CarryWool"))->IsVisible());
+    State->SetNumberField(TEXT("butterflies"),Butterflies);
+    State->SetNumberField(TEXT("fireflies"),Fireflies);
+    State->SetNumberField(TEXT("plants"),Day.Plants);
+    State->SetStringField(TEXT("hint"),Day.Hint);
+    State->SetNumberField(TEXT("distance"),Walked);
+    State->SetNumberField(TEXT("x"),Position.X);
+    State->SetNumberField(TEXT("y"),Position.Y);
+    State->SetNumberField(TEXT("z"),Position.Z);
+    State->SetNumberField(TEXT("heading"),Heading);
+    State->SetNumberField(TEXT("pitch"),Tilt);
+    State->SetNumberField(TEXT("elapsed"),Elapsed);
+    State->SetNumberField(TEXT("peak_gib"),FPlatformMemory::GetStats().PeakUsedPhysical/1073741824.);
+    if(GetWorld()->GetGameViewport() && GetWorld()->GetGameViewport()->Viewport)
+    {
+        FIntPoint Size=GetWorld()->GetGameViewport()->Viewport->GetSizeXY();
+        State->SetStringField(TEXT("resolution"),FString::Printf(TEXT("%dx%d"),Size.X,Size.Y));
+    }
+    if(FrameMs.Num()>0)
+    {
+        TArray<float> Sorted=FrameMs;
+        Sorted.Sort();
+        State->SetNumberField(TEXT("p50_ms"),Sorted[Sorted.Num()/2]);
+        State->SetNumberField(TEXT("p95_ms"),Sorted[int(Sorted.Num()*.95)]);
+        State->SetNumberField(TEXT("worst_ms"),Sorted.Last());
+        State->SetNumberField(TEXT("frames"),Sorted.Num());
+        State->SetNumberField(TEXT("hitches"),Sorted.FilterByPredicate([](float F){return F>50;}).Num());
+    }
+    State->SetNumberField(TEXT("clock"),Day.Hour);
+    State->SetNumberField(TEXT("rate"),Prefs.Rate);
+    State->SetNumberField(TEXT("active_rate"),Menu>=0||Sketch?0.:Day.ClockRate(Prefs.Rate));
+    State->SetNumberField(TEXT("preview"),Prefs.Preview);
+    State->SetNumberField(TEXT("stamina"),Day.Breath);
+    State->SetNumberField(TEXT("drain"),Prefs.Drain);
+    State->SetNumberField(TEXT("recovery"),Prefs.Recovery);
+    State->SetNumberField(TEXT("pace"),Prefs.Walk);
+    State->SetNumberField(TEXT("fill_time"),Prefs.Fill);
+    State->SetNumberField(TEXT("pick_time"),Prefs.Pick);
+    State->SetNumberField(TEXT("volume"),Prefs.Volume);
+    State->SetNumberField(TEXT("interval"),Prefs.Interval);
+    State->SetNumberField(TEXT("songs"),Day.Songs);
+    State->SetNumberField(TEXT("song_left"),Day.SongTime);
+    State->SetNumberField(TEXT("clock_seconds"),Day.Time);
+    State->SetNumberField(TEXT("invites"),Day.Invites);
+    State->SetNumberField(TEXT("seatings"),Day.Seatings);
+    State->SetNumberField(TEXT("crossings"),Day.Crossings);
+    State->SetNumberField(TEXT("bowl_a"),Day.Bowls[0]);
+    State->SetNumberField(TEXT("bowl_b"),Day.Bowls[1]);
+    State->SetNumberField(TEXT("water"),Day.Fills);
+    State->SetNumberField(TEXT("berries"),Day.Harvests);
+    State->SetNumberField(TEXT("fill_level"),Day.CanWater);
+    State->SetNumberField(TEXT("depth"),Map.Depth(Farm::XY(Position)));
+    State->SetNumberField(TEXT("stray_x"),Day.Animal.X);
+    State->SetNumberField(TEXT("stray_y"),Day.Animal.Y);
+    State->SetNumberField(TEXT("woman_x"),Day.Woman.X);
+    State->SetNumberField(TEXT("woman_y"),Day.Woman.Y);
+    State->SetNumberField(TEXT("acknowledged_s"),Day.Acknowledged);
+    State->SetNumberField(TEXT("seated_s"),Day.SeatedAt);
+    State->SetNumberField(TEXT("target"),int(Day.Looking));
+    State->SetNumberField(TEXT("doing"),int(Day.Doing));
+    State->SetNumberField(TEXT("assistant"),Prefs.Assist);
+    State->SetNumberField(TEXT("menu"),Menu);
+    State->SetNumberField(TEXT("stance"),Day.Stance);
+    State->SetNumberField(TEXT("jump"),Day.Jump);
+    State->SetNumberField(TEXT("seed"),Map.Seed);
+    State->SetNumberField(TEXT("blocked"),Blocked);
+    State->SetNumberField(TEXT("audio_sources"),Sounds.Num());
+    State->SetNumberField(TEXT("river_level"),RiverLevel);
+    State->SetNumberField(TEXT("river_drift"),Parts.FindChecked(TEXT("RiverDriftA"))->GetRelativeLocation().X);
+    State->SetBoolField(TEXT("inside"),Day.Inside);
+    State->SetBoolField(TEXT("sprinting"),Day.Sprinting);
+    State->SetBoolField(TEXT("exhausted"),Day.Exhausted);
+    State->SetBoolField(TEXT("stamina_on"),Prefs.Stamina);
+    State->SetBoolField(TEXT("notice"),Day.Notice);
+    State->SetBoolField(TEXT("hud"),Prefs.HUD);
+    State->SetBoolField(TEXT("energy_overlay"),Prefs.ShowEnergy);
+    State->SetBoolField(TEXT("prompts"),Prefs.Prompt);
+    State->SetBoolField(TEXT("highlight"),Prefs.Highlight);
+    State->SetBoolField(TEXT("road_overlay"),Prefs.Road);
+    State->SetBoolField(TEXT("navigation"),Prefs.Map);
+    State->SetBoolField(TEXT("sketch"),Sketch);
+    State->SetBoolField(TEXT("jog"),Day.Jog);
+    State->SetBoolField(TEXT("carried"),Day.Find(1)>=0);
+    const TCHAR* Women[]={TEXT("mending"),TEXT("glance"),TEXT("stitch"),TEXT("set_down"),TEXT("rising"),TEXT("walking"),TEXT("blocked"),TEXT("sitting"),TEXT("seated")};
+    const TCHAR* Pets[]={TEXT("grazing"),TEXT("following"),TEXT("lost"),TEXT("waiting"),TEXT("settled")};
+    State->SetStringField(TEXT("woman"),Women[int(Day.WomanState)]);
+    State->SetStringField(TEXT("sheep"),Pets[int(Day.Pet)]);
+    State->SetStringField(TEXT("use_key"),Binding(TEXT("Use")));
+    return State;
+}
+
+// Development packages accept a local input script. All controls enter through
+// the player's normal InputKey path. Never poll or modify a personal save.
+void AWalker::Rehearse(AHands* Hands)
+{
+    const double Now=FPlatformTime::Seconds();
+    if(LastFrame>0 && !WaitingForFrame && Elapsed>.35){
+        const double Ms=1000.*(Now-LastFrame);
+        FrameMs.Add(Ms);
+        if(Ms>50.)UE_LOG(LogTemp,Display,
+            TEXT("Long frame %.2f ms at %.2f s (%.0f,%.0f) play %.2f present %.2f remaining %.2f"),
+            Ms,Elapsed,Position.X,Position.Y,LastPlayMs,LastPresentMs,Ms-LastPlayMs-LastPresentMs);
+    }
+    LastFrame=Now;
+    if(Wait>0 || FScreenshotRequest::IsScreenshotRequested())return;
+    WaitingForFrame=false;
+    while(NextCommand<Commands.Num())
+    {
+        TArray<FString> Words;
+        Commands[NextCommand++].ParseIntoArrayWS(Words);
+        if(Words.IsEmpty())continue;
+        if(Words[0]==TEXT("exit")){FPlatformMisc::RequestExit(false);return;}
+        if(Words.Num()<2)continue;
+        const FString& Op=Words[0]; const FString& Arg=Words[1];
+        auto Num=[&](int I){return Words.IsValidIndex(I)?FCString::Atod(*Words[I]):0.;};
+        if(Op==TEXT("pointer")){
+            int W,H; Hands->GetViewportSize(W,H);
+            Hands->DownAt={W*Num(1),H*Num(2)};return;
+        }
+        if(Op==TEXT("deactivate")){Hands->LostWindow=true; Hands->Held.Reset();Hands->ClearPointer();return;}
+        auto Mouse=[&](double Yaw,double Pitch){
+            TGuardValue<bool> Aiming(Hands->ScriptLook,true);
+            Hands->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseX,IE_Axis,float(FMath::FindDeltaAngleDegrees(Heading,Yaw)/Prefs.Sensitivity),1));
+            Hands->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseY,IE_Axis,float((Pitch-Tilt)/(Prefs.Sensitivity*(Prefs.Invert?-1:1))),1));
+        };
+        if(Op==TEXT("look")){Mouse(Num(1),Num(2));return;}
+        if(Op==TEXT("aim")){
+            FRotator View=(FVector(Num(1),Num(2),Num(3))-Position-FVector(0,0,Day.Stance)).Rotation();
+            Mouse(View.Yaw,View.Pitch);return;
+        }
+        if(Op==TEXT("fixture")){
+            // Explicit, isolated test starts only. Route runs use the input driver below.
+            Position=Farm::Valley::At({Num(1),Num(2)});
+            Day.Inside=Farm::Valley::Indoors(Farm::XY(Position));return;
+        }
+        if(Op==TEXT("go")){
+            FVector To=FVector(Num(1),Num(2),Position.Z)-Position;
+            double Gap=To.Size();
+            if(Gap<BestDistance-1){Stalled=Elapsed;BestDistance=Gap;}
+            if(Gap<FMath::Max(Num(3),10.)||Elapsed-Stalled>1.8){
+                if(Elapsed-Stalled>1.8){
+                    UE_LOG(LogTemp,Warning,TEXT("BLOCKED at %.0f %.0f toward %.0f %.0f"),Position.X,Position.Y,Num(1),Num(2));
+                    ++Blocked;
+                }
+                BestDistance=1.e10;
+                Hands->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::W,IE_Released,0));
+                return;
+            }
+            Mouse(To.Rotation().Yaw,-10);
+            if(!Hands->Down(EKeys::W))Hands->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::W,IE_Pressed,1));
+            --NextCommand;return;
+        }
+        if(Op==TEXT("wait")){Wait=FCString::Atod(*Arg);return;}
+        if(Op==TEXT("shot")||Op==TEXT("record"))
+        {
+            FString Text;
+            FJsonSerializer::Serialize(Snapshot(),TJsonWriterFactory<>::Create(&Text));
+            FFileHelper::SaveStringToFile(Text,*(TestDir/(Arg+TEXT(".json"))),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+            FrameMs.Reset();
+            if(Op==TEXT("shot")){
+                FScreenshotRequest::RequestScreenshot(TestDir/(Arg+TEXT(".png")),false,false);
+                WaitingForFrame=true;
+                return;
+            }
+        }
+        if(Op==TEXT("down")||Op==TEXT("up")||Op==TEXT("axis"))
+        {
+            FKey K{FName(*Arg)};
+            const bool Axis=Op==TEXT("axis");
+            Hands->InputKey(FInputKeyEventArgs::CreateSimulated(K, Axis?IE_Axis:(Op==TEXT("up")?IE_Released:IE_Pressed),
+                Axis && Words.Num()>2 ? FCString::Atof(*Words[2]) : float(Op!=TEXT("up")),Axis?1:-1));
+        }
+    }
+}

@@ -1,0 +1,5 @@
+# The release checks hash the exact project files on disk.
+* text=auto eol=lf
+*.uasset binary
+*.umap binary
+*.png binary
