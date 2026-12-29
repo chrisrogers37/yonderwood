@@ -110,8 +110,8 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("pocket_preview"),int(Day.Preview));
     State->SetBoolField(TEXT("seed_preview"),Parts.FindChecked(TEXT("CarrySeeds"))->IsVisible());
     State->SetBoolField(TEXT("jam_preview"),Parts.FindChecked(TEXT("CarryJam"))->IsVisible());
-    State->SetNumberField(TEXT("baker_look"),BakerLook);
-    State->SetNumberField(TEXT("baker_time"),BakerWork);
+    State->SetNumberField(TEXT("baker_look"),BakerState.Look);
+    State->SetNumberField(TEXT("baker_time"),BakerState.Work);
     State->SetNumberField(TEXT("baker_pitch"),Parts.FindChecked(TEXT("BakerHead"))->GetRelativeRotation().Pitch);
     State->SetNumberField(TEXT("loaf_height"),Parts.FindChecked(TEXT("BakerLoaf"))->GetRelativeLocation().Z);
     State->SetNumberField(TEXT("kingfisher"),BirdFlight);

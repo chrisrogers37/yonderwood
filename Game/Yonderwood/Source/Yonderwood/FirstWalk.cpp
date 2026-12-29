@@ -1,5 +1,5 @@
 #include "Evening.h"
-#include "VisitDialogue.h"
+#include "BakerFrame.h"
 #include "Glenoran.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Camera/CameraComponent.h"
@@ -68,7 +68,7 @@ void AWalker::SetUp()
     MarketCart();
     WaysideDetails();
     ForestLife();
-    PrepareBaker();
+    PrepareBaker(BakerSpot());
     PrepareKingfisher();
     BankLife();
     MarketBreeze();
@@ -97,8 +97,8 @@ void AWalker::ResetEvening()
     CottageVoiceLeft=0;
     CookingVoice=false;
     Position=Valley::At(Map.Step);
-    BakerVisit=PoolVisit=PassingVisit{};
-    BakerLook=BakerWork=0;
+    BakerState=BakerBehavior{};
+    PoolVisit=PassingVisit{};
     FlockAge=BirdFlight=-1;
     StreetLife(0);
     Day.Animal=Map.Stray; Day.Woman=Map.Mending;
@@ -112,15 +112,14 @@ void AWalker::StreetLife(float Dt)
 {
     // Only a passer-by in front of the stall catches the baker's eye.
     const double Counter=FVector::Dist2D(Position,BakerSpot());
-    const double Age=BakerVisit.Advance(Dt,Position.X<BakerSpot().X?Counter:10000.,320.,525.,3.);
-    BakerLook=Age<0?0.:Ease(0.,.54,Age)*(1.-Ease(1.7,2.96,Age));
-    BakerWork+=Dt*(1.-BakerLook);
+    BakerState.Advance(Dt,Counter,Position.X<BakerSpot().X);
     const double PoolDistance=FVector::Dist2D(Position,PerchSpot());
     BirdFlight=PoolVisit.Advance(Dt,PoolDistance,230.,320.,12.);
 
     // Components are prepared once. Visibility from a distance is preserved
     // while avoiding per-frame skeletal work back on the farm.
-    if(Counter<3400.||Dt==0)ShowBaker();
+    if(Counter<3400.||Dt==0)
+        ShowBaker({Day.Time,BakerState.Work,BakerState.Look,Position+FVector(0,0,Day.Stance)-BakerSpot()});
     if(PoolDistance<3400.||Dt==0){
         ShowKingfisher();
         ShowBankLife();
@@ -352,12 +351,8 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         Tell(TEXT("I left it on the rack."));
     }
     D.SpeechTime=FMath::Max(0.,D.SpeechTime-Dt);
-    const double FromWheel=(P-XY(PotterSpot())).Size();
-    if(FromWheel<295)D.Trip.Visit();
-    if(FromWheel>445)D.Trip.Leave();
-    const bool AtMill=D.Mill.Near();
-    D.Mill.Update(Dt,(P-XY(FergusSpot())).Size(),D.Inside);
-    if(AtMill&&!D.Mill.Near()&&D.Speaker==TEXT("Fergus"))D.SpeechTime=0;
+    UpdatePotter(P);
+    UpdateFergus(P,Dt);
     D.Row=-1;
     D.Looking=Aim::None;
     D.ParcelLift=FMath::Max(0.,D.ParcelLift-Dt);
@@ -590,27 +585,10 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
             if(D.Choice!=Aim::None&&!H->Drag)H->ClearPointer();
             break;
         case Aim::Fergus:
-        {
-            if(D.Mill.Busy()){
-                if(D.Mill.Tie()<1.){
-                    Tell(TEXT("Best let him finish that knot."));
-                    D.HintTime=FMath::Min(1.2,(1.-D.Mill.Tie())*2.);
-                }
-                break;
-            }
-            const bool Returning=D.Mill.Familiar();
-            if(D.Mill.Talk())VisitLine(TEXT("Fergus"),Returning?
-                TEXT("Back again? You'll know that wheel by ear soon.") :
-                TEXT("There. That'll hold. Good to see you down this way."));
+            TalkToFergus();
             break;
-        }
         case Aim::Greet:
-            D.Greeting=3.8; ++D.Greetings;
-            if(Prefs.HUD&&D.Herbs.Notice())VisitLine(TEXT("Etta"),UTF8_TO_TCHAR(EttaChamomile()));
-            else if(D.Memory.Ready())Tell(TEXT("She glances at the little bag by the window."));
-            else if(D.Jam.Ready())Tell(TEXT("She saved me a pot of jam in the pantry."));
-            else if(D.Trip.Home())VisitLine(TEXT("Etta"),UTF8_TO_TCHAR(EttaThanks()));
-            else if(D.Trip.Available())VisitLine(TEXT("Etta"),UTF8_TO_TCHAR(EttaRequest()));
+            GreetEtta();
             break;
         case Aim::Hay:
         case Aim::Blanket:
@@ -812,31 +790,5 @@ void AWalker::Company(float Dt)
             }
         }
     }
-    if(D.Invites==0||D.WomanState==Stitch::Seated)return;
-    D.Phase+=Dt;
-    auto Begin=[&](Stitch S){D.WomanState=S;D.Phase=0;};
-    switch(D.WomanState)
-    {
-    case Stitch::Glance: if(D.Phase>.8)Begin(Stitch::Finish);break;
-    case Stitch::Finish: if(D.Phase>1.05)Begin(Stitch::SetDown);break;
-    case Stitch::SetDown: if(D.Phase>.62)Begin(Stitch::Rise);break;
-    case Stitch::Rise: if(D.Phase>1)Begin(Stitch::Walk);break;
-    case Stitch::Walk:
-    case Stitch::Blocked:
-    {
-        const Point Path[]={{-151,-3018},{86,-3010},Map.Chair};
-        Point To=Path[D.Segment]-D.Woman;
-        double Step=FMath::Min(To.Size(),110.*Dt);
-        Point Next=D.Woman+To.GetSafeNormal()*Step;
-        if((Next-P).Size()<63){D.WomanState=Stitch::Blocked;break;}
-        D.WomanState=Stitch::Walk;
-        D.Woman=Next; D.Stride+=Step;
-        if(To.Size()<=Step+.1&&++D.Segment==3)Begin(Stitch::Sit);
-        break;
-    }
-    case Stitch::Sit:
-        if(D.Phase>1){Begin(Stitch::Seated);D.Seatings=1;D.SeatedAt=D.Time-D.InvitationAt;}
-        break;
-    default:break;
-    }
+    AdvanceEtta(Dt);
 }

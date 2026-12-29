@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "PotterFrame.h"
 #include "Clay.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -7,7 +8,6 @@ using namespace Farm;
 namespace
 {
 // The seated figure faces local X. Rotate the whole assembly onto the path.
-const V KilnYard=AWalker::PotterYard();
 const V Neck(-13,0,111);
 const V ElbowAxis(-7,0,74);
 constexpr double WheelX=24, EyeLine=9;
@@ -327,13 +327,13 @@ void Wheel(Clay& M)
 }
 }
 
-void AWalker::PreparePotter()
+void AWalker::BuildPotter(const FVector& Yard)
 {
     auto* Root=Land->GetOwner();
     Clay Stand,Clothes,Head,Gaze,Glints,Arms,Spindle;
     StoolAndStand(Stand);
     auto* Base=Stand.Mount(Root,Grain,Land);
-    Base->SetRelativeLocationAndRotation(KilnYard,FRotator(0,90,0));
+    Base->SetRelativeLocationAndRotation(Yard,FRotator(0,90,0));
     Garments(Clothes);
     Clothes.Mount(Root,Handwork,Base,true,true);
     Face(Head);
@@ -355,17 +355,12 @@ void AWalker::PreparePotter()
     auto* Bat=Spindle.Mount(Root,Lit,Base);
     Bat->SetRelativeLocation({WheelX,0,0});
     Parts.Add(TEXT("PotterWheel"),Bat);
-
-    Map.Block(XY(KilnYard)+Point(0,-34),46,44);
-    Map.Block(XY(KilnYard)+Point(0,-4),96,38);
-    Map.Block(XY(KilnYard)+Point(0,29),68,36);
-    Map.Block(XY(KilnYard)+Point(0,52),48,12);
 }
 
-void AWalker::ShowPotter()
+void AWalker::ShowPotter(const Farm::PotterFrame& Frame)
 {
-    double T=Day.Time;
-    V Visitor=Position+V(0,0,Day.Stance)-KilnYard;
+    const double T=Frame.Time;
+    const V& Visitor=Frame.Visitor;
     FRotator Aim=V(Visitor.Y-Neck.X,-Visitor.X,Visitor.Z-Neck.Z-EyeLine).Rotation();
     double Look=Ease(435,235,Visitor.Size2D())*Ease(132,72,FMath::Abs(Aim.Yaw));
     double Pitch=FMath::Lerp(-34.,FMath::Clamp(Aim.Pitch,-15.,33.),Look);

@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "FergusFrame.h"
 #include "Woodwork.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -272,17 +273,14 @@ const TCHAR* ArmKey(double S){return S<0?TEXT("FergusRight"):TEXT("FergusLeft");
 const TCHAR* CordKey(double S){return S<0?TEXT("TwineRight"):TEXT("TwineLeft");}
 }
 
-void AWalker::PrepareFergus()
+void AWalker::BuildFergus(const FVector& Yard)
 {
     using namespace Miller;
     auto* Owner=Land->GetOwner();
-    V Yard=FergusSpot()-V(0,0,124);
     Clay Bench,Clothes,Sack,Head,Eyes,Light;
     Trestle(Bench);
     auto* Base=Bench.Mount(Owner,Grain,Land);
     Base->SetRelativeLocationAndRotation(Yard,FRotator(0,-90,0));
-    Map.Block(XY(Yard)-Point(0,48),128,50);
-    Map.Block(XY(Yard),60,46);
     WorkClothes(Clothes);
     Clothes.Mount(Owner,Handwork,Base,true,true);
     FlourSack(Sack);
@@ -314,12 +312,12 @@ void AWalker::PrepareFergus()
     }
 }
 
-void AWalker::ShowFergus()
+void AWalker::ShowFergus(const Farm::FergusFrame& Frame)
 {
     using namespace Miller;
-    double T=Day.Time,Tie=Day.Mill.Tie(),Look=Day.Mill.Attention();
-    V Visitor=Position+V(0,0,Day.Stance)-FergusSpot();
-    FRotator Aim=V(-Visitor.Y-Neck.X,Visitor.X,Visitor.Z+124-Neck.Z-Miller::EyeHeight).Rotation();
+    const double T=Frame.Time,Tie=Frame.Tie,Look=Frame.Attention;
+    const V& Visitor=Frame.Visitor;
+    FRotator Aim=V(-Visitor.Y-Neck.X,Visitor.X,Visitor.Z-Neck.Z-Miller::EyeHeight).Rotation();
     double Pitch=FMath::Lerp(-36.,FMath::Clamp(Aim.Pitch,-18.,20.),Look);
     double Yaw=FMath::Lerp(-3.,FMath::Clamp(Aim.Yaw,-55.,55.),Look);
     Parts.FindChecked(TEXT("FergusHead"))->SetRelativeRotation(

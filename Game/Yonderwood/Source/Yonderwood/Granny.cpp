@@ -123,3 +123,48 @@ void AWalker::DressGran()
     SilverPlait(Braid);
     Mount(TEXT("Braid"),Braid);
 }
+
+void AWalker::PrepareEtta()
+{
+    auto* Root=Land->GetOwner();
+    auto Part=[&](FName Name,Clay& Mesh,USceneComponent* Parent){
+        auto* C=Mesh.Mount(Root,Lit,Parent);
+        Parts.Add(Name,C);return C;
+    };
+    const Color Face=Dye(0xc69070),Wool=Dye(0x495e50),White=Dye(0xd4c29e);
+    Clay Needles;
+    auto* Gran=NewObject<USceneComponent>(Root);
+    Gran->SetupAttachment(Land);
+    Gran->RegisterComponent();
+    Parts.Add(TEXT("Gran"),Gran);
+    DressGran();
+    for(int S:{-1,1}){
+        Clay Arm;
+        Arm.Rod(V::ZeroVector,{15,S*2.,-24},7.7,6,Wool);
+        Arm.Rod({15,S*2.,-24},{29,S*-12.,-28},6,4.9,Wool);
+        Arm.Rod({25,S*-8.,-27},{29,S*-12.,-28},5.5,5,White);
+        Arm.Egg({30,S*-12.6,-28},{4.1,3.,2.7},Face,14,9);
+        Arm.Egg({15,S*2.,-24},V(5.99),Wool,14,9);
+        Arm.Egg({0,0,0},V(7.68),Wool,16,10);
+        for(int J=0;J<4;++J){
+            V A(31.6,S*(-11.6-J*.89),-26.8-J*.77);
+            V B=A+V(3.9-J*.26,S*-.8,-.26);
+            Arm.Rod(A,B,.85,.72,Face,9);
+            Arm.Egg(B,V(.75),Face,9,6);
+        }
+        Arm.Egg({32,S*-14.3,-26.72},{2.65,1.07,1.12},Face,11,8,FRotator(12,14*S,0));
+        auto* Sleeve=Part(S==1?TEXT("Needle"):TEXT("Hold"),Arm,Gran);
+        Sleeve->SetRelativeLocation({0,S*17.,42});
+        if(S==1){
+            Clay Pin;
+            Pin.Rod({30,-13,-27},{38,-23,-19},.47,.45,Dye(0xeba958));
+            Part(TEXT("SewingPin"),Pin,Sleeve);
+        }
+        Clay Boot;
+        Boot.Egg({4,0,5},{12,5.3,5},Dye(0x4a2d20));
+        Part(S==1?TEXT("ShoeR"):TEXT("ShoeL"),Boot,Gran);
+    }
+    Needles.Egg({0,0,0},{12,16,5},Dye(0x9d3634));
+    for(int I=0;I<8;++I)Needles.Rod({-6.,-9.+I*2.,3},{8,-8.+I*2.,4},.7,.7,Dye(0xd28377));
+    Part(TEXT("Mending"),Needles,Land);
+}

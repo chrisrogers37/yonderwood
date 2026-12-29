@@ -826,7 +826,7 @@ def potter_visit():
 def jar_choices():
     w=Walk().wait(.6).aim(CROCK).key().key().mark('double_tap',reply=22,**JAR_START)
     w.wait(5).mark('reading',reply=22,active_rate=1,rate=12,clock=(16.703,16.707),**JAR_START)
-    w.key('B').mark('declined',reply=0,**JAR_START,**NEW_LUNCH)
+    w.key('B').mark('declined',reply=0,speaker='Etta',words='Leave it on the step for now.',**JAR_START,**NEW_LUNCH)
     click_reply(w.key().wait(.5),False).mark('later_click',reply=0,**JAR_START)
     w.key().wait(.5).look(115,0).mark('turned',reply=0,**JAR_START)
     w.aim(CROCK).do('pointer',.37,.90).down('LeftMouseButton').key().wait(.5).up('LeftMouseButton')
