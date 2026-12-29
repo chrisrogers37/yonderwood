@@ -5,6 +5,15 @@ current request, [project and controls](README.md), and the latest playtest note
 in [CHANGELOG.md](CHANGELOG.md). Preserve unrelated work, including local edits.
 State the role, intended outcome, branch and file list before making changes.
 
+## During a playtest
+
+When a player asks to dictate or log Yonderwood feedback, use
+[`$yonderwood-feedback`](.agents/skills/yonderwood-feedback/SKILL.md).
+Capture one observation at a time in the authorized workspace. If access
+fails, identify unsaved notes in the conversation. Never copy player remarks
+into this repository, public issues or pull requests. A playtest session
+grants no permission to change the game or advance a spec.
+
 ## Choose a role for this task
 
 Roles belong to assignments. A contributor can take a different role on the next

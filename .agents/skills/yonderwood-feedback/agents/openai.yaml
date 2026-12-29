@@ -1,0 +1,7 @@
+interface:
+  display_name: "Yonderwood Feedback"
+  short_description: "Take live voice or text playtest notes in Notion"
+  default_prompt: "Use $yonderwood-feedback to start a Yonderwood playtest in Notion. Keep quiet while I play and tell me what was saved when I stop."
+
+policy:
+  allow_implicit_invocation: true

@@ -14,6 +14,17 @@ For a quick first playtest, open the cottage door and watch the fingers leave th
 
 For a longer outing, hold E at the lake to fill the watering can. Water a row, then press Esc and N for morning. Pick a crop, open the satchel with Q and take your harvest to the cottage. Hold C a little to the right of the fire, aim at the pot and tap E. Watch the spoon as it clears the rim.
 
+## Talk through a playtest
+
+With access to the project workspace, open the
+[playtest feedback skill](.agents/skills/yonderwood-feedback/SKILL.md) in an
+assistant that can write to Notion. Try “Start Yonderwood feedback. I’m on
+Windows. Take notes quietly while I play.” Share the build if you know it.
+
+You can say “Correct the last one,” “Scratch that,” “Off record,” “Resume”
+or “Stop feedback.” At the end, check the session link and any unsaved items.
+Keep the notes in the workspace. Only the instructions live here.
+
 ## A walk through Glenoran
 
 Cross the farm bridge and stay on the road through the trees. Slow down near the fallen trunk. In the village, walk up to the bread stall and give the baker a moment. Look beside the window, then head past the well and down to the water. Stand beside the little boat and watch the low branch.
