@@ -6,8 +6,16 @@
 #include "GameFramework/HUD.h"
 #include "Life.h"
 #include "Arms.h"
+#include "BakerBehavior.h"
 #include "Evening.generated.h"
-namespace Farm { struct Clay; }
+namespace Farm
+{
+struct Clay;
+struct BakerFrame;
+struct EttaFrame;
+struct FergusFrame;
+struct PotterFrame;
+}
 UCLASS()
 class AEvening : public AGameModeBase
 {
@@ -92,10 +100,17 @@ public:
     void PrepareMillWheel();
     void ShowMillWheel();
     void PrepareFergus();
-    void ShowFergus();
+    void BuildFergus(const FVector& Yard);
+    void UpdateFergus(Farm::Point P,float Dt);
+    void TalkToFergus();
+    Farm::FergusFrame FergusCues() const;
+    void ShowFergus(const Farm::FergusFrame& Frame);
     static FVector FergusSpot(){return {-4630,990,-241};}
     void PreparePotter();
-    void ShowPotter();
+    void BuildPotter(const FVector& Yard);
+    void UpdatePotter(Farm::Point P);
+    Farm::PotterFrame PotterCues() const;
+    void ShowPotter(const Farm::PotterFrame& Frame);
     void PrepareErrand();
     void ShowErrand();
     bool InspectGift() const;
@@ -183,8 +198,8 @@ public:
     void ShowBoat();
     void MarketCart();
     void WaysideDetails();
-    void PrepareBaker();
-    void ShowBaker();
+    void PrepareBaker(const FVector& Spot);
+    void ShowBaker(const Farm::BakerFrame& Frame);
     void PrepareKingfisher();
     void ShowKingfisher();
     void ForestLife();
@@ -199,8 +214,9 @@ public:
     UPROPERTY() TArray<TObjectPtr<USceneComponent>> MarketFlags;
     UPROPERTY() TArray<TObjectPtr<USceneComponent>> MarketLeaves;
     void StreetLife(float Dt);
-    Farm::PassingVisit BakerVisit,PoolVisit;
-    double BakerLook=0,BakerWork=0,BirdFlight=-1,FlockAge=-1;
+    Farm::BakerBehavior BakerState;
+    Farm::PassingVisit PoolVisit;
+    double BirdFlight=-1,FlockAge=-1;
     static FVector BakerSpot(){return {-13128,300,-408};}
     static FVector PerchSpot(){return {-13756,3820,-544};}
     static FVector MouseSpot(){return Farm::Valley::At({-8400,-882},78);}
@@ -219,7 +235,12 @@ public:
     static FVector LavenderSpot(){return {211,-3186,204};}
     static FVector BenchSpot(){return Farm::Valley::At({-872,-3360},48);}
     void CottageSound(Farm::Aim Item);
+    void PrepareEtta();
     void DressGran();
+    void GreetEtta();
+    void AdvanceEtta(float Dt);
+    Farm::EttaFrame EttaCues() const;
+    void ShowEtta(const Farm::EttaFrame& Frame,float Dt,bool Paused);
     void UpdateDoor(float Dt);
     double DoorGap(Farm::Point P,double Open)const;
     void MovePlayer(float Dt,AHands* H);

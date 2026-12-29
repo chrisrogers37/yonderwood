@@ -5,28 +5,25 @@ namespace Farm
 {
 // Recipe bits follow the garden rows. Sharp radishes get a questioning
 // tilt, softer roots a gentler look, a full pot a wider gesture.
-struct SupperRemark
+struct SupperExpression
 {
-    const char* Line;
     double Tilt, Lift, Brows;
 };
 
-inline const SupperRemark& RemarkFor(int Recipe)
+inline const SupperExpression& RemarkFor(int Recipe)
 {
-    static constexpr SupperRemark Remarks[]={
-        {"Onion soup. Just the thing.",            -3.,.74,.58},
-        {"Oh! Those radishes have a bite.",         8.,.93,1.},
-        {"The turnips are lovely and tender.",     -5.,.81,.66},
-        {"Turnips take the edge off a radish.",     5.,.86,.83},
-        {"Look at the gold in those beets!",       -7.,.93,.94},
-        {"Red radishes and golden beets!",          7.,.96,.96},
-        {"Beets and turnips. Sweet as can be.",    -6.,.89,.77},
-        {"The whole garden in one spoonful!",       6.,1.,1.}
+    static constexpr SupperExpression Remarks[]={
+        {-3.,.74,.58},
+        {8.,.93,1.},
+        {-5.,.81,.66},
+        {5.,.86,.83},
+        {-7.,.93,.94},
+        {7.,.96,.96},
+        {-6.,.89,.77},
+        {6.,1.,1.}
     };
     return Remarks[Recipe>=0 && Recipe<8?Recipe:0];
 }
-
-inline const char* SupperLine(int Recipe){return RemarkFor(Recipe).Line;}
 
 struct SupperGesture
 {

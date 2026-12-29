@@ -1,4 +1,6 @@
-#include "../Game/Yonderwood/Source/Yonderwood/VisitDialogue.h"
+#include "../Game/Yonderwood/Source/Yonderwood/EttaLines.h"
+#include "../Game/Yonderwood/Source/Yonderwood/PotterLines.h"
+#include "../Game/Yonderwood/Source/Yonderwood/FergusLines.h"
 #include <string_view>
 
 using namespace Farm;
@@ -15,7 +17,8 @@ constexpr std::string_view Gift=PotterThanks();
 constexpr bool CheckLines()
 {
     constexpr std::string_view Lines[]={
-        Request,First,Carrying,Gift,PotterLater(),EttaThanks(),Returning,Company,Herbs,Bench
+        Request,First,Carrying,Gift,PotterLater(),EttaThanks(),Returning,Company,Herbs,Bench,
+        EttaLater(),EttaSeedsHint(),EttaJamHint(),FergusBusy(),FergusGreeting(false),FergusGreeting(true)
     };
     for(auto& Line:Lines){
         if(Line.empty()||Line.size()>68||Line.front()==' '||Line.back()==' ')return false;

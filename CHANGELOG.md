@@ -1,5 +1,11 @@
 # Playtest notes
 
+## people-01 · Working on residents together
+
+A gameplay change and an art change can now use separate files for the baker, Etta, the potter and the miller. Writing has its own files too. Use the [character file guide](docs/character-work.md) for the split and matching playthroughs.
+
+This refactor preserves the existing encounters. On Mac, try returning to the bread counter, visiting the wheel and mill, or stepping aside as Etta walks to supper. Windows still needs an editor playtest.
+
 ## farmhands-08 · Back from the fire
 
 When crouching to the right of the hearth, you could see a wooden handle hanging over the flames after Cade’s hand had left the screen. He now lowers his hand and the spoon together. The forearm has a gentler taper at the cuff during the stir.

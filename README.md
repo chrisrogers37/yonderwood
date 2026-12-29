@@ -6,7 +6,7 @@ You start on a cottage step, between a kitchen garden and a road through the woo
 
 ## A Farmer’s Hands
 
-**`farmhands-08` · Unreal Engine 5.9 · tested on Apple silicon**
+**`people-01` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
@@ -52,7 +52,7 @@ The packaging and automated playthrough commands below use macOS. For a Windows 
 
 ## Working together
 
-Read [the collaboration guide](AGENTS.md) before editing. Pick a role and reserve files for one branch. For example, one person can change when the baker looks up while another adjusts her pose. Agree on the signal first. Integration coordinates shared files and merges each tested batch.
+Read [the collaboration guide](AGENTS.md) before editing. Pick a role and reserve files for one branch. Use the [character file guide](docs/character-work.md) to find the behavior, art, writing and shared cues for each resident. For example, one person can change when the baker looks up while another adjusts her pose. Agree on the signal first. Integration coordinates shared files and merges each tested batch.
 
 If you want to contribute without running Unreal, a short issue with the action, what you expected and what happened is useful. For edits, start with a clean working tree. With write access, use a branch in this repo. Otherwise, fork it first, clone your fork and use its **Sync fork** control before updating your local copy.
 
@@ -78,10 +78,10 @@ The default engine directory is `/Users/Shared/Epic Games/UE_5.9`. If yours is e
 
 ```sh
 python3 -B Tools/build.py
-open Builds/farmhands-08/Mac/Yonderwood.app
+open Builds/people-01/Mac/Yonderwood.app
 ```
 
-For the full test suite, quit the game and run `Tools/game verify --resume`. The runner packages the game if necessary, plays scripted routes and writes results to `Evidence/farmhands-08/report.json`. It can take a while. Keep the game closed during timing tests. For a new build after changing game files, choose an unused build ID in [farm.json](Game/Yonderwood/Content/Tuning/farm.json). Each ID gets its own build and test folders.
+For the full test suite, quit the game and run `Tools/game verify --resume`. The runner packages the game if necessary, plays scripted routes and writes results to `Evidence/people-01/report.json`. It can take a while. Keep the game closed during timing tests. For a new build after changing game files, choose an unused build ID in [farm.json](Game/Yonderwood/Content/Tuning/farm.json). Each ID gets its own build and test folders.
 
 ## Where to look in the code
 

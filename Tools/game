@@ -70,12 +70,12 @@ def candidate():
 
 def harness_id():
     return hashlib.sha256(b''.join((ROOT/'Tools'/f).read_bytes() for f in
-        ('scenarios.py','hand_walks.py','spoon_walk.py','test_hand_action.cpp','living_kitchen_walks.py','kitchen_choice_walk.py','test_kitchen_response.cpp','living_garden_walks.py','chamomile_walks.py','test_satchel.cpp','probe.py','playtest.py','game','install.py','test_probe.py','test_care.cpp','test_garden.cpp','test_lunch.cpp','test_supper.cpp','test_family_memory.cpp','test_preserves.cpp','test_errand.cpp','test_visit_dialogue.cpp','test_mill_visit.cpp','test_cottage_objects.cpp','test_farm_objects.cpp','test_road_objects.cpp','test_passing_visit.cpp'))).hexdigest()
+        ('scenarios.py','hand_walks.py','spoon_walk.py','test_hand_action.cpp','living_kitchen_walks.py','kitchen_choice_walk.py','test_kitchen_response.cpp','living_garden_walks.py','chamomile_walks.py','test_satchel.cpp','probe.py','playtest.py','game','install.py','test_probe.py','test_care.cpp','test_garden.cpp','test_lunch.cpp','test_supper.cpp','test_family_memory.cpp','test_preserves.cpp','test_errand.cpp','test_visit_dialogue.cpp','test_mill_visit.cpp','test_cottage_objects.cpp','test_farm_objects.cpp','test_road_objects.cpp','test_passing_visit.cpp','test_baker_behavior.cpp','test_character_boundaries.py'))).hexdigest()
 
 def check_rules(log):
     rules={}
     with tempfile.TemporaryDirectory(prefix='yw-rules-') as tmp:
-        for name in ('hand_action','kitchen_response','satchel','care','garden','lunch','supper','family_memory','preserves','errand','visit_dialogue','mill_visit','cottage_objects','farm_objects','road_objects','passing_visit'):
+        for name in ('hand_action','kitchen_response','satchel','care','garden','lunch','supper','family_memory','preserves','errand','visit_dialogue','mill_visit','cottage_objects','farm_objects','road_objects','passing_visit','baker_behavior'):
             source=ROOT/'Tools'/('test_'+name+'.cpp')
             exe=Path(tmp)/name
             print('Checking',source.name,file=log,flush=True)
@@ -247,6 +247,7 @@ def verify(folder,evidence,info,stamp,resume):
     save(path,report)
     with (evidence/'runner.log').open('w') as log:
         report['rules']=check_rules(log)
+        sp.run([sys.executable,'-B',ROOT/'Tools/test_character_boundaries.py'],stdout=log,stderr=sp.STDOUT,check=True,timeout=45)
         sp.run([sys.executable,'-B',ROOT/'Tools/test_probe.py'],stdout=log,stderr=sp.STDOUT,check=True,timeout=45)
     report['failure_modes']=['fail','crash','missing_prerequisite','timeout']
     report['rollback_fixture']=recovery_trial()

@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "BakerFrame.h"
 #include "Woodwork.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -8,6 +9,7 @@ namespace Bakehouse
 {
 // The figure and her board face local +X. The open front of the stall faces west.
 const V Waist(0,0,94),Neck(3,0,144);
+const V StallFromBase(0,0,152);
 constexpr double EyeLine=7.8,BoardTop=92,UpperLength=29,ForearmLength=24;
 V Shoulder(double S){return {2,18.2*S,130};}
 V Wrist(double S){return {-11.5,16.8*S,8.7};}
@@ -296,14 +298,14 @@ const FName ArmKey[]={TEXT("BakerArmL"),TEXT("BakerArmR")};
 const FName HandKey[]={TEXT("BakerHandL"),TEXT("BakerHandR")};
 }
 
-void AWalker::PrepareBaker()
+void AWalker::PrepareBaker(const FVector& Spot)
 {
     using namespace Bakehouse;
     auto* Owner=Land->GetOwner();
     Clay Board,Plaits,Loaf,Clothes,Head,Lids,Light,Upper,Lower;
     BreadBoard(Board,Plaits);
     auto* Base=Board.Mount(Owner,Grain,Land);
-    Base->SetRelativeLocationAndRotation(BakerSpot()-V(0,0,152),FRotator(0,180,0));
+    Base->SetRelativeLocationAndRotation(Spot-StallFromBase,FRotator(0,180,0));
     Plaits.Mount(Owner,Handwork,Base,true,true);
     RoundLoaf(Loaf);
     Parts.Add(TEXT("BakerLoaf"),Loaf.Mount(Owner,Handwork,Base,true,true));
@@ -326,10 +328,10 @@ void AWalker::PrepareBaker()
     }
 }
 
-void AWalker::ShowBaker()
+void AWalker::ShowBaker(const Farm::BakerFrame& Frame)
 {
     using namespace Bakehouse;
-    const double T=Day.Time,Work=FMath::Fmod(BakerWork,10.4);
+    const double T=Frame.Time,Work=FMath::Fmod(Frame.Work,10.4);
     // Check the loaf, turn it to display the scoring, then settle it back in line.
     const double Turn=Ease(.93,2.37,Work)-Ease(5.84,7.02,Work);
     const double Lift=4.4*(Ease(.61,1.26,Work)-Ease(2.14,2.79,Work))
@@ -340,7 +342,7 @@ void AWalker::ShowBaker()
 
     // As she straightens, the shoulders rise with the cloth and the palms stay
     // on the loaf. Bend each elbow outwards to keep both arm lengths constant.
-    FRotator Lean(-8.2+4.8*BakerLook+.52*Lift+.48*FMath::Sin(T*1.72),-3+5*Turn,-1.5+2.4*Turn);
+    FRotator Lean(-8.2+4.8*Frame.Look+.52*Lift+.48*FMath::Sin(T*1.72),-3+5*Turn,-1.5+2.4*Turn);
     auto Hinge=[&](V P){return Waist+Lean.RotateVector(P-Waist);};
     Parts.FindChecked(TEXT("BakerApron"))->SetRelativeRotation(Lean);
     for(int I=0;I<2;++I){
@@ -357,13 +359,13 @@ void AWalker::ShowBaker()
         Parts.FindChecked(HandKey[I])->SetRelativeLocationAndRotation(End,Twist+FRotator(-5*Open,6*S*Open,0));
     }
 
-    V Pivot=Hinge(Neck),Visitor=Position+V(0,0,Day.Stance)-BakerSpot()+V(0,0,152);
+    V Pivot=Hinge(Neck),Visitor=Frame.Observer+StallFromBase;
     FRotator Aim=(V(-Visitor.X,-Visitor.Y,Visitor.Z)-Pivot-V(0,0,EyeLine)).Rotation();
-    double Pitch=FMath::Lerp(-33.+Lift,FMath::Clamp(Aim.Pitch,-17.,22.),BakerLook);
-    double Yaw=FMath::Lerp(5.-9*Turn,FMath::Clamp(Aim.Yaw,-58.,58.),BakerLook);
+    double Pitch=FMath::Lerp(-33.+Lift,FMath::Clamp(Aim.Pitch,-17.,22.),Frame.Look);
+    double Yaw=FMath::Lerp(5.-9*Turn,FMath::Clamp(Aim.Yaw,-58.,58.),Frame.Look);
     Parts.FindChecked(TEXT("BakerHead"))->SetRelativeLocationAndRotation(Pivot,
-        FRotator(Pitch+1.05*FMath::Sin(T*1.82),Yaw+1.28*FMath::Sin(T*1.29),-3.4*BakerLook+1.9*Turn));
+        FRotator(Pitch+1.05*FMath::Sin(T*1.82),Yaw+1.28*FMath::Sin(T*1.29),-3.4*Frame.Look+1.9*Turn));
     double Blink=FMath::Abs(FMath::Fmod(T+.19*FMath::Sin(T*1.73),4.52)-3.32);
     Parts.FindChecked(TEXT("BakerEyes"))->SetRelativeScale3D(
-        {1,1,(.74+.26*BakerLook)*(.06+.94*Ease(.016,.12,Blink))});
+        {1,1,(.74+.26*Frame.Look)*(.06+.94*Ease(.016,.12,Blink))});
 }

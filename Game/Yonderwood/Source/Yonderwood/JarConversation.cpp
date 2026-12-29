@@ -1,5 +1,6 @@
 #include "Evening.h"
-#include "VisitDialogue.h"
+#include "EttaLines.h"
+#include "PotterLines.h"
 
 using namespace Farm;
 
@@ -73,7 +74,7 @@ bool AWalker::AnswerVisit(AHands* H,bool Press)
         D.Choice=Aim::None;
         D.SpeechTime=0;
         if(Later&&!Leave)VisitLine(PickingUp?TEXT("Etta"):TEXT("Potter"),
-            PickingUp?FString(TEXT("Leave it on the step for now.")):FString(UTF8_TO_TCHAR(PotterLater())));
+            UTF8_TO_TCHAR(PickingUp?EttaLater():PotterLater()));
         return true;
     }
     D.Looking=D.Choice;
