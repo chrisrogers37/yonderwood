@@ -230,6 +230,8 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("greetings"),Day.Greetings);
     State->SetNumberField(TEXT("pats"),Day.Pats);
     State->SetNumberField(TEXT("sheep_hold"),Day.SheepInput.Progress());
+    State->SetNumberField(TEXT("stroke_age"),Day.StrokeLeft>0?Farm::SheepStroke::Duration-Day.StrokeLeft:0.);
+    State->SetNumberField(TEXT("roam_speed"),Day.Roam.Speed);
     const TCHAR* Items[]={TEXT("none"),TEXT("hay"),TEXT("blanket")};
     State->SetStringField(TEXT("supply"),Items[int(Day.Ewe.Holding)]);
     State->SetBoolField(TEXT("fed"),Day.Ewe.Fed);
@@ -246,6 +248,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("chew"),Day.Chew);
     State->SetNumberField(TEXT("rest"),Day.Rest);
     State->SetNumberField(TEXT("gait"),Day.Gait);
+    State->SetBoolField(TEXT("wool_pressed"),!BrushedPiece.IsNone());
     // Record what the mesh components are actually displaying, including
     // unintended overlaps when a grip changes.
     int VisibleArms=0;
@@ -258,6 +261,34 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
             if(!Part||!Part->IsVisible())continue;
             Shown=Farm::Grip(J);
             ++VisibleArms;
+            if(Shown==Farm::Grip::Stroke){
+                const auto& Hand=Part->GetComponentTransform();
+                const auto Palm=Eye->GetComponentTransform().InverseTransformPosition(Hand.GetLocation());
+                const double Width=2.*FMath::Max(1.,Palm.X)*FMath::Tan(FMath::DegreesToRadians(Eye->FieldOfView*.5));
+                State->SetNumberField(TEXT("stroke_u"),.5+Palm.Y/Width);
+                State->SetNumberField(TEXT("stroke_v"),.5-Palm.Z*16./(9.*Width));
+                State->SetNumberField(TEXT("stroke_travel"),Day.StrokeTravel);
+                const FVector Pad=Hand.TransformPosition({0,0,-1.7});
+                State->SetNumberField(TEXT("stroke_gap"),FVector::Distance(Pad,Day.StrokePatch));
+                double Clearance=100.;
+                for(FName Key:{FName(TEXT("Fleece")),FName(TEXT("Muzzle")),FName(TEXT("Cover"))}){
+                    auto* Mesh=Cast<UProceduralMeshComponent>(Parts.FindChecked(Key).Get());
+                    Clearance=FMath::Min(Clearance,Farm::WoolClearance(Mesh,Pad,Part->GetUpVector()));
+                }
+                State->SetNumberField(TEXT("stroke_wool_gap"),Clearance);
+                FVector Nails[4];
+                if(!BrushedPiece.IsNone()&&Farm::StrokeNails(*Part,Nails)){
+                    auto* Wool=Cast<UProceduralMeshComponent>(Parts.FindChecked(BrushedPiece).Get());
+                    double Lowest=100.;
+                    for(const FVector& Nail:Nails)
+                        Lowest=FMath::Min(Lowest,Farm::WoolClearance(Wool,Nail,Part->GetUpVector()));
+                    State->SetNumberField(TEXT("stroke_nail_gap"),Lowest);
+                }
+                State->SetNumberField(TEXT("stroke_approach"),(Eye->GetComponentLocation()-Pad).GetSafeNormal()|Day.StrokeNormal);
+                State->SetNumberField(TEXT("stroke_alignment"),Day.StrokeNormal|Part->GetUpVector());
+                const auto& Back=ArmMotionState[I].Shapes[J].ForearmBack;
+                State->SetNumberField(TEXT("wrist_bend"),FMath::RadiansToDegrees(FMath::Acos(-Back.X)));
+            }
             if(Shown==Farm::Grip::Latch){
                 const auto& Lever=Parts.FindChecked(TEXT("DoorLatch"))->GetComponentTransform();
                 const auto Palm=Part->GetComponentTransform().TransformPosition(Farm::StirAnchor);
@@ -470,7 +501,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetBoolField(TEXT("jog"),Day.Jog);
     State->SetBoolField(TEXT("carried"),Day.Find(1)>=0);
     const TCHAR* Women[]={TEXT("mending"),TEXT("glance"),TEXT("stitch"),TEXT("set_down"),TEXT("rising"),TEXT("walking"),TEXT("blocked"),TEXT("sitting"),TEXT("seated")};
-    const TCHAR* Pets[]={TEXT("grazing"),TEXT("following"),TEXT("lost"),TEXT("waiting"),TEXT("settled"),TEXT("staying")};
+    const TCHAR* Pets[]={TEXT("grazing"),TEXT("following"),TEXT("lost"),TEXT("waiting"),TEXT("settled"),TEXT("staying"),TEXT("roaming")};
     State->SetStringField(TEXT("woman"),Women[int(Day.WomanState)]);
     State->SetStringField(TEXT("sheep"),Pets[int(Day.Pet)]);
     State->SetStringField(TEXT("use_key"),Binding(TEXT("Use")));

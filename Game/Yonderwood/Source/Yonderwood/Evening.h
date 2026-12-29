@@ -11,6 +11,9 @@
 namespace Farm
 {
 struct Clay;
+double WoolClearance(UProceduralMeshComponent* Part,const FVector& Pad,const FVector& Up,
+    const TArray<FVector>* Rest=nullptr);
+FVector BlanketSurface(double U,double Angle);
 struct BakerFrame;
 struct EttaFrame;
 struct FergusFrame;
@@ -87,6 +90,17 @@ public:
     void Pasture();
     void DressPaddock();
     void PoseSheep(float Dt);
+    void StrokeSheep(double Dt);
+    void BendToSheep();
+    void InterruptStroke();
+    void PressWool(FName Piece,const FTransform& Palm);
+    void ReleaseWool(double Weight=0.);
+    FName BrushedPiece=NAME_None;
+    TArray<FVector> WoolRest,WoolPressed,WoolRecovery;
+    Farm::HandPose WithdrawingHand;
+    FVector SheepLean=FVector::ZeroVector;
+    double SheepPitch=0.;
+    double StrokeStartTilt=0.;
     TArray<Farm::Point> FlowerBanks;
     bool BeyondBanks=false;
     int Butterflies=0,Fireflies=0;

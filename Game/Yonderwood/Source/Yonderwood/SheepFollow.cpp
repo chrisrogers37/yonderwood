@@ -7,6 +7,7 @@ void AWalker::AskSheep()
 {
     if(!Day.CanAskSheep())return;
     Day.Pet=SheepOnRequest(Day.Pet);
+    Day.Roam={};
     Day.Hoofprints.Reset();
     Day.AtGate=false;
 }
@@ -14,8 +15,23 @@ void AWalker::AskSheep()
 void AWalker::AdvanceSheep(float Dt)
 {
     auto& D=Day;
-    if(D.Inside)return;
     const Point P=XY(Position);
+    const bool Busy=D.SheepInput.Active()||D.StrokeLeft>0;
+    if(D.Pet==Sheep::Staying||D.Pet==Sheep::Roaming)
+    {
+        D.Roam.Advance(D.Pet,Dt,D.Animal,D.SheepHeading,D.SheepStride,Busy,[&](Point From,Point To){
+            // A stay near the doorstep or gate must still allow walking away.
+            const auto Approaching=[&](Point Centre,double Radius){
+                return (To-Centre).Size()<Radius&&(To-Centre).Size()<(From-Centre).Size();
+            };
+            if((!D.Inside&&Approaching(P,90))||Approaching(Map.Step,175)||Approaching(Map.Gate,95))
+                return false;
+            return !Valley::Indoors(To)&&!Map.InPen(To)&&Map.CanStand(To,18)&&Map.Depth(To)<=31&&
+                FMath::Abs(Valley::Height(To)-Valley::Height(From))<26;
+        });
+        return;
+    }
+    if(D.Inside)return;
     const double Gap=(D.Animal-P).Size();
     const Sheep State=SheepOnWalk(D.Pet,Gap,D.AtGate);
     if(State!=D.Pet)
@@ -23,7 +39,7 @@ void AWalker::AdvanceSheep(float Dt)
         D.Pet=State;
         D.Hoofprints.Reset();
     }
-    if(State!=Sheep::Following)return;
+    if(State!=Sheep::Following||(!D.AtGate&&Busy&&Gap<210))return;
 
     if(D.Hoofprints.IsEmpty()||(P-D.Hoofprints.Last()).Size()>24)D.Hoofprints.Add(P);
     if(D.Hoofprints.Num()>95)D.Hoofprints.RemoveAt(0);

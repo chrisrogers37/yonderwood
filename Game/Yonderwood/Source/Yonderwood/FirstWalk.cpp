@@ -182,7 +182,8 @@ void AWalker::Play(float Dt,AHands* H)
     if(Day.Road.BoatAge<5.8)ShowBoat();
     double LastStride=Day.SheepStride;
     Company(Dt);
-    Day.Gait=FMath::FInterpTo(Day.Gait,Day.SheepStride>LastStride?1.:0.,Dt,10.);
+    const double Gait=Day.Pet==Sheep::Roaming?Day.Roam.Speed/60.:(Day.SheepStride>LastStride?1.:0.);
+    Day.Gait=FMath::FInterpTo(Day.Gait,Gait,Dt,10.);
     Day.Tuck=FMath::Max(0.,Day.Tuck-Dt);
     Day.Chew=FMath::Max(0.,Day.Chew-Dt);
     Day.Welcome=FMath::Max(0.,Day.Welcome-Dt);
@@ -337,6 +338,13 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     D.Greeting=FMath::Max(0.,D.Greeting-Dt);
     D.Petting=FMath::Max(0.,D.Petting-Dt);
     D.Touch=FMath::Max(0.,D.Touch-Dt);
+    D.StrokeLeft=FMath::Max(0.,D.StrokeLeft-Dt);
+    if(D.Withdrawing&&D.StrokeLeft<=0)D.Petting=0;
+    if(D.StrokeLeft>0){
+        const FVector Toward=(Valley::At(D.Animal,72.-22.*D.Rest)-Head).GetSafeNormal();
+        if(D.Moving||D.Jump>0||D.Inside||(View|Toward)<.60||(P-D.Animal).Size()>215)
+            InterruptStroke();
+    }
     AdvanceHands(Dt,Head,View);
     if(D.CookTime>0){
         const FVector Toward=(FVector(-6,-3272,120)-Head).GetSafeNormal();
@@ -520,8 +528,9 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     const bool OnSheep=Ask&&(!ByMouse||(HasPointer&&((D.Target-Head).GetSafeNormal()|Pointer)>.905));
     const SheepAction Request=D.SheepInput.Update(Dt,OnSheep,Press,Held,PointerPress,MouseDown,Click,H->Drag);
     if(Request==SheepAction::Toggle){
+        InterruptStroke();
         AskSheep();
-        Tell(D.Pet==Sheep::Staying?TEXT("She'll graze here."):TEXT("She'll follow you through the open gate by the barn pen."));
+        Tell(D.Pet==Sheep::Staying?TEXT("She'll graze here a while."):TEXT("She'll follow you through the open gate by the barn pen."));
     }
     bool Activate=(Ask||WasAsking)?Request==SheepAction::Stroke:Press||(H->Click&&D.Looking!=Aim::Lake);
     if(D.Looking==Aim::Lake&&MouseDown&&H->Tap(EKeys::LeftMouseButton))Activate=true;
@@ -626,7 +635,15 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
             {
             case Supply::Hay: D.Chew=5;Tell(TEXT("She picks out the clover first."));break;
             case Supply::Blanket: D.Tuck=.45;Tell(TEXT("There. Tucked in against the wind."));break;
-            default: D.Petting=2.8; ++D.Pats; break;
+            default:
+                D.Petting=2.8;
+                D.Touch=D.StrokeLeft=SheepStroke::Duration;
+                D.Withdrawing=false;
+                SheepLean=FVector::ZeroVector;
+                SheepPitch=D.WoolOffset=0.;
+                StrokeStartTilt=Tilt;
+                ++D.Pats;
+                break;
             }
             break;
         case Aim::Garden:

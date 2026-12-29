@@ -6,11 +6,11 @@ You start on a cottage step, between a kitchen garden and a road through the woo
 
 ## The Living Pasture
 
-**`living-pasture-01` · Unreal Engine 5.9 · tested on Apple silicon**
+**`living-pasture-05` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
-Look for the sheep near the oak. When she follows, face her with empty hands. **Tap E or click** to stroke her. **Hold E or the left mouse button** until the bar fills to ask her to stay. She’ll graze there even if you go home for the night. Hold again to invite her along. Walk through the open gate by the barn to bring her home. Hay and a blanket are optional.
+Look for the sheep near the oak. Face her with empty hands. **Tap E or click** to stroke her. Watch for her ears to soften as your hand moves through the wool. **Hold E or the left mouse button** to ask her to stay. After 45 seconds of active play or at dawn, whichever comes first, she'll start grazing her way around the area. She only follows again if you hold to invite her. Lead her through the open gate by the barn if you like. Hay and a blanket are optional.
 
 For a quiet evening, open the cottage door and watch the fingers leave the latch. Face a blue bowl on the shelf by the window. Lift it, walk to the table and set it on the mat. Set a second place and sit down for supper.
 
@@ -91,10 +91,10 @@ The default engine directory is `/Users/Shared/Epic Games/UE_5.9`. If yours is e
 
 ```sh
 python3 -B Tools/build.py
-open Builds/living-pasture-01/Mac/Yonderwood.app
+open Builds/living-pasture-05/Mac/Yonderwood.app
 ```
 
-For the full test suite, quit the game and run `Tools/game verify --resume`. The runner packages the game if necessary, plays scripted routes and writes results to `Evidence/living-pasture-01/report.json`. It can take a while. Keep the game closed during timing tests. For a new build after changing game files, choose an unused build ID in [farm.json](Game/Yonderwood/Content/Tuning/farm.json). Each ID gets its own build and test folders.
+For the full test suite, quit the game and run `Tools/game verify --resume`. The runner packages the game if necessary, plays scripted routes and writes results to `Evidence/living-pasture-05/report.json`. It can take a while. Keep the game closed during timing tests. For a new build after changing game files, choose an unused build ID in [farm.json](Game/Yonderwood/Content/Tuning/farm.json). Each ID gets its own build and test folders.
 
 ## Where to look in the code
 

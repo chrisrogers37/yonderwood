@@ -346,7 +346,7 @@ void AFarmHUD::DrawHUD()
         Text(TEXT("Stroke the sheep"),590,Y+13,Paper,1.05);
         Rect(738,Y+10,1,26,Dye(0x52604b));
         Text(TEXT("Hold"),754,Y+13,Gold,1.05);
-        Text(D.Pet==Sheep::Staying?TEXT("Come along"):TEXT("Stay here"),807,Y+13,Paper,1.05);
+        Text(D.Pet==Sheep::Following?TEXT("Stay here"):TEXT("Come along"),807,Y+13,Paper,1.05);
         const float Progress=D.SheepInput.Progress();
         if(Progress>0&&Progress<1)Rect(739,Y+43,191*Progress,3,Gold);
         return;
