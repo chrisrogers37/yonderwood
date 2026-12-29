@@ -1,5 +1,11 @@
 # Playtest notes
 
+## farmhands-08 · Back from the fire
+
+When crouching to the right of the hearth, you could see a wooden handle hanging over the flames after Cade’s hand had left the screen. He now lowers his hand and the spoon together. The forearm has a gentler taper at the cuff during the stir.
+
+The replay checks the grip and both ends of the spoon as they leave the picture. Try stirring from a crouch and again standing farther back. The turn over the rim is still fast. Windows needs a first editor playtest.
+
 ## farmhands-07 · A Farmer’s Hands
 
 Since the Glenoran walk, the garden, satchel and kitchen have become part of the same outing.

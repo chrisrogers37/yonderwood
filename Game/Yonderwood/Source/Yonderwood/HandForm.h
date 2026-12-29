@@ -55,6 +55,7 @@ struct Anatomy
     struct PalmSample { V Point,Normal; Color Tint; };
     TArray<PalmSample> Thenar;
     bool Serving;
+    bool Stirring;
     double Roll;
     double HeelOffset;
     V Bend;
@@ -63,6 +64,7 @@ struct Anatomy
         // In a right hand the thumb lies on the negative Y side of a
         // palm facing down. Rotate the palm into the grip, then mirror.
         Serving=BlueBowl(Style);
+        Stirring=Style==Grip::Stir;
         Roll=Style==Grip::Rim?123.:Style==Grip::Cradle?178.:
             Style==Grip::Reach?9.:Style==Grip::Pick?39.:Wraps(Style)?90.:
             Style==Grip::Hay?82.:Style==Grip::Dip?23.:Style==Grip::Bite?62.:Style==Grip::Bowl?99.:
@@ -85,6 +87,14 @@ struct Anatomy
     }
     V Around(double X,double Width,double Depth)const
     {
+        // The stirring arm points almost into the camera. Broaden the
+        // wrist slightly and ease down to a common scale for skin and
+        // cloth before the rolled cuff, preserving its overlap.
+        if(Stirring){
+            const double Scale=1.+.095*Ease(3.5,6.8,-X)-.24*Ease(6.8,19.,-X);
+            Width*=Scale;
+            Depth*=Scale;
+        }
         V Along=(Offset(X+.1)-Offset(X-.1)).GetSafeNormal();
         V Cross=V::UpVector^Along;
         Cross.Normalize();
@@ -179,6 +189,7 @@ inline void Forearm(Clay& M,Anatomy& Shape)
         // Shade only the recess on the thumb side of the palm.
         Shade-=.16*Web*Ease(.54,.92,-C)*Ease(-.3,.38,-S);
         Shade*=.72+.28*Ease(-22.,-19.,X);
+        if(Shape.Stirring)Shade*=1.-.06*Ease(5.,13.,-X);
         V P=Shape.Around(X,W,H);
         P.Y+=Shape.HeelOffset*Palm;
         P.X-=Palm*(.67*Sq(C)+.32*C);

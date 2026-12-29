@@ -6,13 +6,13 @@ You start on a cottage step, between a kitchen garden and a road through the woo
 
 ## A Farmer’s Hands
 
-**`farmhands-07` · Unreal Engine 5.9 · tested on Apple silicon**
+**`farmhands-08` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
 For a quick first playtest, open the cottage door and watch the fingers leave the latch. Face a blue bowl on the shelf by the window. Lift it, walk to the table and set it on the mat. Set a second place and sit down for supper.
 
-For a longer outing, hold E at the lake to fill the watering can. Water a row, then press Esc and N for morning. Pick a crop, open the satchel with Q and take your harvest to the cottage. Try stirring from a crouch a little to the right of the fire.
+For a longer outing, hold E at the lake to fill the watering can. Water a row, then press Esc and N for morning. Pick a crop, open the satchel with Q and take your harvest to the cottage. Hold C a little to the right of the fire, aim at the pot and tap E. Watch the spoon as it clears the rim.
 
 ## A walk through Glenoran
 
@@ -76,10 +76,10 @@ The default engine directory is `/Users/Shared/Epic Games/UE_5.9`. If yours is e
 
 ```sh
 python3 -B Tools/build.py
-open Builds/farmhands-07/Mac/Yonderwood.app
+open Builds/farmhands-08/Mac/Yonderwood.app
 ```
 
-For the full test suite, quit the game and run `Tools/game verify --resume`. The runner packages the game if necessary, plays scripted routes and writes results to `Evidence/farmhands-07/report.json`. It can take a while. Keep the game closed during timing tests. For a new build after changing game files, choose an unused build ID in [farm.json](Game/Yonderwood/Content/Tuning/farm.json). Each ID gets its own build and test folders.
+For the full test suite, quit the game and run `Tools/game verify --resume`. The runner packages the game if necessary, plays scripted routes and writes results to `Evidence/farmhands-08/report.json`. It can take a while. Keep the game closed during timing tests. For a new build after changing game files, choose an unused build ID in [farm.json](Game/Yonderwood/Content/Tuning/farm.json). Each ID gets its own build and test folders.
 
 ## Where to look in the code
 

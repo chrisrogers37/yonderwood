@@ -24,6 +24,9 @@ def spoon_angles():
                 check(pull['spoon_depth'] > sweep['spoon_depth'] + .5 and
                       pull['spoon_tilt'] < sweep['spoon_tilt'],
                       f'{view} spoon failed to change depth and tilt on the return stroke')
+            end = states['spoon_withdraw']
+            check(abs(end['grip_u'] - end['cup_u']) < .30,
+                  'handle stretches across the image during withdrawal')
             low = states['spoon_low']
             for axis in ('x', 'y', 'z', 'stance', 'pitch', 'heading'):
                 for view in ('spoon_low', 'spoon_side'):
@@ -51,7 +54,7 @@ def spoon_angles():
         return w.at(-837, -2769).aim((-873, -2605, 19))
 
     for view, x, y in (('close', -40, -3193), ('far', -6, -3108), ('low', 36, -3168),
-                       ('side', 72, -3192), ('dawn', 36, -3168)):
+                       ('side', 72, -3192), ('tall', -6, -3108), ('dawn', 36, -3168)):
         if view != 'close':
             w.reset()
         w.at(2125, 5734).look(65, -22).key('E', 2).wait(.5)
@@ -66,13 +69,32 @@ def spoon_angles():
         w.aim((-6, -3272, 124)).mark(name+'_ready', target=12, stance=stance, hud=False,
                                       produce_0=1, bunches=1, shared=0, recipe=0, pot_roots=0)
         w.key()
+        if view == 'tall':
+            # The other far approach tests cancellation. Let this one
+            # finish and check the last tick before hiding the mesh.
+            offscreen = dict(spoon=True, right_grip='stir', grip_v=(1.,10.),
+                             cup_v=(1.,10.), cap_v=(1.,10.))
+            w.wait(.62).mark('spoon_enter', cook_time=(1.65,1.68), **offscreen)
+            w.wait(1.62).mark('spoon_exit', cook_time=(.02,.05), **offscreen)
+            w.wait(.42).mark('spoon_tall_done', **finished).key('H')
+            continue
         if view == 'side':
             # The cap used to sweep across the eye as the head dropped.
             w.wait(1.16).shot('spoon_side', stance=stance, **stroke)
-            w.wait(.95).shot('spoon_withdraw', stance=stance, cook_time=(.05,.17),
+            # Sample the original problem frame and both sides of it.
+            # A visible spoon component alone cannot tell us the grip
+            # has gone off the right side of the image.
+            w.wait(.92).shot('spoon_clear', stance=stance, cook_time=(.15,.18),
                              spoon=True, right_grip='stir', stir_cap_eye=(16,65),
-                             stir_grip_eye=(18,65), spoon_error=(0,.02))
-            w.wait(.55).mark('spoon_side_done', eye_z=(127,129), **finished).up('C').key('H')
+                             grip_u=(.05,.95), grip_v=(.06,.94), spoon_error=(0,.02))
+            w.shot('spoon_withdraw', stance=stance, cook_time=(.12,.14),
+                   spoon=True, right_grip='stir', stir_cap_eye=(16,65),
+                   grip_u=(.65,.94), grip_v=(.45,.98), cup_u=(.05,.96), cup_v=(.05,.96),
+                   stir_grip_eye=(18,65), spoon_error=(0,.02), finger_gap=(0,.16))
+            w.mark('spoon_depart', spoon=True, grip_u=(.05,.97), grip_v=(.35,.99),
+                   cup_u=(.05,.97), cup_v=(.35,.99))
+            w.wait(.03).mark('spoon_lowered', spoon=True, grip_v=(1.,10.), cup_v=(1.,10.))
+            w.wait(.49).mark('spoon_side_done', eye_z=(127,129), **finished).up('C').key('H')
             continue
         if view == 'dawn':
             # Change stance twice without losing the spoon, then skip

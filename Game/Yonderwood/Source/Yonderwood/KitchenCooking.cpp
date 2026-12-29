@@ -68,38 +68,40 @@ struct Stirring
         const double Reach=Ease(.71,1.045,Age)*(1.-Ease(2.04,2.39,Age));
         const double Turn=2*UE_PI*Ease(.96,2.1,Age);
         Load=FMath::Sin(Turn-.45);
-        // Bring the handle just across the body. The right elbow can
-        // then trail the knuckles toward the player as the spoon turns.
-        // Steepen the far reach. At the top of the lip the shaft needs
-        // StirRadius / Axis.Z beyond its centre, even on the deep pull.
-        const double Tilt=FMath::DegreesToRadians(57.8-2.3*Close+1.2*Load+5.*(1.-Reach));
+        // Flatten the shaft over the lip, especially on the way back
+        // as the eye drops. Once clear, lower the cup faster than the
+        // hand so the spoon turns upright and leaves with the wrist.
+        const double Travel=1.-Reach;
+        const double Lower=Ease(.56,1.,Travel);
+        // Let the wrist lead the return for another beat before the
+        // final drop. Keep both ends of the lowering curve at rest.
+        const double Drop=Lower-2.*Lower*Lower*Lower*(1.-Lower)*Ease(2.04,2.23,Age);
+        const double Return=Ease(2.04,2.21,Age)*(1.-Ease(.43,.82,Travel));
+        const double Tilt=FMath::DegreesToRadians(57.8-2.3*Close+1.2*Load
+            +15.*Ease(.01,.31,Travel)+13.*Return-40.*Drop);
         const double ObserverAngle=FMath::RadiansToDegrees(FMath::Atan2(Offset.X,Offset.Y));
         auto Out=[](double Degrees){
             double A=FMath::DegreesToRadians(Degrees);
             return V(FMath::Sin(A),FMath::Cos(A),0);
         };
-        // Pass the grip to the right of the face on close approaches.
-        // Both ends of the arc meet the original rest and working poses.
-        const double Arc=FMath::Sin(UE_PI*Reach);
-        const double Swing=Close*Arc;
-        // When the cup clears the arch there is room for the handle
-        // to swing toward the right elbow, away from the cheek.
-        const double SideTravel=35.+22.*Ease(20.,52.,ObserverAngle);
-        const double Limit=65.-23.*Ease(.22,.57,Reach);
+        // Start turning toward the elbow before the cup crosses the
+        // rim. Keep the cap clear of the cheek on a low approach.
         const V Radial=Out(FMath::Clamp(ObserverAngle-26.+2.*FMath::Sin(Turn+.3)
-            +SideTravel*(1.-Reach)+14.*Swing,-49.,Limit));
+            +15.*Ease(0.,.38,Travel),-49.,42.));
         Axis=Radial*FMath::Sin(Tilt)+V::UpVector*FMath::Cos(Tilt);
         Tangent=Radial^V::UpVector;
         const V Stroke=Tangent*(7.3*FMath::Cos(Turn))+Radial*(-3.6+3.2*FMath::Sin(Turn));
-        // Start farther out on the right when there's room. Lift first,
-        // then cross the rim, keeping the handle in front of the eye.
-        const double Room=FMath::Clamp(Offset.Size2D()-74.,0.,34.)*(1.-Ease(0.,55.,ObserverAngle));
-        const V Rest=Out(FMath::Clamp(ObserverAngle+61.,-49.,49.))*(39.+1.1*Room);
-        Cup=SurfaceAt+FMath::Lerp(Rest,Stroke,.6*Ease(.16,1.,Reach)+.4*Reach);
-        // Lead with the cup over the rim. Reduce this extra travel
-        // at oblique angles where the stone arch comes down lower.
-        Cup.Y-=7.*Swing*Arc*FMath::Square(Offset.GetSafeNormal2D().Y);
-        Cup.Z+=FMath::Lerp(-25.,-1.5-.83*FMath::Sin(Turn),Reach)+34.*Arc-3.*Swing;
+        // Pass in front of the iron bail, round its right ear, then
+        // draw the spoon back through the open side of the arch.
+        const double Limit=72.+11.*Ease(.44,.68,Travel)-24.*Drop;
+        const double Room=FMath::Clamp(Offset.Size2D()-80.,0.,60.);
+        const V Rest=Out(FMath::Clamp(ObserverAngle+69.,-49.,Limit))*(48.+.32*Room*Drop);
+        Cup=SurfaceAt+FMath::Lerp(Stroke,Rest,Travel);
+        Cup.Z+=FMath::Lerp(-1.5-.83*FMath::Sin(Turn),16.,Ease(0.,.17,Travel))-74.*Drop;
+        // Bring the whole spoon below the sight line before hiding it.
+        // Kneeling on the right already brings the eye over the handle.
+        const double OverHandle=Ease(0.,25.,ObserverAngle)*(1.-Ease(176.,193.,Observer.Z));
+        Cup=Cup+Offset.GetSafeNormal2D()*(.34*Offset.Size2D()*Ease(.85,1.,Travel)*(1.-OverHandle));
     }
     V AtBroth() const { return Cup+Axis*((SurfaceAt.Z-Cup.Z)/Axis.Z); }
 };

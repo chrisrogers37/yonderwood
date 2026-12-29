@@ -291,6 +291,18 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
                 State->SetNumberField(TEXT("stir_grip_eye"),FVector::Distance(GripPoint,Eye->GetComponentLocation()));
                 const FVector Cap=Spoon->GetComponentTransform().TransformPosition({0,0,Farm::StirHeight+9.});
                 State->SetNumberField(TEXT("stir_cap_eye"),FVector::Distance(Cap,Eye->GetComponentLocation()));
+                // Project the posed grip and cup in the 16:9 replay, even
+                // outside the image. Distance alone missed a floating shaft.
+                const double HalfFov=FMath::Tan(FMath::DegreesToRadians(Eye->FieldOfView*.5));
+                auto RecordPoint=[&](FVector Point,const TCHAR* U,const TCHAR* V){
+                    const FVector P=Eye->GetComponentTransform().InverseTransformPosition(Point);
+                    const double Width=2.*FMath::Max(1.,P.X)*HalfFov;
+                    State->SetNumberField(U,P.X>0?.5+P.Y/Width:-1.);
+                    State->SetNumberField(V,P.X>0?.5-P.Z*16./(9.*Width):-1.);
+                };
+                RecordPoint(Cap,TEXT("cap_u"),TEXT("cap_v"));
+                RecordPoint(GripPoint,TEXT("grip_u"),TEXT("grip_v"));
+                RecordPoint(Spoon->GetComponentLocation(),TEXT("cup_u"),TEXT("cup_v"));
                 State->SetNumberField(TEXT("hand_back"),ToEye|Part->GetRightVector());
                 State->SetNumberField(TEXT("finger_gap"),Farm::StirSurfaceError(*Part,Spoon->GetComponentTransform()));
                 State->SetNumberField(TEXT("spoon_error"),FVector::Distance(GripPoint,Fingers));
