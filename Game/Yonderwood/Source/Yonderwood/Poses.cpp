@@ -64,6 +64,8 @@ void AWalker::Present(float Dt)
             auto* Item=Piece(Hay?TEXT("CarryHay"):TEXT("CarryWool"));
             Right={Hay?Grip::Hay:Grip::Cloth,Item->GetRelativeLocation()+
                 (Hay?FVector(-4.5,4.05,1.):FVector(-8,12.8,1.2)),FRotator(0,-6.,0)};
+        }else if(D.StrokeLeft>0){
+            StrokeSheep(Paused?0.:Dt);
         }else if(Touch>.02||D.Reach>.07){
             bool Picking=Touch<=.02;
             double Progress=Picking?D.Reach:Touch;
@@ -82,8 +84,6 @@ void AWalker::Present(float Dt)
                 Contact.Z=FMath::Clamp(Contact.Z,-26.,14.);
                 Contact.X=FMath::Clamp(Contact.X,45.,68.);
                 FVector End=Contact+FVector(-8.,4.,Picking?2.:4.6);
-                bool Stroking=!Picking&&D.Petting>0&&D.Looking==Aim::Pat;
-                if(Stroking)End=Contact+FVector(-9.,6.+15.*(D.Touch-.425),-.4);
                 // Sweep past the tips instead of poking the centre of the sprig.
                 if(!Picking&&D.Home.BrushAge<.86)
                     End+=FVector(0.,FMath::Clamp(38.*(.4-D.Home.BrushAge),-8.,8.),-2.);
@@ -122,7 +122,7 @@ void AWalker::Present(float Dt)
                 }
                 FVector Palm=FMath::Lerp(FVector(37,27,-34),End,Progress);
                 Right={Picking?Grip::Pick:Grip::Reach,Palm,
-                    FRotator(4.-(Stroking?7.:13.)*Progress,-39+(Stroking?29.:20.)*Progress,-7.*Progress)};
+                    FRotator(4.-13.*Progress,-39+20.*Progress,-7.*Progress)};
             }
         }else if(ShowCan){
             auto Handle=Can->GetRelativeTransform();
@@ -151,4 +151,5 @@ void AWalker::Present(float Dt)
     ShowHarvest(Bobbing);
     ShowCooking();
     PlaceArms();
+    if(Right.Style!=Grip::Stroke)ReleaseWool();
 }

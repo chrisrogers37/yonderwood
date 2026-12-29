@@ -6,6 +6,7 @@
 #include "Care.h"
 #include "SheepPress.h"
 #include "SheepFollow.h"
+#include "SheepStroke.h"
 #include "Lunch.h"
 #include "Supper.h"
 #include "FamilyMemory.h"
@@ -94,6 +95,8 @@ struct Life
         if(HourTo>=Garden::NextHour(Hour,Garden::Morning))
         {
             SheepInput.Cancel();
+            Roam.Dawn();
+            StrokeLeft=0;
             Ewe.Dawn();
             Meal.Dawn();
             Jam.Dawn();
@@ -130,9 +133,15 @@ struct Life
     TArray<Point> Hoofprints;
     Sheep Pet=Sheep::Grazing;
     SheepPress SheepInput;
+    PastureRoam Roam;
+    double StrokeLeft=0.;
+    bool Withdrawing=false;
+    FVector StrokePatch=FVector::ZeroVector;
+    FVector StrokeNormal=FVector::UpVector;
+    double StrokeTravel=0.,WoolOffset=0.;
     bool CanAskSheep()const
     {
-        return !Inside&&!AtGate&&(Pet==Sheep::Following||Pet==Sheep::Staying)&&
+        return !Inside&&!AtGate&&(Pet==Sheep::Following||Pet==Sheep::Staying||Pet==Sheep::Roaming)&&
             Ewe.Holding==Supply::None&&!Gesture.Busy()&&Doing==Aim::None&&Pour<=0&&
             !Meal.InHands()&&Find(1)<0;
     }

@@ -70,6 +70,7 @@ void Fingers(Clay& M,const Anatomy& Shape,Grip Style,double Closure)
         return;
     }
     const bool Reach=Style==Grip::Reach;
+    const bool Stroke=Style==Grip::Stroke;
     const bool Hay=Style==Grip::Hay;
     const bool Shaft=Wraps(Style);
     const double Radius=Style==Grip::Latch?2.:Style==Grip::Handle?1.5:StirRadius;
@@ -92,6 +93,23 @@ void Fingers(Clay& M,const Anatomy& Shape,Grip Style,double Closure)
         V B=A+Segment(3.32,Curl*.51-.14);
         V C=B+Segment(2.42,Curl*1.09);
         V D=C+Segment(2.52,Curl*1.57);
+        if(Stroke){
+            // Settle the pads in sequence around the rounded fleece.
+            // Preserve bone lengths as the slight fan closes on contact.
+            constexpr double Delay[]={.16,0.,.08,.24};
+            const double Settle=Ease(Delay[I],.76+Delay[I],Closure);
+            const double Fan=Y*(.067-.029*Settle);
+            auto Link=[&](double Length,double Angle){
+                return V(FMath::Cos(Angle),Fan,-FMath::Sin(Angle)).GetSafeNormal()*(Length*L);
+            };
+            // Level the undersides of the knuckles, then let the shorter
+            // fingers bend a little more to meet the same shallow slope.
+            Base.Z=-.24-.06*I;
+            A=V(Base.X+1.35*L,Y,-1.55+.94*1.02*R);
+            B=A+Link(3.32,(.02+.05*Settle)/L);
+            C=B+Link(2.42,(.085+.075*Settle)/L);
+            D=C+Link(2.52,(.14+.094*Settle)/L);
+        }
         if(Hay){
             // The handle runs vertically between the palm and fingertips.
             A=V(4.4,Y,.01);
@@ -161,6 +179,13 @@ void Fingers(Clay& M,const Anatomy& Shape,Grip Style,double Closure)
         D.Y-=1.72*Open;
         E.Y-=3.5*Open;
         if(Style==Grip::Latch&&Closure<1.)RelaxLatchThumb(B,C,D,E,Closure);
+    }else if(Stroke){
+        // Let the thumb trail the fingers without pinching the fleece.
+        const double Settle=Ease(.18,1.,Closure);
+        B={-2.42,-3.22,-.73};
+        C={-.32,-4.76,-.89};
+        D={2.15,-5.81+.21*Settle,-.85-.36*Settle};
+        E={4.52,-6.22+.54*Settle,-.98-.86*Settle};
     }else if(Bowl){
         B={-2.45,.55,3.15};C={-1.64,-.71,5.15};D={.32,-1.4,6.8};E={2.65,-1.85,7.23};
         D.Y+=2.*(1.-Closure);E+=V(-.8,3.,1.1)*(1.-Closure);
@@ -174,7 +199,7 @@ void Fingers(Clay& M,const Anatomy& Shape,Grip Style,double Closure)
         C={-.5,-3.12,3.44};D={1.64,-5.2,3.05};E={3.81,-6.42,1.7};
     }
     Joint Thumb[]={{A,1.08},{B,1.83},{C,1.62},{D,1.3},{E,1.12}};
-    Digit(M,Thumb,Shaft?V(.81,-.11,.58).GetSafeNormal():V(.21,1.,Reach?.22:-.43).GetSafeNormal(),&Shape);
+    Digit(M,Thumb,Shaft?V(.81,-.11,.58).GetSafeNormal():V(.21,1.,Stroke?-.78:Reach?.22:-.43).GetSafeNormal(),&Shape);
 }
 
 void Mirror(Clay& M)
@@ -189,13 +214,18 @@ UProceduralMeshComponent* MakeArm(AActor* Owner,UMaterialInterface* Material,USc
 {
     Clay M;
     Anatomy Shape(Style);
+    if(Style==Grip::Stroke){
+        // Facing supplies the fleece normal. Articulate supplies the wrist bend.
+        Shape.Roll=0.;
+        Shape.Bend=V::ZeroVector;
+    }
     Forearm(M,Shape);
     Sleeve(M,Shape);
     Fingers(M,Shape,Style,1.);
     if(Left)Mirror(M);
     auto* Arm=M.Mount(Owner,Material,Eye,false,true);
     Arm->SetVisibility(false);
-    if(BlueBowl(Style)||Wraps(Style)||Style==Grip::Bowl){
+    if(BlueBowl(Style)||Wraps(Style)||Style==Grip::Bowl||Style==Grip::Stroke){
         Rig.Held={MoveTemp(M.Points),MoveTemp(M.Normals)};
         auto Bake=[&](double Curl){
             Clay Digits;
@@ -206,7 +236,7 @@ UProceduralMeshComponent* MakeArm(AActor* Owner,UMaterialInterface* Material,USc
         };
         // Between widely spaced poses the pads cut across the inside of
         // their arc. Keep shorter arcs for the tight latch and stem grips.
-        const int Steps=(Style==Grip::Latch||Style==Grip::Stalk)?10:BlueBowl(Style)?4:0;
+        const int Steps=(Style==Grip::Latch||Style==Grip::Stalk)?10:Style==Grip::Stroke?8:BlueBowl(Style)?4:0;
         Rig.Flexion.Reserve(Steps);
         for(int I=0;I<Steps;++I)Rig.Flexion.Add(Bake(double(I)/Steps));
     }
@@ -232,7 +262,8 @@ void Articulate(UProceduralMeshComponent& Mesh,ArmMotion& Motion,const HandPose&
 
     const bool Serving=BlueBowl(Pose.Style);
     const bool Stirring=Pose.Style==Grip::Stir;
-    const V Wrist(Serving?-9.:-6.,0.,0.),Back(-1.,0.,0.);
+    const bool Stroking=Pose.Style==Grip::Stroke;
+    const V Wrist(Serving?-9.:Stroking?-7.5:-6.,0.,0.),Back(-1.,0.,0.);
     const V Swing=Pose.Facing.UnrotateVector(V(0,Side*(17.+Load*4.),-20.+Load*5.));
     V Target=ToShoulder-Wrist+Swing;
     if(Serving){
@@ -244,9 +275,29 @@ void Articulate(UProceduralMeshComponent& Mesh,ArmMotion& Motion,const HandPose&
         Target.Z=FMath::Lerp(Target.Z,FMath::Max(Target.Z,.32*Target.Size2D()),Clearance);
         Target.X=FMath::Min(Target.X,-1.54*FMath::Sqrt(Sq(Target.Y)+Sq(Target.Z))-1.);
     }
-    // When stirring, lead with the elbow. Let it travel outward on the
-    // sweep without folding the hand back when the handle passes near us.
-    if(Stirring){
+    if(Stroking){
+        // Float the cuff clear of the fleece. Allow more wrist extension
+        // than sideways deviation as the palm turns over the shoulder.
+        Target=ToShoulder-Wrist+Pose.Facing.UnrotateVector(V(0.,12.,-9.+4.*Load));
+        const double Reach=FMath::Max(12.,-Target.X);
+        const double Sideways=.37*Reach;
+        Target.Y*=Sideways/FMath::Sqrt(Sq(Sideways)+Sq(Target.Y));
+        Target.Z=FMath::Max(.14*Reach,Target.Z);
+        auto Aim=[&](double Y){
+            const double Backward=FMath::Max(Reach,1.38*FMath::Sqrt(Sq(Y)+Sq(Target.Z)));
+            return V(-Backward,Y,Target.Z);
+        };
+        // At eye level the cuff can hide the entire palm. Project its near
+        // edge onto the plane across the sightline and swing the elbow out
+        // while the cuff (6.5 cm radius) overlaps the hand (4.5 cm).
+        const V Sight=Pose.Facing.UnrotateVector(Pose.At).GetSafeNormal();
+        const V Cuff=Wrist+Aim(Target.Y).GetSafeNormal()*(21.5+Wrist.X);
+        const double Gap=V::VectorPlaneProject(Cuff,Sight).Size();
+        const double Outward=1.-Ease(7.,13.,Gap);
+        Target=Aim(FMath::Lerp(Target.Y,.44*Reach,Outward));
+    }else if(Stirring){
+        // When stirring, lead with the elbow. Let it travel outward on the
+        // sweep without folding the hand back when the handle passes near us.
         // Drop the elbow under the returning handle instead of passing
         // the forearm across the middle of the kettle.
         Target=ToShoulder-Wrist+Pose.Facing.UnrotateVector(V(0.,13.+4.*Load,-18.+2.*Load));
@@ -280,7 +331,7 @@ void Articulate(UProceduralMeshComponent& Mesh,ArmMotion& Motion,const HandPose&
             P.X+=Fold*.085*Load*P.Y;
             V Fore=Wrist+Bend.RotateVector(P-Wrist);
             V UpperSleeve=ElbowPoint+Lift.RotateVector(P+V(35,0,0));
-            if(Serving||Stirring){
+            if(Serving||Stirring||Stroking){
                 // Integrate the turning tangent around the wrist. The
                 // midpoint must match the pivot used for the rigid arm.
                 const double End=-2.*Wrist.X-3.;
@@ -329,6 +380,22 @@ void Articulate(UProceduralMeshComponent& Mesh,ArmMotion& Motion,const HandPose&
     }
     Mesh.UpdateMeshSection(0,Out.Points,Out.Normals,{},{},{});
 }
+}
+
+bool Farm::StrokeNails(UProceduralMeshComponent& Arm,FVector (&World)[4])
+{
+    auto* Section=Arm.GetProcMeshSection(0);
+    if(!Section||Section->ProcVertexBuffer.Num()<5*DigitCount)return false;
+    const auto& Vertices=Section->ProcVertexBuffer;
+    // Digit appends eight rows of eleven vertices. Sample the centre
+    // of the sixth row on the plate, away from both cuticle and edge.
+    static_assert(NailCount==8*11);
+    constexpr int NailPoint=DigitSkin+5*11+5;
+    for(int I=0;I<4;++I){
+        const int First=Vertices.Num()-(5-I)*DigitCount;
+        World[I]=Arm.GetComponentTransform().TransformPosition(Vertices[First+NailPoint].Position);
+    }
+    return true;
 }
 
 double Farm::StirSurfaceError(UProceduralMeshComponent& Arm,const FTransform& Spoon)

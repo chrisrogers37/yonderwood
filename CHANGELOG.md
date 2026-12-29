@@ -1,5 +1,11 @@
 # Playtest notes
 
+## living-pasture-05 · A gentler touch
+
+Cade settles his open palm on the sheep, strokes along the wool and lets his fingers lift away. She leans in and relaxes her ears. Try turning away early or petting her after tucking her in.
+
+A stay lasts 45 seconds of active play or until the next morning. Then she walks between nearby patches on her own. The menu pauses the timer. You can stroke her while she wanders. Hold Interact when you want her to come with you again.
+
 ## living-pasture-01 · The Living Pasture
 
 The stray can spend the morning grazing while you go your own way. Face her and hold Interact to ask her to stay. When you come back, hold again to invite her along. A quick tap still gives her a stroke. The prompt follows your key binding and works with a left click too.

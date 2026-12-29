@@ -4,6 +4,15 @@
 #include "Materials/MaterialInstanceDynamic.h"
 
 using namespace Farm;
+
+// The hand and the cover share the same draped surface.
+FVector Farm::BlanketSurface(double U,double T)
+{
+    double Fold=1.3*FMath::Sin(29*U+T)+.7*FMath::Cos(T*5-18*U);
+    double R=1-.13*Sq(2*U-1);
+    return V(-42+U*73,(41*R+Fold)*FMath::Sin(T),56+(46*R+Fold)*FMath::Cos(T)-4*Sq(2*U-1));
+}
+
 namespace
 {
 void Hay(Clay& M,FRandomStream& G,V Base,double Width,double H,int Count)
@@ -34,10 +43,7 @@ void Cover(Clay& M,FRandomStream& G)
     constexpr int Bands=48,Length=22;
     auto Draped=[](int I,int J)
     {
-        double U=I/double(Length),T=(J/double(Bands)-.5)*3.79;
-        double Fold=1.3*FMath::Sin(29*U+T)+.7*FMath::Cos(T*5-18*U);
-        double R=1-.13*Sq(2*U-1);
-        return V(-42+U*73,(41*R+Fold)*FMath::Sin(T),56+(46*R+Fold)*FMath::Cos(T)-4*Sq(2*U-1));
+        return BlanketSurface(I/double(Length),(J/double(Bands)-.5)*3.79);
     };
     for(int I=0;I<Length;++I)
     {
@@ -157,7 +163,12 @@ void AWalker::PoseSheep(float Dt)
     Piece(TEXT("CarryHay"))->SetRelativeLocationAndRotation({49,21,-17.5+Hand},FRotator(-26,18,0));
     Piece(TEXT("CarryWool"))->SetRelativeLocationAndRotation({54,14,-17.+Hand},FRotator(0,-68,0));
 
-    const double Pat=Ease(0,.32,2.8-D.Petting)*Ease(0,.7,D.Petting);
+    const double StrokeTime=2.8-D.Petting;
+    const double Response=D.Withdrawing?Ease(0.,SheepStroke::Withdraw,D.StrokeLeft):1.;
+    const double Pat=Response*Ease(0,.42,StrokeTime)*Ease(0,.75,D.Petting);
+    // Follow the palm into the stroke, then ease back as it returns.
+    const double Lean=Response*Ease(.42,1.15,StrokeTime)*(1.-Ease(1.15,1.68,StrokeTime));
+    const double Relax=Response*Ease(.47,.85,StrokeTime)*(1.-Ease(1.22,1.85,StrokeTime));
     const double Welcome=Ease(0,.38,3.4-D.Welcome)*Ease(0,.82,D.Welcome);
     const double Feed=Ease(0,.41,5.-D.Chew)*Ease(0,.58,D.Chew);
     const double Attention=FMath::Max(Pat,Welcome);
@@ -178,7 +189,8 @@ void AWalker::PoseSheep(float Dt)
     Piece(TEXT("Sheep"))->SetWorldLocationAndRotation(Valley::At(D.Animal,(Home?3.:0.)-18*Down+Breath*.42),Turn);
     // Ease into grazing as the hooves settle. Lift sooner on invitation,
     // even when the player is still too close to take a step.
-    const bool Grazing=D.Pet==Sheep::Grazing||D.Pet==Sheep::Staying;
+    const bool Roaming=D.Pet==Sheep::Roaming;
+    const bool Grazing=D.Pet==Sheep::Grazing||D.Pet==Sheep::Staying||(Roaming&&D.Roam.Speed<=0);
     D.GrazeBlend=FMath::FInterpConstantTo(D.GrazeBlend,Grazing?1.:0.,double(Dt),1./(Grazing?.62:.34));
     const double GrazeDip=Ease(-.64,.3,FMath::Sin(T*.85));
     double Dip=Home?-.26+.39*Down:FMath::Lerp(.09,GrazeDip,Ease(0,1,D.GrazeBlend));
@@ -192,21 +204,23 @@ void AWalker::PoseSheep(float Dt)
     Look=FMath::Lerp(Look,FMath::Clamp(ToPlayer+30.,-44.,44.),Cheek);
     // Let her lose sight of a visitor walking behind her before yaw wraps.
     Look*=1.-Ease(110.,170.,FMath::Abs(ToPlayer));
-    Piece(TEXT("Muzzle"))->SetRelativeLocationAndRotation({48.+4*Attention+3*Cheek,-3*Cheek,66.-38*Dip+Breath},
-        FRotator(-40*Dip+14*Welcome,Look+(4-3*Calm)*FMath::Sin(T*1.9),Pat*13+Welcome*10-13*Cheek));
+    Piece(TEXT("Muzzle"))->SetRelativeLocationAndRotation({48.+4*Attention+3*Cheek+1.5*Lean,-3*Cheek,66.-38*Dip+Breath+Lean},
+        FRotator(-40*Dip+14*Welcome+3*Lean,Look+(4-3*Calm-2*Relax)*FMath::Sin(T*1.9),Pat*13+Welcome*10-13*Cheek));
     const double Blink=Ease(.03,.157,FMath::Abs(FMath::Fmod(T,4.79)-3.84));
     double Sleep=FMath::Max(Down,.52*Calm)*(1.-FMath::Max(Feed,Attention));
-    Piece(TEXT("LambEyes"))->SetRelativeScale3D({1.,1.,.09+.91*Blink*(1.-.88*Sleep)});
+    Piece(TEXT("LambEyes"))->SetRelativeScale3D({1.,1.,.09+.91*Blink*(1.-.88*Sleep)*(1.-.55*Relax)});
     for(int S:{-1,1})
     {
-        const double Twitch=17*Ease(.85,1.,FMath::Sin(3.2*T+S))*(1.-.75*Calm);
+        const double Twitch=17*Ease(.85,1.,FMath::Sin(3.2*T+S))*(1.-.75*Calm)*(1.-Relax);
         const double Listen=S<0?Cheek:0.;
         Piece(S>0?TEXT("EarR"):TEXT("EarL"))->SetRelativeRotation(
-            FRotator(0,S*(6-Twitch-28*Listen),S*(22+16*Sleep+11*Calm-36*Attention-Twitch-45*Listen)));
+            FRotator(0,S*(6-Twitch-28*Listen),S*(22+16*Sleep+11*Calm-36*Attention+24*Relax-Twitch-45*Listen)));
     }
+    const double Arc=Roaming?FMath::Lerp(10.,20.,Ease(0,60,D.Roam.Speed)):20.;
+    const double StepSwing=Arc*D.Gait*FMath::Sin(D.SheepStride*.058);
     for(int I=0;I<4;++I)
     {
-        double Swing=(I==0||I==3?1:-1)*20*D.Gait*FMath::Sin(D.SheepStride*.058);
+        const double Swing=(I==0||I==3?1:-1)*StepSwing;
         Piece(FName(*FString::Printf(TEXT("Hoof%d"),I)))->SetRelativeRotation(FRotator(Swing+(I<2?59:-59)*Down,0,0));
     }
 }

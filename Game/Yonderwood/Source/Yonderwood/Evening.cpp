@@ -160,6 +160,7 @@ void AWalker::Tick(float Delta)
     if(Day.Gesture.Kind==Farm::Handling::Harvest)BendToRow();
     else if(Day.Gesture.Bowl()||Day.Gesture.Kind==Farm::Handling::Latch)BendToHousehold();
     else if(Day.CanDip>0)BendToLake();
+    else if(Day.StrokeLeft>0)BendToSheep();
     else if(Day.HearthLean>0.){
         // From a crouch the eye is level with the lip. Rise on the knees
         // and look down into the pot. Leave stance, aim and feet alone.
