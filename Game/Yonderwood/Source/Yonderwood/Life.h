@@ -2,6 +2,7 @@
 #include "Dom/JsonObject.h"
 #include "Valley.h"
 #include "Garden.h"
+#include "HandAction.h"
 #include "Care.h"
 #include "Lunch.h"
 #include "Supper.h"
@@ -12,6 +13,7 @@
 #include "CottageObjects.h"
 #include "RoadObjects.h"
 #include "PassingVisit.h"
+#include "Satchel.h"
 namespace Farm
 {
 inline bool IsCottageObject(Aim Item)
@@ -35,14 +37,32 @@ struct Life
 {
     static constexpr double StandingEyeHeight=171.;
     double Hour=16.7,Time=0,Jump=0,VZ=0,Stance=StandingEyeHeight,Breath=1,StaminaFade=0,Travel=0;
-    double Contact=0,TargetTime=1,Lift=0,Inspect=0,CarryAnim=0,CanWater=0,Reach=0;
+    double Contact=0,TargetTime=1,Lift=0,Inspect=0,CanDip=0,CanWater=0,Reach=0;
+    HandAction Gesture;
+    double HarvestEndedAt=-1.;
+    FVector HandTarget=FVector::ZeroVector,HandView=FVector::ForwardVector;
     Garden Plot;
+    // Ingredient selection pauses time. Only confirmation changes the pot.
+    bool KitchenOpen=false;
+    int KitchenPick=0, CookMask=0, CookPrior=0;
+    double CookTime=0,BrothTurn=0,HearthLean=0,HearthStartHeight=StandingEyeHeight;
     Care Ewe;
     Lunch Meal;
     Supper Dinner;
     FamilyMemory Memory;
     Preserves Jam;
     Errand Trip;
+    HerbBundle Herbs;
+    Pocket Selected=Pocket::None;
+    Pocket Preview=Pocket::None;
+    bool PackOpen=false;
+    PackList Contents()const;
+    bool Showing(Pocket Item)const{return Inspect>0&&(Preview==Pocket::None||Preview==Item);}
+    int InspectedCrop()const
+    {
+        if(Inspect<=0||Plot.Bunches==0)return -1;
+        return Preview==Pocket::None?Plot.LastHarvest%3:HarvestType(Preview);
+    }
     MillVisit Mill;
     CottageObjects Home;
     FarmObjects Yard;
@@ -54,7 +74,15 @@ struct Life
     double ParcelLift=0,UnwrappedAt=0;
     double Tuck=0,Chew=0,Welcome=0,Rest=0,Gait=0;
     int Row=-1;
+    // Row under the pointer can change independently of the active sweep.
+    int PourRow=-1,PourStart=0,PourColumn=0;
     double Pour=0;
+    double PourPosition()const
+    {
+        // Lead-in and settling leave a 0.72 second sweep between them.
+        const double T=FMath::Clamp((1.2-Pour-.24)/.72,0.,1.);
+        return PourStart+T*(Garden::Columns-1-PourStart);
+    }
     double ClockRate(double Normal)const
     {
         if(Choice==Aim::None&&SpeechTime<=0)return Normal;
@@ -72,7 +100,14 @@ struct Life
             ParcelLift=0;
             Tuck=Chew=Welcome=Petting=0;
             Hint.Reset();
-            HintTime=Touch=Pour=0;
+            // Let the camera return to the player's stance on resume.
+            HintTime=Touch=Pour=CookTime=0;
+            Gesture={};
+            HarvestEndedAt=-1.;
+            Doing=Aim::None;
+            MouseFill=false;
+            Contact=Lift=CanDip=Reach=0;
+            PourRow=-1;
             CanWater=Plot.Level();
         }
         Plot.Advance(Hour,HourTo);

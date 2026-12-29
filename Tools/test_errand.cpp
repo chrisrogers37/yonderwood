@@ -20,6 +20,21 @@ int main()
         CheckFresh(trip);
     }
 
+    // A pass through the yard doesn't count. Talking again without leaving
+    // or waiting beside the wheel overnight is still the same visit.
+    assert(!trip.Familiar());
+    trip.Visit();
+    trip.Chat();
+    trip.Dawn();
+    trip.Chat();
+    assert(!trip.Familiar());
+    trip.Leave();
+    assert(!trip.Visit() && trip.Familiar());
+    CheckFresh(trip);
+    trip.Leave();
+    trip.Dawn();
+    assert(trip.Familiar());
+
     assert(trip.Take() && !trip.Take() && !trip.Arrange());
     assert(!trip.Visit() && !trip.Visit());
     trip.Leave(); // Decline the exchange.
@@ -57,5 +72,6 @@ int main()
     assert(direct.Visit() && direct.Remembered() && direct.Home());
     direct={};
     CheckFresh(direct);
+    assert(!direct.Familiar());
     assert(!direct.Visit() && direct.Take());
 }

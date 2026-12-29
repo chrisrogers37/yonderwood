@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "KitchenResponse.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
 using namespace Farm;
@@ -22,14 +23,14 @@ void AWalker::Present(float Dt)
     ShowFergus();
     auto Piece=[&](FName N){return Parts.FindChecked(N).Get();};
     const double T=D.Time;
-    const bool Paused=Sketch||Menu>=0;
+    const bool Paused=Sketch||Menu>=0||D.PackOpen||D.KitchenOpen;
     UpdateAudio(Paused?0:Dt);
     // The walk to her seat advances independently of the player's view.
     const auto S=D.WomanState;
     double Stand=S<Stitch::Rise||S==Stitch::Seated?0:S==Stitch::Rise?Ease(0,1,D.Phase):S==Stitch::Sit?1-Ease(0,1,D.Phase):1;
     double Bob=S==Stitch::Walk?1.5*FMath::Sin(D.Stride*.11):0;
     double Yaw=S<Stitch::Walk?72:S>=Stitch::Sit?180:D.Segment==0?72:D.Segment==1?6:90;
-    Angle=D.Time<.1?Yaw:Angle+FMath::FindDeltaAngleDegrees(double(Angle),Yaw)*FMath::Min(1.,Dt*8.);
+    if(!Paused)Angle=D.Time<.1?Yaw:Angle+FMath::FindDeltaAngleDegrees(double(Angle),Yaw)*FMath::Min(1.,Dt*8.);
     auto* Gran=Piece(TEXT("Gran"));
     Gran->SetWorldLocationAndRotation(FVector(D.Woman,75+Stand*33+Bob),FRotator(0,Angle,0));
     Piece(TEXT("Skirt"))->SetVisibility(Stand>.36);
@@ -38,9 +39,10 @@ void AWalker::Present(float Dt)
     double Look=S==Stitch::Glance?Ease(0,.38,D.Phase):S==Stitch::Seated?.65:0;
     const double Greeting=Ease(0,.42,3.8-D.Greeting)*Ease(0,.63,D.Greeting);
     Look=FMath::Max(Look,Greeting);
-    const double Taste=D.Dinner.Seated?Ease(1.29,1.96,D.Dinner.Elapsed)*
-        (1.-Ease(2.03,2.56,D.Dinner.Elapsed)):0.;
-    const double Nod=21*Taste+8*FMath::Sin(UE_PI*Ease(.55,1.3,3.8-D.Greeting));
+    // One clock for the glance, her reply and the bread dip. A return
+    // to a finished meal leaves all the gesture weights at zero.
+    const auto Reply=D.Dinner.Seated?SupperResponse(D.Dinner.Recipe,D.Dinner.Elapsed):SupperGesture{};
+    const double Nod=32*Reply.Bowl+13*Reply.Nod+8*FMath::Sin(UE_PI*Ease(.55,1.3,3.8-D.Greeting));
     const FVector Observer=Eye->GetComponentLocation();
     // Meet his eyes, glance toward what she left him, then look back.
     // Her sewing chair faces the pantry. From the table it is behind her.
@@ -55,14 +57,15 @@ void AWalker::Present(float Dt)
     Turn=FMath::Lerp(Turn,TowardGift,Glance);
     const double Attention=FMath::Lerp(FMath::Clamp(Eyes.Pitch,-8.,32.),Gift.Pitch-5.,Glance);
     const double Pitch=FMath::Lerp(S<Stitch::SetDown?-23.:-7.,Attention-Nod,Look);
-    Piece(TEXT("Head"))->SetRelativeRotation(FRotator(Pitch+1.1*FMath::Sin(1.9*T),Turn*Look,-3.4*Greeting));
+    Piece(TEXT("Head"))->SetRelativeRotation(FRotator(Pitch+1.1*FMath::Sin(1.9*T),Turn*Look,Reply.Tilt-3.4*Greeting));
+    Piece(TEXT("GranBrows"))->SetRelativeLocation({.07*Reply.Brow,0,.52*Reply.Brow});
     const double Blink=FMath::Abs(FMath::Fmod(T+.22*FMath::Sin(T*1.63),4.67)-3.91);
-    Piece(TEXT("Gaze"))->SetRelativeScale3D({1,1,(.72+.28*Look)*(.055+.945*Ease(.014,.145,Blink))});
+    Piece(TEXT("Gaze"))->SetRelativeScale3D({1,1,(.72+.28*Look+.11*Reply.Brow-.17*Reply.Bowl)*(.055+.945*Ease(.014,.145,Blink))});
     Piece(TEXT("Braid"))->SetRelativeRotation(FRotator(0,Turn*Look*.07,Stand*2*FMath::Sin(D.Stride*.058)));
     const double Sew=S==Stitch::Mending?(1-Greeting)*FMath::Sin(T*4.7):S==Stitch::Finish?FMath::Sin(D.Phase*5.98):0;
     const double Put=S==Stitch::SetDown?Ease(0,.6,D.Phase):S>Stitch::SetDown?1:0;
     Piece(TEXT("SewingPin"))->SetVisibility(Put<.64);
-    Piece(TEXT("Needle"))->SetRelativeRotation(FRotator(11*Sew-36*Stand,Put*27-Stand*27,0));
+    Piece(TEXT("Needle"))->SetRelativeRotation(FRotator(11*Sew-36*Stand+41*Reply.Hand,Put*27-Stand*27-10*Reply.Hand,0));
     Piece(TEXT("Hold"))->SetRelativeRotation(FRotator(-4*Sew-36*Stand,0,0));
     const FVector Lap=FVector(Map.Mending,75)+FRotator(0,72,0).RotateVector({27,0,10});
     Piece(TEXT("Mending"))->SetWorldLocation(FMath::Lerp(Lap,FVector(-198,-3195,45),Put));
@@ -74,55 +77,28 @@ void AWalker::Present(float Dt)
     PoseSheep(Paused?0:Dt);
     const bool Bundle=D.Ewe.Holding!=Supply::None&&D.Touch<=0;
     Piece(TEXT("Fruit"))->SetVisibility(D.Jam.Ripe());
-    const bool BowlHeld=D.Find(1)>=0;
+    const bool BowlHeld=D.Find(1)>=0||D.Gesture.Bowl();
     const double Touch=FMath::Sin(UE_PI*FMath::Clamp(D.Touch/.85,0.,1.));
-    const bool Produce=D.Plot.Bunches>0&&D.Inspect>0&&!BowlHeld&&D.Touch<=0;
-    const bool ShowCan=!D.Home.Resting()&&!InspectGift()&&!D.Meal.InHands()&&!Bundle&&!BowlHeld&&!D.Inside&&D.Touch<=0&&(D.Plot.Pours||D.Inspect>0||D.Doing==Aim::Lake||D.Lift>0||D.Pour>0);
-    const bool Fruit=D.Jam.Holding()&&D.Inspect>0&&!BowlHeld&&D.Touch<=0;
+    const bool Produce=!D.Gesture.Busy()&&D.InspectedCrop()>=0&&!BowlHeld&&D.Touch<=0;
+    const bool DefaultCan=D.Preview==Pocket::None&&!D.Inside&&
+        (D.Plot.Pours||D.Inspect>0||D.Doing==Aim::Lake||D.Lift>0||D.CanDip>0||D.Pour>0);
+    const bool ShowCan=!D.Gesture.Busy()&&!D.Home.Resting()&&!InspectGift()&&!D.Meal.InHands()&&!Bundle&&!BowlHeld&&
+        D.Touch<=0&&(DefaultCan||(D.Preview==Pocket::Water&&D.Inspect>0));
+    const bool Fruit=!D.Gesture.Busy()&&D.Jam.Holding()&&D.Showing(Pocket::Berries)&&!BowlHeld&&D.Touch<=0;
     const double Bobbing=D.Moving?FMath::Sin(D.Travel*.058)*.9:0;
-    const double Offset=D.Inspect>0?0:9;
     auto* Can=Piece(TEXT("Can"));
-    Can->SetVisibility(ShowCan);
-    const double Pour=Ease(.0,.34,1.2-D.Pour)*Ease(.0,.31,D.Pour);
-    const double ShowRow=D.Looking==Aim::Garden&&!D.Inspect?1.:0.;
-    // Lift the spout over the row without swinging the wrist past the top
-    // of the view. The hand follows the vertical bar in can coordinates.
-    Can->SetRelativeLocationAndRotation({62+4*Pour,15+5*ShowRow+3*Pour,-30.-Offset+Bobbing+39*Pour},FRotator(0,0,-43.*Pour));
-    auto* Rain=Piece(TEXT("Shower"));
-    Rain->SetVisibility(Pour>.52&&!D.Inside);
-    if(Pour>.52&&!D.Inside){
-        const FVector Spout=Can->GetComponentTransform().TransformPosition({11,-30,26});
-        const FVector Drop=D.TouchPoint-Spout-FVector(0,0,8);
-        Rain->SetVisibility(Drop.Size()<245.&&Drop.Z<0);
-        Rain->SetWorldLocationAndRotation(Spout,FQuat::FindBetweenNormals(FVector::UpVector,Drop.GetSafeNormal())*FQuat(FVector::UpVector,1.9*T));
-        Rain->SetRelativeScale3D({1.1+FMath::Sin(T*31)*.15,1.,Drop.Size()*.01});
-    }
-    Piece(TEXT("Fill"))->SetVisibility(ShowCan&&D.CanWater>.01);
-    Piece(TEXT("Fill"))->SetRelativeLocation({0,0,2+D.CanWater*17.});
+    ShowCanMotion(ShowCan,Bobbing);
     ShowBasket(Produce,Bobbing);
     Piece(TEXT("Basket"))->SetVisibility(Fruit&&!Produce);
     Piece(TEXT("Basket"))->SetRelativeLocation({54,-18,-13.+Bobbing});
     auto* Pelvis=Piece(TEXT("Pelvis"));
     Pelvis->SetRelativeLocationAndRotation({0,0,D.Stance-73},FRotator(0,Heading,0));
-    double Active=Ease(0,.3,D.CarryAnim);
     const auto& Cam=Eye->GetComponentTransform();
-    FVector Hold(53.,0.,-14.25+Bobbing+Active*3.);
-    for(int I=0;I<2;++I)
-    {
-        int Where=D.Bowls[I];
-        auto* Item=Piece(I?TEXT("Bowl1"):TEXT("Bowl0"));
-        if(Where==1)Item->SetWorldLocationAndRotation(Cam.TransformPosition(Hold),Eye->GetComponentRotation());
-        else Item->SetWorldLocationAndRotation(Where==0?FVector(Map.Shelf+Point(I?23.:-23.,-7.),Map.ShelfZ):FVector(Map.Places[Where-2],Map.TableZ+1),FRotator::ZeroRotator);
-    }
     HandPose& Left=Poses[0];
     HandPose& Right=Poses[1];
     Left={};
     Right={};
-    if(BowlHeld){
-        // Support the lip from either side without dipping into the bowl.
-        Left={Grip::Bowl,Hold+FVector(-4.8,-12.7,2.8),FRotator::ZeroRotator};
-        Right={Grip::Bowl,Hold+FVector(-4.8,12.7,2.8),FRotator::ZeroRotator};
-    }else{
+    if(!BowlHeld&&!D.Gesture.Busy()){
         if(Produce||Fruit){
             auto* Carrier=Piece(Produce?TEXT("Produce"):TEXT("Basket"));
             Left={Grip::Basket,Carrier->GetRelativeLocation()+
@@ -195,11 +171,29 @@ void AWalker::Present(float Dt)
             }
         }else if(ShowCan){
             auto Handle=Can->GetRelativeTransform();
-            Right={Grip::Handle,Handle.TransformPosition({-7.65,22.1,12}),Handle.Rotator()};
+            Right={Grip::Handle,Handle.TransformPosition({-7.65,22.1,12}),Handle.Rotator(),
+                1.,.65*D.CanWater+.25*D.CanDip};
         }
     }
     ShowLunch(Bobbing);
     ShowErrand();
+    ShowHerbBunch(Bobbing);
+    const bool Free=D.Inspect>0&&!Bundle&&!BowlHeld&&!D.Meal.InHands()&&D.Touch<=0&&D.Doing==Aim::None;
+    const bool SeedBag=Free&&D.Preview==Pocket::Seeds&&D.Memory.Kept();
+    const bool JamJar=Free&&D.Preview==Pocket::Jam&&D.Jam.Packed();
+    Piece(TEXT("CarrySeeds"))->SetVisibility(SeedBag);
+    Piece(TEXT("CarryJam"))->SetVisibility(JamJar);
+    if(SeedBag||JamJar){
+        auto* Small=Piece(SeedBag?TEXT("CarrySeeds"):TEXT("CarryJam"));
+        const FVector Palm(51,-10,-15+Bobbing);
+        const double Radius=SeedBag?8.:11.5;
+        Small->SetRelativeLocationAndRotation(Palm-FVector(0,0,Radius),FRotator(0,SeedBag?182:8,0));
+        for(int I=0;I<2;++I)
+            Poses[I]={Grip::Bowl,Palm+FVector(-4.9,(2*I-1)*(Radius+1.),1.),FRotator::ZeroRotator};
+    }
     ShowSupper();
+    ShowHousehold(Bobbing);
+    ShowHarvest(Bobbing);
+    ShowCooking();
     PlaceArms();
 }

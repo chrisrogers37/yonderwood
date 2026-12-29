@@ -183,6 +183,8 @@ void AWalker::Doorway()
             Leaf.Egg({9,8.+I*23,Z},{1.1,1.4,1.4},Iron,8,4);
         }
     }
+    Clay Lever;
+    Lever.Joinery=true;
     Leaf.Rod({6,8,52},{6,129,212},6,6,Dye(0x674222),5);
     for(double S:{-1.,1.}){
         Leaf.Box({4.*S,120,132},{3,10,25},Iron);
@@ -194,27 +196,31 @@ void AWalker::Doorway()
         // The raised collars are rubbed bright where fingers find the latch.
         auto Polished=Surface(Dye(0xd6a159),.84f);
         Leaf.Rod({7*S,120,135},{7.52*S,120,135},4.1,3.6,Polished,16);
-        for(double Y:{115.,116.2})Leaf.Rod({13*S,Y,135},{13*S,Y+.7,135},2.21,2.21,Polished,16);
-        Leaf.Rod({7*S,120,135},{13*S,120,135},3.1,2.4,Iron,12);
-        Leaf.Rod({13*S,121,135},{13*S,102,135},2.1,1.55,Iron,12);
-        Leaf.Rod({13*S,104,135},{13*S,102,135},2.2,2.4,Brass,12);
-        Leaf.Egg({13*S,101,135},{2.8,1.9,2.8},Brass,12,6);
-        // Two loops round the grip, gathered into a knot with frayed tails.
+        // Both handles share a spindle. Leave a full palm between the
+        // polished collar and the wool tied just inside the finial.
+        Lever.Rod({7*S,0,0},{15*S,0,0},3.1,2.4,Iron,12);
+        Lever.Rod({15*S,1,0},{15*S,-19,0},2.,2.,Iron,16);
+        for(double Y:{-4.,-2.8})Lever.Rod({15*S,Y,0},{15*S,Y+.7,0},2.21,2.21,Polished,16);
+        Lever.Rod({15*S,-17,0},{15*S,-19,0},2.2,2.4,Brass,12);
+        Lever.Egg({15*S,-20,0},{2.8,1.9,2.8},Brass,12,6);
         for(int J:{-1,1}){
             Color Wool=Surface(Dye(J<0?0xb82931:0x952032),.8f);
-            V P(13*S,109.+J,135);
+            V P(15*S,-16.5+J,0);
             auto Loop=[&](double A){return P+V(2.54*S*FMath::Cos(A),0,2.54*FMath::Sin(A));};
-            for(int I=0;I<10;++I)Leaf.Rod(Loop(I*UE_PI/5),Loop((I+1)*UE_PI/5),1.1,1.1,Wool,6);
-            V Knot(14*S,110.+J,129),Tip(14*S,111.+J*2,115.+J*2);
-            Leaf.Rod(Loop(1.5*UE_PI),Knot,1.1,1.4,Wool);
-            Leaf.Egg(Knot,{2.1,2.2,2.4},Wool);
-            Leaf.Rod(Knot,Tip,1.35,1.,Wool);
-            Leaf.Rod(Tip,Tip-V(.4*S,-J,4),.75,1.55,Wool);
+            for(int I=0;I<10;++I)Lever.Rod(Loop(I*UE_PI/5),Loop((I+1)*UE_PI/5),1.1,1.1,Wool,6);
+            V Knot(16*S,-16.+J,-6),Tip(16*S,-15.+J*2,-20.+J*2);
+            Lever.Rod(Loop(1.5*UE_PI),Knot,1.1,1.4,Wool);
+            Lever.Egg(Knot,{2.1,2.2,2.4},Wool);
+            Lever.Rod(Knot,Tip,1.35,1.,Wool);
+            Lever.Rod(Tip,Tip-V(.4*S,-J,4),.75,1.55,Wool);
         }
     }
     auto* Door=Leaf.Mount(Land->GetOwner(),Grain,Land);
     Door->SetWorldLocation(Hinge);
     Parts.Add(TEXT("FrontDoor"),Door);
+    auto* Latch=Lever.Mount(Land->GetOwner(),Grain,Door);
+    Latch->SetRelativeLocation({0,120,135});
+    Parts.Add(TEXT("DoorLatch"),Latch);
 }
 
 void AWalker::HomeDetails()

@@ -81,7 +81,7 @@ void Shawl(Clay& M)
 
 }
 
-void Portrait(Clay& Head,Clay& Lids,Clay& Lights);
+void Portrait(Clay& Head,Clay& Lids,Clay& Lights,Clay& Brows);
 void SilverPlait(Clay& Braid);
 
 void AWalker::DressGran()
@@ -92,7 +92,7 @@ void AWalker::DressGran()
         auto* Item=Form.Mount(Root,Textile?Handwork:Lit,Gran,true,Textile);
         Parts.Add(Name,Item);return Item;
     };
-    Clay Torso,Skirt,Apron,Head,Lids,Glints,Braid;
+    Clay Torso,Skirt,Apron,Head,Lids,Glints,Brows,Braid;
     auto Wool=Dye(0x495e50),Flax=Dye(0xd3bf9b),Bark=Dye(0x795741);
     Cloth(Torso,{{-4,0,16,17},{10,0,13,14},{22,1,14,16},{35,1,16,18},{44,0,13,18},{48,0,8,10}},Wool,.018);
     Cloth(Torso,{{4,1,16,16},{14,2,15,16},{26,2,15.3,17},{36,2,15.8,17}},Flax,.026,true);
@@ -112,9 +112,10 @@ void AWalker::DressGran()
     Mount(TEXT("Bodice"),Torso,true);
     Mount(TEXT("Skirt"),Skirt,true);
     Mount(TEXT("Apron"),Apron,true);
-    Portrait(Head,Lids,Glints);
+    Portrait(Head,Lids,Glints,Brows);
     auto* Neck=Mount(TEXT("Head"),Head);
     Neck->SetRelativeLocation({3,0,55});
+    Parts.Add(TEXT("GranBrows"),Brows.Mount(Root,Lit,Neck,false));
     auto* Gaze=Lids.Mount(Root,Lit,Neck,false);
     Parts.Add(TEXT("Gaze"),Gaze);
     Gaze->SetRelativeLocation({0,0,9.2});

@@ -9,6 +9,7 @@ struct Supper
 {
     enum class Broth { None, Onion, Garden };
     Broth Dish=Broth::None;
+    int Recipe=0; // Frozen at first serving.
     static constexpr double SitSeconds=.85, StandSeconds=.42, Duration=4.4;
     double Elapsed=0, Blend=0;
     bool Seated=false;

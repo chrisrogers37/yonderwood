@@ -1,5 +1,6 @@
 #include "Evening.h"
 #include "Clay.h"
+#include "Camera/CameraComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 using namespace Farm;
 
@@ -139,6 +140,9 @@ void AWalker::PrepareShelf()
     Stage(TEXT("PreserveFruit"),Bowl);
     TiedJar(Jar);
     Stage(TEXT("PreserveJar"),Jar);
+    auto* Packed=Jar.Mount(Land->GetOwner(),Handwork,Eye,false,true);
+    Packed->SetVisibility(false);
+    Parts.Add(TEXT("CarryJam"),Packed);
     ShowShelf();
 }
 

@@ -39,7 +39,14 @@ struct Errand
         Recognized=true;
         return true;
     }
-    void Leave(){AtWheel=false;}
+    // Remember a conversation only after the visitor walks away.
+    void Chat(){Spoke=true;}
+    bool Familiar()const{return Met;}
+    void Leave()
+    {
+        AtWheel=false;
+        if(Spoke)Met=true;
+    }
     // Nothing expires, and waiting beside the wheel is still the same visit.
     void Dawn(){}
 
@@ -48,5 +55,7 @@ private:
     Stage State=Stage::Porch;
     bool AtWheel=false;
     bool Recognized=false;
+    bool Spoke=false;
+    bool Met=false;
 };
 }

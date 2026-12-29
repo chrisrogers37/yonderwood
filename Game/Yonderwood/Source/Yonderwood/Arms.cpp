@@ -1,196 +1,79 @@
 #include "Arms.h"
 #include "Evening.h"
-#include "Clay.h"
+#include "FingerMotion.h"
+#include "HandSleeve.h"
 #include "Camera/CameraComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 using namespace Farm;
+using namespace Farm::Hands;
 
 namespace
 {
-// Longitudinal rings share their vertices. Compute normals after shaping
-// so that a forearm catches a continuous highlight through the wrist.
-template<class Section>
-void Loft(Clay& M,int Rows,int Sides,Section Ring)
+// Coordinates are right-handed before Mirror. The cradle opens upward,
+// so the index and thumb will lie on the outside of the left palm.
+void ServingFingers(Clay& M,const Anatomy& Shape,bool Under,double Curl)
 {
-    const int Start=M.Points.Num();
-    auto Id=[&](int I,int J){return Start+I*Sides+(J+Sides)%Sides;};
-    for(int I=0;I<=Rows;++I)for(int J=0;J<Sides;++J){
-        auto [P,C]=Ring(I,J*(2.*UE_PI/Sides));
-        M.Add(P,V::ZeroVector,C);
-        if(!I)continue;
-        int A=Id(I-1,J),B=Id(I-1,J+1);
-        M.Face(A,B,B+Sides);
-        M.Face(A,B+Sides,A+Sides);
-    }
-    // Close the ends even where one section is tucked into another.
-    for(int J=1;J+1<Sides;++J){
-        M.Face(Id(0,0),Id(0,J+1),Id(0,J));
-        M.Face(Id(Rows,0),Id(Rows,J),Id(Rows,J+1));
-    }
-    for(int I=0;I<=Rows;++I)for(int J=0;J<Sides;++J){
-        V Across=M.Points[Id(I,J+1)]-M.Points[Id(I,J-1)];
-        V Along=M.Points[Id(FMath::Min(I+1,Rows),J)]-M.Points[Id(FMath::Max(I-1,0),J)];
-        M.Normals[Id(I,J)]=(Across^Along).GetSafeNormal();
-    }
-}
-struct Sample { V P; Color C; };
-
-Color Skin(float Shade,double Flush=0)
-{
-    return Surface(FMath::Lerp(Dye(0xb67951),Dye(0xbf7654),float(Flush))*Shade,.85f);
-}
-
-struct Joint { V Center; double Radius; };
-
-// Each phalanx has its own direction. Interpolate through the knuckles,
-// round off the finger pad and lay the nail over the distal joint.
-void Digit(Clay& M,const Joint (&Bones)[5],V WidthAxis,bool Thumb=false)
-{
-    auto At=[&](double T){
-        T=FMath::Clamp(T,0.,4.);
-        int I=FMath::Min(3,int(T));
-        V A=Bones[I].Center,B=Bones[I+1].Center;
-        V Da=(B-Bones[FMath::Max(0,I-1)].Center)*.5;
-        V Db=(Bones[FMath::Min(4,I+2)].Center-A)*.5;
-        return FMath::CubicInterp(A,Da,B,Db,T-I);
+    struct Arc { V Proximal,Middle,Tip; };
+    // The foot is 7.81 cm along the left hand. Keep the middle two pads
+    // underneath it and turn the outer pads up around its curved edge.
+    const Arc Foot[]={
+        {{7.48,3.67,1.28},{9.79,4.26,1.49},{11.96,5.18,2.46}},
+        {{7.86,1.25,1.04},{10.38,1.52,1.25},{12.77,1.83,1.77}},
+        {{7.61,-1.08,1.05},{9.92,-1.26,1.22},{12.14,-1.54,1.53}},
+        {{6.69,-3.41,1.11},{8.58,-3.92,1.44},{10.33,-4.74,2.01}}
     };
-    auto Radius=[&](double T){
-        int I=FMath::Min(3,int(T));
-        double R=FMath::Lerp(Bones[I].Radius,Bones[I+1].Radius,Ease(I,I+1,T));
-        if(T>3.48)R*=FMath::Sqrt(FMath::Max(.003,1.-Sq((T-3.48)/.52)));
-        return R;
+    // On the right the index just clears the lip. Progressively shorter
+    // radii under the flared side bring the little finger in furthest.
+    const Arc Wall[]={
+        {{7.73,.03,2.67},{10.05,-.53,2.96},{12.12,-1.85,3.02}},
+        {{7.52,-1.44,1.02},{9.99,-2.14,1.2},{11.96,-3.62,1.23}},
+        {{7.03,-2.83,-.51},{9.11,-3.64,-.55},{10.98,-4.82,-.42}},
+        {{5.99,-3.99,-2.06},{7.73,-4.42,-2.08},{9.58,-5.28,-1.94}}
     };
-    auto SurfacePoint=[&](double T,double A,double Relief){
-        V Axis=(At(T+.012)-At(T-.012)).GetSafeNormal();
-        V High=(Axis^WidthAxis).GetSafeNormal();
-        V Across=High^Axis;
-        double R=Radius(T)+Relief;
-        return At(T)+Across*(R*FMath::Cos(A))+High*(R*.94*FMath::Sin(A));
-    };
-    Loft(M,40,16,[&](int I,double A){
-        double T=I*.1;
-        double Fold=FMath::Exp(-Sq((T-1.91)*14))+FMath::Exp(-Sq((T-2.94)*15));
-        double Knuckle=FMath::Exp(-Sq((T-2.)*4))+.53*FMath::Exp(-Sq((T-3.)*5));
-        double Back=FMath::Sin(A);
-        double Light=.83+.13*Back+.07*Knuckle-.18*Fold+.08*Ease(.4,1.6,T);
-        return Sample{SurfacePoint(T,A,.065*Knuckle-.031*Fold),Skin(Light,.28+.56*Knuckle)};
-    });
-    const int Base=M.Points.Num();
-    for(int I=0;I<=7;++I)for(int J=-5;J<=5;++J){
-        double F=I/7.,U=J/5.;
-        double T=FMath::Lerp(Thumb?3.03:3.09,3.79,F)+(.07-.16*F)*Sq(U);
-        double A=UE_PI*.5+U*.68;
-        auto Hue=FMath::Lerp(Dye(0xd39775),Dye(0xe9bc95),float(Ease(.76,1.,F)));
-        int K=M.Add(SurfacePoint(T,A,.055),(SurfacePoint(T,A,.5)-At(T)).GetSafeNormal(),
-                    Surface(Hue*float(1.-.18*Sq(U)-.18*(1.-Ease(0,.18,F))),.85f));
-        if(I&&J>-5){M.Face(K-12,K-11,K);M.Face(K-12,K,K-1);}
+    for(int I=0;I<4;++I){
+        const Arc& A=Under?Foot[I]:Wall[I];
+        double Y=(I-1.5)*2.02,R=1.02-.052*I;
+        V Root=Shape.Turn({2.34-.042*Sq(Y),Y,-.021*Sq(Y)});
+        V Knuckle=Shape.Turn({4.45-.064*Sq(Y)-.094*Y,Y,-.21-.029*Sq(Y)});
+        Joint Finger[]={{Root,R*1.26},{Knuckle,R*1.09},{A.Proximal,R*.97},
+                        {A.Middle,R*.85},{A.Tip,R*.79}};
+        // Keep a slight bend between joints even before contact. Ease
+        // the leading fingers apart a little as they withdraw.
+        double EaseOut=1.-Ease(.045*I,.86+.045*I,Curl);
+        for(int J=2;J<=4;++J){
+            double F=(J-1)/3.;
+            V Relax=Under?V(.24,(1.5-I)*.46,-1.55):V(.81,1.68+.47*I,.38-.19*I);
+            Finger[J].Center+=Relax*(F*EaseOut);
+        }
+        Digit(M,Finger,Shape.Turn(V(0,1,0)));
     }
-    check(M.Points.Num()==Base+88);
+    // Broad thenar pad buried in the palm and a short distal joint.
+    // The right nail faces upward over the painted edge. The left thumb
+    // stays below the decoration, balancing the side against the palm.
+    double Open=1.-Ease(.23,.98,Curl);
+    Joint Thumb[]={{Shape.Turn({-3.6,-1.38,-.61}),1.22},
+        {Under?V(-2.23,2.62,1.05):V(-2.28,.46,2.28),1.92},
+        {Under?V(-.83,4.44,2.18):V(-1.47,.53,3.74),1.52},
+        {Under?V(.81,5.81,3.68):V(.14,-.54,4.98),1.21},
+        {Under?V(2.98,6.37,4.67):V(2.62,-1.82,5.09),1.04}};
+    V Away=Under?V(.85,-.33,-2.16):V(.43,1.91,.64);
+    Thumb[3].Center+=Away*(Open*.43);
+    Thumb[4].Center+=Away*Open;
+    Digit(M,Thumb,Under?V(-.47,.72,-.45):V(.33,.89,-.42),&Shape);
 }
 
-struct Anatomy
+void Fingers(Clay& M,const Anatomy& Shape,Grip Style,double Closure)
 {
-    double Roll;
-    V Bend;
-    explicit Anatomy(Grip Style)
-    {
-        // In a right hand the thumb lies on the negative Y side of a
-        // palm facing down. Rotate the palm into the grip, then mirror.
-        Roll=Style==Grip::Reach?9.:Style==Grip::Pick?39.:Style==Grip::Handle?90.:
-            Style==Grip::Hay?82.:Style==Grip::Dip?23.:Style==Grip::Bite?62.:Style==Grip::Bowl?99.:
-            Style==Grip::Cloth?131.:126.;
-        Bend=Style==Grip::Handle?V(0,.52,-.67):Style==Grip::Reach||Style==Grip::Pick?
-            V(0,.32,-.68):(Style==Grip::Bite||Style==Grip::Dip)?V(0,.48,-.4):V(0,.34,-.51);
+    if(Shape.Serving){
+        ServingFingers(M,Shape,Style==Grip::Cradle,Closure);
+        return;
     }
-    V Turn(V P,double Fraction=1.)const
-    {
-        return FRotator(0,0,Roll*Fraction).RotateVector(P);
-    }
-    V Offset(double X)const
-    {
-        // The forearm approaches the wrist at an angle. The last few
-        // centimetres flatten out into the back of the hand.
-        double D=FMath::Max(0.,-X-3.);
-        double Sweep=D<11.?D*D/22.:D-5.5;
-        return V(X,0,0)+Bend*Sweep;
-    }
-    V Around(double X,double Width,double Depth)const
-    {
-        V Along=(Offset(X+.1)-Offset(X-.1)).GetSafeNormal();
-        V Cross=V::UpVector^Along;
-        Cross.Normalize();
-        V Radius=Turn({0,Width,Depth},.64+.36*Ease(-25.,-6.,X));
-        return Offset(X)+Cross*Radius.Y+(Along^Cross)*Radius.Z;
-    }
-};
-
-void Forearm(Clay& M,const Anatomy& Shape)
-{
-    struct Profile { double X,W,H; };
-    // Distances from palm centre, in cm. Allow for the heavier outer
-    // muscle below the rolled shirt, the styloid and the heel of the hand.
-    constexpr Profile Form[]={
-        {-25,5.54,5.04},{-22,5.64,5.05},{-19,5.36,4.64},{-15,4.68,3.92},
-        {-11,3.85,3.02},{-8.4,3.32,2.50},{-7.2,3.22,2.28},{-6,3.17,2.24},
-        {-4.4,3.49,2.15},{-2.5,4.23,2.11},{-.2,4.56,1.98},{2.,4.54,1.77},
-        {3.7,4.22,1.49},{4.56,3.77,.84},{4.86,3.37,.13}};
-    constexpr int Count=UE_ARRAY_COUNT(Form)-1;
-    Loft(M,Count*4,44,[&](int I,double A){
-        int K=FMath::Min(Count-1,I/4);
-        double F=.25*I-K,X=FMath::Lerp(Form[K].X,Form[K+1].X,F);
-        auto Contour=[&](double Profile::*Field){
-            auto Value=[&](int N){return Form[FMath::Clamp(N,0,Count)].*Field;};
-            return FMath::CubicInterp(Value(K),.5*(Value(K+1)-Value(K-1)),
-                Value(K+1),.5*(Value(K+2)-Value(K)),F);
-        };
-        double C=FMath::Cos(A),S=FMath::Sin(A),Palm=Ease(-6,1,X);
-        double W=Contour(&Profile::W)*C*(1+.21*Palm*S*S);
-        double H=Contour(&Profile::H)*S*(1+.34*Palm*C*C);
-        double Muscle=FMath::Exp(-Sq((X+17)*.145));
-        W-=.32*Muscle;
-        H+=.34*Muscle*FMath::Cos(2*A+.15*X);
-        double Tendons=Ease(-12.,-2.,X)*Ease(0.,1.35,4.9-X)*FMath::Max(0.,S);
-        double Ridge=.5+.5*FMath::Cos((W*3.04+.14*X)*(.84+.16*Palm)+UE_PI);
-        H+=Tendons*(.15+.25*Ease(1.,3.4,X))*Ridge*Ridge;
-        H+=.19*FMath::Exp(-Sq((X+7.4)*1.6))*FMath::Max(.0,C);
-        double Vein=Ease(-22.,-14.,X)*(1.-Ease(-7.,1.,X))*FMath::Exp(-Sq((W-1.12-.51*FMath::Sin(.51*X))*4.));
-        H+=.088*Vein*FMath::Max(0.,S);
-        double Crease=FMath::Exp(-Sq((X+5.88+.27*C)*4.))*FMath::Max(0.,-S);
-        H+=.1*Crease;
-        double Shade=.91+.082*S+.065*Ridge*Tendons+.04*Muscle-.08*Vein-.125*Crease;
-        Shade+=.024*FMath::Sin(X*1.37+3*A)*FMath::Sin(7*A-X*.8);
-        Shade*=.72+.28*Ease(-22.,-19.,X);
-        V P=Shape.Around(X,W,H);
-        P.X-=Palm*(.67*Sq(C)+.32*C);
-        return Sample{P,Skin(Shade,.58*Ease(.4,4.2,X))};
-    });
-    // Soft folds with a narrow selvedge. The sleeve continues past the
-    // elbow, outside the camera, even when the arm reaches forward.
-    struct Fold { double X,Radius; uint32 Color; };
-    constexpr Fold Shirt[]={
-        {-78,10.2,0x35483e},{-49,9.7,0x465d47},{-37,8.6,0x586746},
-        {-32,7.6,0x48573f},{-30.6,8.3,0x61704f},{-29.4,8.1,0x556749},
-        {-28,7.4,0x44543d},{-27.4,7.1,0x374535},{-27.1,7.8,0xa48461},
-        {-26.5,8.35,0xd6bc91},{-25,8.29,0xd7bb91},{-24.6,8.02,0x84694d},
-        {-24.3,8.23,0xc0a37e},{-23.9,8.45,0xe3cfab},{-23.55,8.43,0x4c6870},
-        {-23.21,8.4,0x3e595c},{-22.94,8.37,0xdec59f},{-22.6,8.29,0x436065},
-        {-22.36,8.22,0x455e60},{-21.9,8.20,0xdfc69e},{-21.4,8.03,0xe8d5af},
-        {-21.08,7.65,0xb49b73},{-21.16,6.85,0x806647},{-21.86,4.6,0x543c2e}};
-    Loft(M,UE_ARRAY_COUNT(Shirt)-1,52,[&](int I,double A){
-        auto R=Shirt[I];
-        double Crease=.22*FMath::Cos(5*A+R.X*.22)+.16*FMath::Sin(8*A-.075*R.X);
-        double X=R.X+.62*FMath::Sin(2*A+.3)+.32*FMath::Sin(4*A);
-        double Size=R.Radius+Crease*(I<8?1.45:.63);
-        V P=Shape.Around(X,Size*FMath::Cos(A),.89*Size*FMath::Sin(A));
-        return Sample{P,Surface(Dye(R.Color,.96+.24*Crease),.1f)};
-    });
-}
-
-void Fingers(Clay& M,const Anatomy& Shape,Grip Style)
-{
     const bool Reach=Style==Grip::Reach;
-    const bool Handle=Style==Grip::Handle||Style==Grip::Hay;
+    const bool Hay=Style==Grip::Hay;
+    const bool Shaft=Wraps(Style);
+    const double Radius=Style==Grip::Latch?2.:Style==Grip::Handle?1.5:StirRadius;
+    const V Axis=Style==Grip::Handle?V(3.65,-3.1,0):StirAnchor;
     const bool Bowl=Style==Grip::Bowl;
     const bool Cloth=Style==Grip::Cloth;
     const bool Pinch=Style==Grip::Bite||Style==Grip::Pick;
@@ -200,7 +83,7 @@ void Fingers(Clay& M,const Anatomy& Shape,Grip Style)
         double Lengths[]={.96,1.,.927,.761};
         double L=Lengths[I],Y=(I-1.5)*2.08,R=1.04-.054*I;
         V Base(3.34-.67*Sq(Y/4)-.13*Y,Y,.12-.068*Y*Y);
-        double Curl=Reach?.24+.058*I:Handle?1.35:Pinch?.61+.13*I:.71+.084*I;
+        double Curl=Reach?.24+.058*I:Hay?1.35:Pinch?.61+.13*I:.71+.084*I;
         double Spread=Reach?Y*.185:Y*.024;
         auto Segment=[&](double Len,double Flex){
             return V(FMath::Cos(Flex),Spread,-FMath::Sin(Flex))*Len*L;
@@ -209,7 +92,7 @@ void Fingers(Clay& M,const Anatomy& Shape,Grip Style)
         V B=A+Segment(3.32,Curl*.51-.14);
         V C=B+Segment(2.42,Curl*1.09);
         V D=C+Segment(2.52,Curl*1.57);
-        if(Handle){
+        if(Hay){
             // The handle runs vertically between the palm and fingertips.
             A=V(4.4,Y,.01);
             B=V(6.38,Y*.97,-1.95);
@@ -232,13 +115,35 @@ void Fingers(Clay& M,const Anatomy& Shape,Grip Style)
         }
         Joint Finger[]={{Shape.Turn(Base),R*1.14},{Shape.Turn(A),R*1.02},
             {Shape.Turn(B),R*.96},{Shape.Turn(C),R*.87},{Shape.Turn(D),R*.8}};
+        if(Shaft){
+            // The index guides the shaft from above. The little finger
+            // meets it lower down and reaches less far around the back.
+            const double Rise[]={3.16,.97,-1.04,-2.88};
+            const double Fan[]={.29,.02,-.06,-.33};
+            const double Hook[]={.08,-.24,-.05,.48};
+            double Z=Rise[I],Extra=Radius-StirRadius;
+            Finger[1].Center=Axis+V(.47+Fan[I],2.91,Z);
+            if(Style==Grip::Latch){
+                Finger[0].Center.Y+=.88;
+                Finger[1].Center.Y+=.72;
+            }
+            if(Style==Grip::Stalk){
+                // Gather the loose stalks with the two leading fingers.
+                Finger[1].Center.Z+=.28*Fan[I];
+                Z+=.9*Fan[I];
+            }
+            Finger[2].Center=Axis+V(2.28+1.15*Extra-.065*I,.91+Fan[I],Z+.18-.13*I);
+            Finger[3].Center=Axis+V(1.33+.85*Extra+Hook[I],-1.77-.74*Extra,Z-.12*I);
+            Finger[4].Center=Axis+V(-1.13+Hook[I]+.71*Extra,-1.73-Extra+.063*I,Z-.34+.12*I);
+        }
         if(Bowl){
             // Trace the taper outside the ceramic, from rim to foot.
-            double Z=2.77-2.02*I;
-            Finger[2].Center={7.3-(1-L)*2,-1.13-.83*I,Z};
-            Finger[3].Center={9.5-(1-L)*4,-2.6-1.05*I,Z-.18};
-            Finger[4].Center={11.1-(1-L)*4,-4.25-1.22*I,Z-.55};
+            double Z=3.02-1.84*I;
+            Finger[2].Center={7.3-(1-L)*2,-1.55-1.06*I,Z};
+            Finger[3].Center={9.5-(1-L)*4,-2.95-1.28*I,Z-.18};
+            Finger[4].Center={11.1-(1-L)*4,-4.76-1.49*I,Z-.35+.22*I};
         }
+        if((Shaft||Bowl)&&Closure<1.)Release(Finger,I,Closure,Style==Grip::Latch);
         Digit(M,Finger,Side);
     }
     // Oppose the thumb to the fingers. Its nail faces out from the grip.
@@ -247,11 +152,21 @@ void Fingers(Clay& M,const Anatomy& Shape,Grip Style)
     V C=Shape.Turn({-.32,-5.3,-1.45});
     V D=Shape.Turn({2.28,-6.32,-1.47});
     V E=Shape.Turn({4.45,-6.81,-1.43});
-    if(Bowl){
+    if(Shaft){
+        double Gap=Radius-StirRadius,Open=Style==Grip::Latch?0.:1.-Ease(.12,.98,Closure);
+        B={-2.62,-.62,2.83};
+        C=Axis+V(-4.38,.31,3.84+Open);
+        D=Axis+V(-2.75-Gap,-.71,3.16+1.74*Open);
+        E=Axis+V(-1.73-1.03*Gap,-.55,1.22+3.5*Open);
+        D.Y-=1.72*Open;
+        E.Y-=3.5*Open;
+        if(Style==Grip::Latch&&Closure<1.)RelaxLatchThumb(B,C,D,E,Closure);
+    }else if(Bowl){
         B={-2.45,.55,3.15};C={-1.64,-.71,5.15};D={.32,-1.4,6.8};E={2.65,-1.85,7.23};
+        D.Y+=2.*(1.-Closure);E+=V(-.8,3.,1.1)*(1.-Closure);
     }else if(Cloth||Style==Grip::Basket){
         B={-2.44,1.18,2.42};C={-1.33,.2,4.26};D={.52,-1.7,4.86};E={2.77,-3.72,4.54};
-    }else if(Handle){
+    }else if(Hay){
         B={-2.6,-.51,3.32};C={-.76,-2.75,4.01};D={1.7,-4.7,3.47};E={3.6,-5.26,1.95};
     }else if(Dip){
         C={-.45,-5.2,.35};D={1.52,-6.,-1.13};E={2.65,-5.31,-3.15};
@@ -259,24 +174,180 @@ void Fingers(Clay& M,const Anatomy& Shape,Grip Style)
         C={-.5,-3.12,3.44};D={1.64,-5.2,3.05};E={3.81,-6.42,1.7};
     }
     Joint Thumb[]={{A,1.08},{B,1.83},{C,1.62},{D,1.3},{E,1.12}};
-    Digit(M,Thumb,V(.21,1.,Reach?.22:-.43).GetSafeNormal(),true);
+    Digit(M,Thumb,Shaft?V(.81,-.11,.58).GetSafeNormal():V(.21,1.,Reach?.22:-.43).GetSafeNormal(),&Shape);
 }
 
-UProceduralMeshComponent* MakeArm(AActor* Owner,UMaterialInterface* Material,USceneComponent* Eye,Grip Style,bool Left)
+void Mirror(Clay& M)
+{
+    for(V& P:M.Points)P.Y=-P.Y;
+    for(V& N:M.Normals)N.Y=-N.Y;
+    for(int I=0;I<M.Indices.Num();I+=3)Swap(M.Indices[I],M.Indices[I+1]);
+}
+
+UProceduralMeshComponent* MakeArm(AActor* Owner,UMaterialInterface* Material,USceneComponent* Eye,
+    Grip Style,bool Left,ArmMotion::Rig& Rig)
 {
     Clay M;
     Anatomy Shape(Style);
     Forearm(M,Shape);
-    Fingers(M,Shape,Style);
-    if(Left){
-        for(V& P:M.Points)P.Y=-P.Y;
-        for(V& N:M.Normals)N.Y=-N.Y;
-        for(int I=0;I<M.Indices.Num();I+=3)Swap(M.Indices[I],M.Indices[I+1]);
-    }
+    Sleeve(M,Shape);
+    Fingers(M,Shape,Style,1.);
+    if(Left)Mirror(M);
     auto* Arm=M.Mount(Owner,Material,Eye,false,true);
     Arm->SetVisibility(false);
+    if(BlueBowl(Style)||Wraps(Style)||Style==Grip::Bowl){
+        Rig.Held={MoveTemp(M.Points),MoveTemp(M.Normals)};
+        auto Bake=[&](double Curl){
+            Clay Digits;
+            Fingers(Digits,Shape,Style,Curl);
+            if(Left)Mirror(Digits);
+            check(Digits.Points.Num()==5*DigitCount);
+            return ArmMotion::Frame{MoveTemp(Digits.Points),MoveTemp(Digits.Normals)};
+        };
+        // Between widely spaced poses the pads cut across the inside of
+        // their arc. Keep shorter arcs for the tight latch and stem grips.
+        const int Steps=(Style==Grip::Latch||Style==Grip::Stalk)?10:BlueBowl(Style)?4:0;
+        Rig.Flexion.Reserve(Steps);
+        for(int I=0;I<Steps;++I)Rig.Flexion.Add(Bake(double(I)/Steps));
+    }
     return Arm;
 }
+
+// Pose in component space. Keep the grip registered to the tool while
+// steering the elbow outboard and the upper arm back under the shoulder.
+void Articulate(UProceduralMeshComponent& Mesh,ArmMotion& Motion,const HandPose& Pose,bool Left)
+{
+    auto& Rig=Motion.Shapes[int(Pose.Style)];
+    if(Rig.Held.Points.IsEmpty())return;
+    const double Curl=FMath::Clamp(Pose.Curl,0.,1.);
+    const double Load=FMath::Clamp(Pose.Load,-1.,1.);
+    const double Side=Left?-1.:1.;
+    const V Shoulder(-12.,Side*24.,-33.);
+    V ToShoulder=Pose.Facing.UnrotateVector(Shoulder-Pose.At);
+    if(Rig.LastShoulder.Equals(ToShoulder,.075)&&FMath::Abs(Load-Rig.LastLoad)<.005&&
+        FMath::Abs(Curl-Rig.LastCurl)<.002)return;
+    Rig.LastShoulder=ToShoulder;
+    Rig.LastLoad=Load;
+    Rig.LastCurl=Curl;
+
+    const bool Serving=BlueBowl(Pose.Style);
+    const bool Stirring=Pose.Style==Grip::Stir;
+    const V Wrist(Serving?-9.:-6.,0.,0.),Back(-1.,0.,0.);
+    const V Swing=Pose.Facing.UnrotateVector(V(0,Side*(17.+Load*4.),-20.+Load*5.));
+    V Target=ToShoulder-Wrist+Swing;
+    if(Serving){
+        // As the palm nears the shelf, guide the cuff upward relative
+        // to the level board. The elbow can drop once the bowl clears.
+        Target.Y*=Left?.76:.68;
+        Target.Z*=.68;
+        const double Clearance=Ease(.08,.94,-Load);
+        Target.Z=FMath::Lerp(Target.Z,FMath::Max(Target.Z,.32*Target.Size2D()),Clearance);
+        Target.X=FMath::Min(Target.X,-1.54*FMath::Sqrt(Sq(Target.Y)+Sq(Target.Z))-1.);
+    }
+    // When stirring, lead with the elbow. Let it travel outward on the
+    // sweep without folding the hand back when the handle passes near us.
+    if(Stirring){
+        // Drop the elbow under the returning handle instead of passing
+        // the forearm across the middle of the kettle.
+        Target=ToShoulder-Wrist+Pose.Facing.UnrotateVector(V(0.,13.+4.*Load,-18.+2.*Load));
+        const double Across=FMath::Sqrt(Sq(Target.Y)+Sq(Target.Z));
+        const double Reach=FMath::Max(12.,-Target.X);
+        const double Travel=Reach*FMath::Tan(FMath::DegreesToRadians(22.));
+        const double Yield=Travel/FMath::Sqrt(Sq(Travel)+Sq(Across));
+        Target=V(-Reach,Target.Y*Yield,Target.Z*Yield);
+    }else{
+        Target.X=FMath::Min(Target.X,-.58*FMath::Sqrt(Sq(Target.Y)+Sq(Target.Z))-1.);
+    }
+    const FQuat Bend=FQuat::FindBetweenNormals(Back,Target.GetSafeNormal());
+    const V Bent=Bend.RotateVector(Back);
+    Rig.ForearmBack=Bent;
+    const V ElbowPoint=Wrist+Bent*(35.+Wrist.X);
+    V Upper=ToShoulder-ElbowPoint;
+    Upper.X=FMath::Min(-4.,Upper.X);
+    const FQuat Lift=FQuat::FindBetweenNormals(Back,Upper.GetSafeNormal());
+    auto& Out=Motion.Output;
+    const int Num=Rig.Held.Points.Num(),Body=Num-5*DigitCount;
+    Out.Points.SetNumUninitialized(Num);
+    Out.Normals.SetNumUninitialized(Num);
+    for(int K=0;K<Body;++K){
+        V P=Rig.Held.Points[K],N=Rig.Held.Normals[K];
+        const double D=-P.X;
+        if(D>3.){
+            const double Flex=Ease(3.,12.,D),Turn=Ease(28.,43.,D);
+            // Compress the linen on the inside of the turning elbow.
+            double Fold=Ease(20.,25.,D)*(1.-Ease(34.,41.,D));
+            P.Z*=1.+.042*Fold*Load;
+            P.X+=Fold*.085*Load*P.Y;
+            V Fore=Wrist+Bend.RotateVector(P-Wrist);
+            V UpperSleeve=ElbowPoint+Lift.RotateVector(P+V(35,0,0));
+            if(Serving||Stirring){
+                // Integrate the turning tangent around the wrist. The
+                // midpoint must match the pivot used for the rigid arm.
+                const double End=-2.*Wrist.X-3.;
+                if(D<End){
+                    double U=(D-3.)/(End-3.);
+                    FQuat JointTurn=FQuat::Slerp(FQuat::Identity,Bend,U);
+                    V Centre=Back*3.+FMath::Lerp(Back,Bent,.5*U)*(D-3.);
+                    P=Centre+JointTurn.RotateVector(V(0,P.Y,P.Z));
+                    N=JointTurn.RotateVector(N);
+                }else{
+                    P=FMath::Lerp(Fore,UpperSleeve,Turn);
+                    N=FMath::Lerp(Bend.RotateVector(N),Lift.RotateVector(N),Turn).GetSafeNormal();
+                }
+            }else{
+                P=FMath::Lerp(P,FMath::Lerp(Fore,UpperSleeve,Turn),Flex);
+                N=FMath::Lerp(N,FMath::Lerp(Bend.RotateVector(N),Lift.RotateVector(N),Turn),Flex).GetSafeNormal();
+            }
+        }
+        Out.Points[K]=P;
+        Out.Normals[K]=N;
+    }
+    const int Steps=Rig.Flexion.Num();
+    const double Sampled=Curl*Steps;
+    const int Lower=FMath::FloorToInt(Sampled);
+    const int NextPose=Lower+1;
+    const auto& Start=Lower<Steps?Rig.Flexion[Lower]:Rig.Held;
+    const auto& End=NextPose<Steps?Rig.Flexion[NextPose]:Rig.Held;
+    const double T=Sampled-Lower;
+    for(int I=0;I<5;++I){
+        // A small readjustment about the haft as the stroke reverses.
+        const double Pressure=Pose.Style==Grip::Stir?Load*Curl*(I==4?-.085:.091-.035*I):0.;
+        FQuat Twist(V::UpVector,Pressure);
+        for(int J=0;J<DigitCount;++J){
+            const int K=I*DigitCount+J,Index=Body+K;
+            const int First=Lower<Steps?K:Index,Last=NextPose<Steps?K:Index;
+            V P=FMath::Lerp(Start.Points[First],End.Points[Last],T);
+            V N=FMath::Lerp(Start.Normals[First],End.Normals[Last],T).GetSafeNormal();
+            if(Pressure!=0.){
+                double W=Ease(0.,20.,J/DigitSides);
+                P=FMath::Lerp(P,StirAnchor+Twist.RotateVector(P-StirAnchor),W);
+                N=FMath::Lerp(N,Twist.RotateVector(N),W).GetSafeNormal();
+            }
+            Out.Points[Index]=P;
+            Out.Normals[Index]=N;
+        }
+    }
+    Mesh.UpdateMeshSection(0,Out.Points,Out.Normals,{},{},{});
+}
+}
+
+double Farm::StirSurfaceError(UProceduralMeshComponent& Arm,const FTransform& Spoon)
+{
+    auto* Section=Arm.GetProcMeshSection(0);
+    if(!Section||Section->ProcVertexBuffer.Num()<5*DigitCount)return UE_BIG_NUMBER;
+    const auto& Vertices=Section->ProcVertexBuffer;
+    const FTransform Local=Arm.GetComponentTransform().GetRelativeTransform(Spoon);
+    double Worst=0.;
+    for(int I=0;I<5;++I){
+        int First=Vertices.Num()-(5-I)*DigitCount;
+        double Gap=UE_BIG_NUMBER;
+        for(int J=0;J<DigitSkin;++J){
+            V P=Local.TransformPosition(Vertices[First+J].Position);
+            if(FMath::Abs(P.Z-StirHeight)<=6.)Gap=FMath::Min(Gap,P.Size2D()-StirRadius);
+        }
+        Worst=FMath::Max(Worst,FMath::Abs(Gap));
+    }
+    return Worst;
 }
 
 void AWalker::MakeArms()
@@ -286,9 +357,9 @@ void AWalker::MakeArms()
     for(int I=0;I<2;++I){
         for(int J=1;J<int(Grip::Count);++J){
             Grip Style=Grip(J);
-            if(I==0&&Style!=Grip::Basket&&Style!=Grip::Cloth&&Style!=Grip::Bowl)continue;
-            if(I==1&&Style==Grip::Basket)continue;
-            ArmMeshes[I*int(Grip::Count)+J]=MakeArm(Land->GetOwner(),Handwork,Eye,Style,I==0);
+            if(I==0&&Style!=Grip::Cradle&&Style!=Grip::Basket&&Style!=Grip::Cloth&&Style!=Grip::Bowl&&Style!=Grip::Hay)continue;
+            if(I==1&&(Style==Grip::Cradle||Style==Grip::Basket))continue;
+            ArmMeshes[I*int(Grip::Count)+J]=MakeArm(Land->GetOwner(),Handwork,Eye,Style,I==0,ArmMotionState[I].Shapes[J]);
         }
     }
 }
@@ -301,7 +372,10 @@ void AWalker::PlaceArms()
             auto* Arm=ArmMeshes[I*int(Grip::Count)+J].Get();
             if(!Arm)continue;
             bool Visible=J==int(Pose.Style);
-            if(Visible)Arm->SetRelativeLocationAndRotation(Pose.At,Pose.Facing);
+            if(Visible){
+                Arm->SetRelativeLocationAndRotation(Pose.At,Pose.Facing);
+                Articulate(*Arm,ArmMotionState[I],Pose,I==0);
+            }
             if(Arm->IsVisible()!=Visible)Arm->SetVisibility(Visible);
         }
     }

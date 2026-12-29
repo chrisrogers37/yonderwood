@@ -279,7 +279,7 @@ void Eyes(Clay& Lids,Clay& Lights,double S)
     Lights.Egg(Eye(.22*S,.26,S)+V(.093,0,0),V(.061),Dye(0xd7eeff,1.05),9,6);
 }
 }
-void Portrait(Clay& Head,Clay& Lids,Clay& Lights)
+void Portrait(Clay& Head,Clay& Lids,Clay& Lights,Clay& Brows)
 {
     Skin(Head);
     Coiffure(Head);
@@ -292,9 +292,9 @@ void Portrait(Clay& Head,Clay& Lids,Clay& Lights)
         auto Brow=[&](double T){
             return SkinPoint(S*(1.55+5.31*T),11.32+(.83+.13*S)*FMath::Sin(UE_PI*T)-.73*T,.064);
         };
-        Stroke(Head,Brow,.312,Dye(0x827468));
+        Stroke(Brows,Brow,.312,Dye(0x827468));
         for(int I=0;I<4;++I)
-            Stroke(Head,[&](double T){return Brow(.034*I+.83*T)+V(.16,0,(I-1.5)*.095+.09*FMath::Sin(T*6));},
+            Stroke(Brows,[&](double T){return Brow(.034*I+.83*T)+V(.16,0,(I-1.5)*.095+.09*FMath::Sin(T*6));},
                 .052,Dye(I%2?0xa99b8c:0x6d6057));
         Stroke(Head,[&](double T){return SkinPoint(S*(1.98+3.69*T),9.89+.67*FMath::Sin(UE_PI*T)-.19*T,.05);},.079,Dye(0xa66952));
         Stroke(Head,[&](double T){return SkinPoint(S*(.69+.91*T),4.19+.17*FMath::Sin(UE_PI*T),.075);},.128,Dye(0x814938));

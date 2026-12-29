@@ -119,9 +119,12 @@ void AWalker::PrepareErrand()
 bool AWalker::InspectGift() const
 {
     const auto& D=Day;
-    return (D.Trip.HasJar()||D.Trip.Flowers())&&D.Inspect>0&&D.ParcelLift<=0&&D.Touch<=0&&
+    const bool Selected=(D.Trip.HasJar()&&D.Showing(Pocket::Jar))||
+        (D.Trip.Flowers()&&D.Showing(Pocket::Flowers));
+    return Selected&&(D.Preview!=Pocket::None||(!D.Jam.Holding()&&!D.Plot.Bunches))&&
+        D.ParcelLift<=0&&D.Touch<=0&&
         D.Doing==Aim::None&&!D.Meal.InHands()&&!D.Dinner.Seated&&D.Dinner.Blend==0&&
-        !D.Jam.Holding()&&!D.Plot.Bunches&&D.Find(1)<0&&D.Ewe.Holding==Supply::None&&D.Pour<=0;
+        D.Find(1)<0&&D.Ewe.Holding==Supply::None&&D.Pour<=0;
 }
 
 void AWalker::ShowErrand()
@@ -147,8 +150,9 @@ void AWalker::ShowErrand()
             Poses[I]={Grip::Bowl,Palm+V(-4.9,S*13.6,2.2),FRotator(0,0,0)};
         }
     }else{
-        Flowers->SetRelativeLocationAndRotation(Palm,FRotator(14,0,9));
-        Poses[0]={Grip::Hay,Palm+V(-4.,-3.8,-1.),FRotator(0,-8,0)};
+        const V Stems=Palm+V(3,-14,-6);
+        Flowers->SetRelativeLocationAndRotation(Stems,FRotator(12,0,-4));
+        Poses[0]={Grip::Hay,Stems+V(-4.,-3.8,-1.),FRotator(0,-8,0)};
         Poses[1]={};
     }
 }

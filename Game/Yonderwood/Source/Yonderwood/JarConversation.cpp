@@ -27,7 +27,7 @@ void AWalker::Talk(Aim Target)
             return;
         }
         if(!Trip.Available()){
-            VisitLine(TEXT("Aldren"),Trip.Home()?TEXT("The whole porch smells like the meadow."):
+            VisitLine(TEXT("Cade"),Trip.Home()?TEXT("The whole porch smells like the meadow."):
                 TEXT("Follow the road to the village. Right at the painted jug."));
             return;
         }
@@ -38,7 +38,9 @@ void AWalker::Talk(Aim Target)
             VisitLine(TEXT("Potter"),UTF8_TO_TCHAR(PotterLater()));
             return;
         }
-        VisitLine(TEXT("Potter"),UTF8_TO_TCHAR(PotterHello(Trip.HasJar(),Trip.Remembered())));
+        if(Prefs.HUD&&Trip.Available())Trip.Chat();
+        const char* Hello=PotterHello(Trip.HasJar(),Trip.Remembered(),Trip.Familiar(),D.Herbs.Carrying());
+        VisitLine(TEXT("Potter"),UTF8_TO_TCHAR(Hello));
         if(!Trip.HasJar())return;
     }
     D.Choice=Target;

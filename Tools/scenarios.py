@@ -5,6 +5,12 @@ from pathlib import Path
 from build import PROJECT
 from probe import check
 from math import dist
+from chamomile_walks import chamomile, herb_details, installed_chamomile
+from living_garden_walks import living_garden, garden_return, installed_garden
+from living_kitchen_walks import living_kitchen, installed_kitchen
+from kitchen_choice_walk import kitchen_choices
+from hand_walks import hands_stress
+from spoon_walk import spoon_angles
 
 DATA=json.loads((PROJECT/'Content/Tuning/farm.json').read_text())
 LINES=json.loads((PROJECT/'Content/Tuning/trails.json').read_text())
@@ -64,9 +70,9 @@ class Walk:
     def enter(self):return self.go(-328,-2984)
     def shelf(self):
         return self.go(-300,-2920).go(-300,-2648).aim(SHELF)
-    def take(self):return self.shelf().key().wait(.4)
+    def take(self):return self.shelf().key().wait(.87)
     def table(self,slot):return self.go(-300,-2890).go(PLACE[slot][0],-2850).aim(PLACE[slot])
-    def set(self,slot):return self.table(slot).key()
+    def set(self,slot):return self.table(slot).key().wait(.62)
     def leave(self):
         return self.go(-300,-2902).go(-328,-2984).go(*STEP)
     def invitation(self,first=0):
@@ -89,9 +95,9 @@ def first():
     w=Walk()
     w.wait(1).shot('step',inside=False,invites=0,water=0,berries=0,sheep='grazing')
     w.look(0).shot('door').enter().look(0,-10).shot('welcome',inside=True)
-    w.shelf().shot('shelf',target=1).key().wait(.4).shot('carrying',carried=True)
-    w.table(0).shot('near',target=2).key().wait(.5).shot('one',invites=0,woman='mending')
-    w.take().table(1).shot('far',target=3).key().mark('invite',invites=1)
+    w.shelf().shot('shelf',target=1).key().wait(.87).shot('carrying',carried=True)
+    w.table(0).shot('near',target=2).key().wait(.79).shot('one',invites=0,woman='mending')
+    w.take().table(1).shot('far',target=3).key().wait(.62).mark('invite',invites=1)
     w.look(-130,-12).shot('glance',woman='glance').wait(1).shot('stitch')
     w.go(-291,-2984).look(-10,-11).wait(2).shot('crossing').wait(6).shot('supper',woman='seated',seatings=1)
     w.go(-227,-2956).aim([83,-2750,134]).shot('across',woman='seated',seatings=1)
@@ -172,7 +178,7 @@ def mixed():
     w.leave().wait(1).mark('reunited',sheep='following')
     pen(w)
     path(w,TO_GATE[::-1]).enter().look(27,-12).shot('both',**ALL,**SEATED,bowl_a=2,bowl_b=3)
-    w.go(*STEP).key('Q').look(180,-27).shot('home',**ALL,**SEATED,crossings=6)
+    w.go(*STEP).key('Q').key('Enter').look(180,-27).shot('home',**ALL,**SEATED,crossings=6)
     return w.reset().shot('new_evening',**FRESH)
 
 def reverse():
@@ -185,7 +191,7 @@ def reverse():
 
 def supper():
     w=Walk().enter().aim(SHELF).key().mark('too_far',carried=False,invites=0)
-    w.take().key().mark('put_back',bowl_a=0,bowl_b=0)
+    w.take().key().wait(.8).mark('put_back',bowl_a=0,bowl_b=0)
     w.take().set(1).shot('far_first',bowl_a=3,bowl_b=0,invites=0,woman='mending')
     w.take().table(1).mark('occupied',target=14).key().mark('busy',bowl_a=3,bowl_b=1,invites=0)
     w.do('pointer',.5,.5).key('LeftMouseButton').mark('still_busy',target=14,bowl_a=3,bowl_b=1,invites=0)
@@ -260,7 +266,10 @@ def window():
     w.key('Escape').enter().look(-45,-12).wait(8).mark('hearth',inside=True)
     w.go(*STEP).look(180,-9).wait(12).mark('yard',inside=False,crossings=2)
     w.enter().look(-42,-10).wait(10).mark('again',inside=True,crossings=3)
-    return w.go(*STEP).look(180,-9).wait(12).mark('last',inside=False,crossings=4)
+    w.go(*STEP).look(180,-9).wait(12).mark('last',inside=False,crossings=4)
+    fill_at_lake(w.key('R')).key('R')
+    near_row(w).wait(.5).mark('pour_start',water_left=14,target=9)
+    return w.key().wait(1.35).mark('pour_end',water_left=7,wet_0=7,watered=1,splash=False)
 
 def performance():
     w=Walk().wait(1).mark('warmup').key('R').route('-home').go(-4250,-937).go(-4810,-1016)
@@ -292,7 +301,8 @@ def garden():
     w.mark('needs_water',plants=1,**GARDEN_START)
     w.go(*STEP).key('R')
     fill_at_lake(w).mark('lake_one',pours=2,water=1,can_full=True)
-    near_row(w).key().wait(.34).shot('pour',pours=1,pour_animation=(.40,.91),watered=1,bed_0='wet',bed_1='dry')
+    near_row(w).key().wait(.34).shot('pour',pour_row=0,wet_0=(1,4),water_left=(10,13),can_full=False,
+                                    pour_animation=(.40,.91),watered=0,bed_0='dry',bed_1='dry')
     w.key().wait(1.3).mark('repeat',pours=1,watered=1,fill_level=.5)
     w.key().wait(2.8).shot('wet',bed_0='wet',watered=1,pours=1,bed_1='dry')
     w.key('Escape').shot('morning_control',menu=0).key('N').wait(.5)
@@ -308,7 +318,7 @@ def garden():
     morning(w,True).shot('second_morning',bed_0='ripe',bed_1='dry',clock=(55,55.1),menu=-1)
     w.key().wait(1).key().wait(1).mark('twice',picked=2,sown=2,bunches=2,bed_0='dry',pours=1)
     w.go(*STEP).key('R').enter().go(-78,-3030).go(-6,-3154).aim([-6,-3272,124])
-    w.shot('kettle',target=12,bunches=2,invites=0).key().wait(1).key().wait(.4)
+    w.shot('kettle',target=12,bunches=2,invites=0).key().key('Up').key('Enter').wait(1).key().wait(1.5)
     w.shot('soup',last_row=-1,shared=2,bunches=0,picked=2,invites=0,woman='mending')
     w.go(-95,-2984).go(-304,-2984).take().set(1).take().set(0).go(-300,-2984)
     w.look(28,-14).wait(12).shot('family',**SEATED,shared=2,sown=2)
@@ -338,7 +348,7 @@ def garden_field():
         select(row).key().wait(1.2).mark('pick_%d'%row,garden_row=row,bunches=row+1,last_row=row,
             **{'bed_%d'%row:'bare'})
         if row==2:w.shot('beets',bunches=3,last_row=2)
-    w.at(-6,-3154).aim([-6,-3272,124]).key().wait(1.1)
+    w.at(-6,-3154).aim([-6,-3272,124]).key().do('pointer',260/1280,478/720).key('LeftMouseButton').wait(2.6)
     w.mark('all_shared',shared=8,bunches=0,picked=8,last_row=-1,invites=0)
     return w.reset().mark('clean',**GARDEN_START,**FRESH)
 
@@ -427,7 +437,7 @@ def supplies():
     w=to_step(by_window(Walk()).key()).at(2125,5734).look(65,-22).key('E',2).mark('water',pours=2)
     w.at(BERRY[0]-106,BERRY[1]).look(0,-30).key().wait(.78).mark('fruit',berries=1,pours=2)
     w.at(*STEP).key('R')
-    pen(flock(w)).go(-340,-317).aim(RACK).key().wait(.95).key('Q')
+    pen(flock(w)).go(-340,-317).aim(RACK).key().wait(.95).key('Q').key('Enter')
     w.shot('both_hands',**grips('basket','hay'),supply='hay',carry_hay=True,pours=2,lifted=False,**ALL,**UNEATEN)
     w.key('B').mark('occupied',supply='hay',carry_hay=True,pours=2,**ALL,**UNEATEN)
     w.aim(EWE).key().wait(1.1).mark('fed_first',fed=True,warm=False,pours=2,**ALL)
@@ -436,10 +446,10 @@ def supplies():
     w.key('H').go(-422,-225).go(-357,-96).down('C').wait(.62).aim(EWE)
     w.shot('resting',target=8,stance=(105,107),covered=True,**ALL)
     w.key().wait(.95).shot('attention',pats=1,warm=True,**ALL).up('C')
-    w.go(-435,-205).go(-773,-215).key('H').key('Q').look(0,-11)
+    w.go(-435,-205).go(-773,-215).key('H').key('Q').key('Right').key('Right').key('Enter').look(0,-11)
     w.shot('intact',pours=2,can_full=True,warm=True,fed=True,supply='none',**ALL,**UNEATEN)
     w.key('B').wait(.62).shot('lunch_by_barn',pours=2,**UNWRAPPED,**ALL)
-    w.key('B').key('Q')
+    w.key('B').key('Q').key('Enter')
     return w.mark('stowed',lifted=False,show_can=True,warm=True,fed=True,pours=2,**ALL,**UNEATEN)
 
 def woodland():
@@ -490,6 +500,7 @@ def seeds():
     w.aim(PARCEL).key().wait(1.1).shot('both',invites=0,**IN_PACK,**UNEATEN)
     w.key('Q').wait(.38).shot('in_pack',**IN_PACK,**UNEATEN)
     w.key('Q').option(6,'Left').close().key('Q').wait(.4).shot('unassisted',assistant=0,hud=True,**IN_PACK)
+    w.key('Enter').wait(.2).shot('seed_in_hand',seed_preview=True,satchel=False,held_mark=1)
     w.option(6,'Right').close()
     w.at(-837,-2769).aim(ROW0).key().wait(1.25).key().wait(1.5).mark('next_row',bed_0='wet',pours=0)
     morning(w).aim(ROW0).key().wait(1.25).mark('second_crop',bunches=1,**IN_PACK)
@@ -566,7 +577,8 @@ def preserves():
     w.do('pointer',.5,.5).key('LeftMouseButton').key().wait(1.2)
     w.shot('taken',jam_packed=True,jam_visible=False,**BARE_DISH,**NEW_LUNCH)
     w.go(-194,-2984).go(-260,-3152).aim(PARCEL).key().wait(1)
-    to_step(w).look(174,-8).key('Q').shot('pocket',jam_packed=True,**UNEATEN)
+    to_step(w).look(174,-8).key('Q').shot('pocket',jam_packed=True,satchel=True,**UNEATEN)
+    w.key('Enter').wait(.2).mark('jam_in_hand',jam_preview=True)
     w.key('B').wait(.7).shot('jam_open',jam_packed=True,jam_visible=True,**UNWRAPPED)
     w.key('B').mark('rewrapped',jam_packed=True,jam_visible=False,**UNEATEN)
     w.key('B').wait(.62).key().wait(2.14)
@@ -600,7 +612,7 @@ def jam_clock():
     morning(w).look(0,-30).key().wait(.84).mark('full',berries=2,harvested=True,patch_visible=True,**COOKED)
     w.at(56,-2984).aim(PANTRY).key().wait(.98).key().wait(.55)
     w.mark('no_overwrite',harvested=True,jam_packed=True,**BARE_DISH,**UNEATEN)
-    morning(w).at(*STEP).look(174,-8).key('Q').wait(.38)
+    morning(w).at(*STEP).look(174,-8).key('Q').key('Enter').wait(.38)
     w.shot('together',harvested=True,jam_packed=True,fruit_basket=True,**UNEATEN)
     w.key('B').wait(.55).do('pointer',.5,.5).key('LeftMouseButton').wait(.52)
     w.key('Escape').wait(.6).mark('paused_bite',lunch='eating',jam_visible=True,jam_packed=False)
@@ -622,7 +634,7 @@ def lunch():
     w.aim((-178,-3260,134)).shot('look_up',target=7,greetings=0,**UNEATEN)
     w.aim(PARCEL).key().mark('no_second',invites=0,**UNEATEN)
     w.key('B').mark('indoors',hint="I'll take it out into the fresh air.",**UNEATEN)
-    to_step(w).look(180,-6).key('Q').shot('pack',lifted=True,**UNEATEN)
+    to_step(w).look(180,-6).key('Q').key('Enter').shot('pack',lifted=True,**UNEATEN)
     w.down('LeftMouseButton').wait(.16).key('B').wait(.59).up('LeftMouseButton').wait(.16)
     w.shot('open',**UNWRAPPED)
     w.key('B').mark('tied',**UNEATEN).key('B').wait(.54)
@@ -639,7 +651,8 @@ def picnic():
     w.mark('depart',inside=False,jog=True,**UNEATEN)
     w.route('toLake').look(65,-12).shot('shore',target=5,depth=(0,3),**UNEATEN)
     w.key('H').look(88,-15).shot('rushes').wait(1.4).shot('ripples').key('H')
-    w.look(65,-22).down('E').wait(.65).key('B').mark('busy',doing=5,water=0,**UNEATEN)
+    w.look(65,-22).key('E',.6).key('B').wait(.75).mark('dry_lunch',water=0,can_dip=0,**UNWRAPPED)
+    w.key('B').wait(.4).down('E').wait(.65).key('B').mark('busy',doing=5,water=0,**UNEATEN)
     w.wait(1.29).up('E').wait(.48).shot('water',pours=2,water=1,show_can=True,**UNEATEN)
     w.look(90,-32).key('W',2.5).key('B').shot('wet',depth=(4,39),hint='Best keep the bread dry. Back to the bank.',**UNEATEN)
     w.go(2125,5704).look(65,-8).key('B').wait(.78).shot('bank',pours=2,depth=(0,3),**UNWRAPPED)
@@ -683,12 +696,13 @@ def arms():
     w.at(2125,5734).look(65,-22).key('E',1.98).wait(.25)
     w.shot('water',water=1,pours=2,**grips('basket','handle'))
     w.at(-837,-2769).aim(ROW0).key().wait(.31)
-    w.shot('pour',pours=1,bed_0='wet',right_height=(-12,28),**grips(right='handle'))
+    w.shot('pour',pour_row=0,wet_0=(1,4),bed_0='dry',right_height=(-12,28),**grips(right='handle'))
     w.wait(1.1)
-    morning(w).aim(ROW0).key().wait(.23).shot('pull',picked=1,**grips(right='reach'))
-    w.wait(1).shot('produce',picked=1,pours=1,**grips('basket','handle'))
-    w.reset().enter().take().shot('bowl',carried=True,**grips('bowl','bowl'))
-    w.key().wait(.4).mark('returned',carried=False,**grips())
+    morning(w).aim(ROW0).key().wait(.23).shot('pull',picked=0,**grips(right='stalk'))
+    w.wait(.32).shot('one_basket',picked=1,fruit_basket=False,**grips('basket','stalk'))
+    w.wait(.68).shot('produce',picked=1,pours=1,**grips('basket','handle'))
+    w.reset().enter().take().shot('bowl',carried=True,**grips('cradle','rim'))
+    w.key().wait(.81).mark('returned',carried=False,**grips())
     by_window(w.reset()).key().wait(.93).shot('parcel',lifted=True,**grips('basket'))
     to_step(w).look(174,-8).key('B').wait(.7)
     w.shot('cloth',**UNWRAPPED,**grips('cloth','cloth'))
@@ -719,12 +733,12 @@ def shared_supper():
     w.wait(.37).shot('crust',crust=True,**grips(right='dip'),**ONION)
     w.wait(.92).shot('dip',supper_seconds=(1.65,2.35),crust=True,**grips(right='dip'),**ONION)
     w.key('Escape').mark('paused',menu=0).wait(1.45).mark('still',menu=0,crust=True,supper_seconds=(1.65,2.56))
-    w.key('Escape').wait(.66).shot('taste',at_supper=True,**ONION)
+    w.key('Escape').wait(.66).shot('taste',at_supper=True,served_recipe=0,kitchen_reply=True,**ONION)
     w.wait(2.4).shot('together',supper_seconds=4.4,meals=0,crust=False,**ONION,**SEATED,**grips())
     w.look(-29,-24).mark('free_look',heading=(-30,-28),at_supper=True,locked=False)
     w.key().wait(.53).mark('standing',at_supper=False,chair_blend=0,view_height=193,**ONION)
     w.go(-300,-2900).leave().mark('outside',inside=False,**SEATED,**ONION)
-    w.enter().table(0).key().wait(1).shot('return',supper_seconds=4.4,crust=False,at_supper=True,**ONION,**SEATED)
+    w.enter().table(0).key().wait(1).shot('return',supper_seconds=4.4,crust=False,at_supper=True,kitchen_reply=False,**ONION,**SEATED)
     w.key('W',.17).wait(.5).mark('walk_off',at_supper=False,chair_blend=0,**ONION)
     return w.reset().shot('clean',pin=True,**EMPTY_TABLE,**FRESH)
 
@@ -768,7 +782,7 @@ def neighbor_walk(w):
     w.go(-14140,-1250).look(-98,4).key('H').wait(.4).shot('workshop',hud=False,notice=False)
     w.go(-14350,-1820).go(*YARD).look(-90,-21).wait(.5).shot('potter',hud=False,target=23,notice=False)
     w.key('H').key().wait(.55).shot('choice',reply=23,speaker='Potter',**ON_LOAN)
-    click_reply(w,True).wait(1.2).shot('gift',holding_flowers=True,holding_jar=False,reply=0,remembered=False,**IN_BLOOM)
+    click_reply(w,True).wait(1.2).shot('gift',holding_flowers=True,holding_jar=False,reply=0,remembered=False,**grips('hay','empty'),**IN_BLOOM)
     w.wait(4).look(-56,-23).shot('beside_wheel',holding_flowers=False,**IN_BLOOM)
     w.go(-14350,-1820).go(-14140,-1250).look(104,-12).shot('way_home',notice=False)
     path(w,VILLAGE_ROAD[::-1]).go(-4800,-1016).go(-3594,-766).route('home').go(*STEP)
@@ -804,7 +818,7 @@ def potter_visit():
     morning(w).go(*YARD).aim(POTTER).key().wait(.5).mark('again',reply=23,**ON_LOAN)
     w.key().wait(1.1).key().wait(.45).mark('same_visit',reply=0,remembered=False,**IN_BLOOM)
     w.go(-14350,-1790).wait(.45).mark('away',remembered=False,**IN_BLOOM)
-    morning(w).go(*YARD).aim(POTTER).key().wait(.55).shot('recognized',remembered=True,speaker='Potter',reply=0,words='Aldren! No jar this time. You came to see me!',**IN_BLOOM)
+    morning(w).go(*YARD).aim(POTTER).key().wait(.55).shot('recognized',remembered=True,speaker='Potter',reply=0,words='Cade! No jar this time. You came to see me!',**IN_BLOOM)
     w.at(*STEP).aim(CROCK).key().wait(1).key().mark('arranged_once',remembered=True,**AT_HOME)
     morning(w).at(*YARD).aim(POTTER).key().wait(.5).shot('still_friends',remembered=True,reply=0,**AT_HOME)
     return w.reset().shot('fresh',reply=0,**JAR_START,**FRESH)
@@ -1264,7 +1278,9 @@ def market_time():
 
 def installed():
     w=Walk().wait(.8).shot('doorstep',**FRESH,distance=0,pace=140,rate=12,cursor=True,locked=False,door_open=False)
-    w.key('R').route('toLake').look(65,-22).key('E',2).shot('can',water=1,can_full=True)
+    w.key('R').route('toLake').look(65,-22).down('E').wait(1.13)
+    w.mark('installed_dip',can_dip=1,can_rim=(66,70),can_ripple=True).wait(.87).up('E').wait(.1)
+    w.shot('can',water=1,can_full=True)
     w.route('-toLake').key('R').look(0).shot('door',water=1,target=6).do('pointer',.5,.5).key('LeftMouseButton').wait(.75).mark('unlatched',door_angle=1,door_uses=1)
     w.invitation().look(-123,-11).wait(.2).shot('look',invites=1,water=1,woman='glance')
     w.go(-285,-3000).look(34,-10).wait(11).shot('joined',**SEATED,bowl_a=2,bowl_b=3,water=1,seated_s=(8,12))
@@ -1273,10 +1289,12 @@ def installed():
     w.go(*STEP).look(180).shot('out',inside=False,crossings=2,**SEATED,water=1,at_supper=False,**ONION)
     near_row(w).key().wait(1.65).shot('wet',bed_0='wet',pours=1,**SEATED)
     morning(w).shot('ready',bed_0='ripe',bed_1='dry',**SEATED,**ONION)
-    w.key().wait(1.1).shot('harvest',bed_0='bare',bunches=1,**SEATED)
+    w.key().wait(.23).mark('installed_stalk',right_grip='stalk',picked=0,stem_error=(0,.08))
+    w.wait(.87).shot('harvest',bed_0='bare',bunches=1,**SEATED)
     w.key().wait(1).mark('resown',bed_0='dry',sown=1,**SEATED)
     w.go(*STEP).enter().go(-78,-3030).go(-6,-3154).aim([-6,-3272,124]).key().wait(1)
-    w.mark('remembered',shared=1,**OVERNIGHT,**SEATED)
+    w.mark('remembered',shared=1,recipe=1,served_recipe=0,bowl0_roots=0,bowl1_roots=0,
+           kitchen_reply=False,**OVERNIGHT,**SEATED,**ONION)
     w.go(-95,-2984).go(-194,-2984).go(-260,-3152)
     morning(w).aim(SEEDS).shot('saved_seeds',target=20,**ON_BOARD,**SEATED,**NEW_LUNCH)
     w.key().wait(1).mark('collected',**IN_PACK,**SEATED,**NEW_LUNCH)
@@ -1301,7 +1319,9 @@ def installed():
     home_from_square(edge_of_water(along_road(w.reset())),'from_market')
     meet_baker(w.reset().key('H'))
     w.at(-13856,3630).look(85,-14).wait(1.38).shot('dive',bird_ring=True,hud=False)
-    return w.key('H').reset().shot('fresh',hud=True,kingfisher=-1.,flock=-1.,baker_look=0.,**ROAD_FRESH,**YARD_FRESH,**HOME_START,**MILL_FRESH,**JAR_START,**NEW_BERRIES,distance=0,door_open=False,door_uses=0,cursor=True,locked=False,**FRESH,**GARDEN_START,**NEW_PEN,**NEW_LUNCH,**EMPTY_TABLE)
+    installed_chamomile(w.key('H').reset())
+    installed_kitchen(installed_garden(w.reset()))
+    return w.reset().shot('fresh',hud=True,recipe=0,seed_type=-1,held_mark=0,kitchen=False,kingfisher=-1.,flock=-1.,baker_look=0.,**ROAD_FRESH,**YARD_FRESH,**HOME_START,**MILL_FRESH,**JAR_START,**NEW_BERRIES,distance=0,door_open=False,door_uses=0,cursor=True,locked=False,**FRESH,**GARDEN_START,**NEW_PEN,**NEW_LUNCH,**EMPTY_TABLE)
 
 def navigation():
     w=Walk().key('R')

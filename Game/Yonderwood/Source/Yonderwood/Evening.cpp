@@ -57,11 +57,16 @@ bool AHands::InputKey(const FInputKeyEventArgs& Args)
             Drag=false; DragLength=0;
             float X,Y;
             if(!Testing)DownAt=GetMousePosition(X,Y)?FVector2D(X,Y):FVector2D(-1,-1);
+            UpAt=DownAt;
         }
     }
     if(Args.Event==IE_Released && Args.Key==EKeys::LeftMouseButton)
     {
         Click=Down(EKeys::LeftMouseButton)&&!Drag;
+        if(Click&&InOverlay&&!Testing){
+            float X,Y;
+            UpAt=GetMousePosition(X,Y)?FVector2D(X,Y):FVector2D(-1,-1);
+        }
         Drag=false;
     }
     if(Args.Event==IE_Released)Held.Remove(Args.Key);
@@ -144,12 +149,43 @@ void AWalker::Tick(float Delta)
     Wait-=Dt;
     if(Hands->LostWindow){
         Hands->LostWindow=false;
-        Sketch=false; BindingKey=false;
+        Sketch=false; BindingKey=false; Day.PackOpen=Day.KitchenOpen=false;
         if(Menu<0)Menu=0;
     }else Play(Dt,Hands);
-    if(Hands->InOverlay!=(Menu>=0||Sketch))Hands->PointerMode(Menu>=0||Sketch);
+    const bool Overlay=Menu>=0||Sketch||Day.PackOpen||Day.KitchenOpen;
+    if(Hands->InOverlay!=Overlay)Hands->PointerMode(Overlay);
     SetActorLocation(Position);
     Eye->SetWorldRotation(FRotator(Tilt,Heading,0));
+    if(Day.Gesture.Kind==Farm::Handling::Harvest)BendToRow();
+    else if(Day.Gesture.Bowl()||Day.Gesture.Kind==Farm::Handling::Latch)BendToHousehold();
+    else if(Day.CanDip>0)BendToLake();
+    else if(Day.HearthLean>0.){
+        // From a crouch the eye is level with the lip. Rise on the knees
+        // and look down into the pot. Leave stance, aim and feet alone.
+        const FVector ToPot=FVector(-6.,-3272.,124.)-Position-FVector(0.,0.,Day.Stance);
+        const double Range=ToPot.Size2D();
+        const double Weight=Farm::Ease(0.,1.,Day.HearthLean);
+        const double Low=FMath::Clamp((Farm::Life::StandingEyeHeight-Day.Stance)/65.,0.,1.);
+        // Bring the shoulder forward with the hand on longer reaches.
+        // The lower sight line needs a little more room over the lip.
+        const double WorkingRange=FMath::Lerp(98.,80.,Low);
+        const double Lean=FMath::Clamp(Range-WorkingRange,0.,82.);
+        // Kneeling at the right jamb puts the head in the path of the
+        // returning handle. Lean toward the open centre, keeping the
+        // same distance to the pot and the same point under the reticle.
+        const double Side=FMath::RadiansToDegrees(FMath::Atan2(-ToPot.X,-ToPot.Y));
+        const double TurnIn=FMath::Clamp(Side-28.,0.,26.)*Low*Weight;
+        const FVector Toward=ToPot.GetSafeNormal2D();
+        const FVector Offset=Toward*Range-Toward.RotateAngleAxis(TurnIn,FVector::UpVector)*(Range-Lean*Weight)
+            +FVector(0.,0.,48.*Low*Weight);
+        Eye->SetRelativeLocation(FVector(0.,0.,Day.Stance)+Offset);
+        // Preserve the player's original sight line if they stand up or
+        // kneel partway through. Release the pitch and lean together.
+        const FVector Initial=ToPot+FVector(0.,0.,Day.Stance-Day.HearthStartHeight);
+        const double Reference=FMath::Lerp(ToPot.Rotation().Pitch,Initial.Rotation().Pitch,Weight);
+        const double Correction=(ToPot-Offset).Rotation().Pitch-Reference;
+        Eye->SetWorldRotation(FRotator(FMath::Clamp(Tilt+Correction,-86.,86.),Heading+TurnIn,0.));
+    }
     const double DrawStart=TestDir.IsEmpty()?0.:FPlatformTime::Seconds();
     Present(Dt);
     if(!TestDir.IsEmpty()){

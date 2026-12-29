@@ -4,9 +4,17 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## A walk through Glenoran
+## A Farmer’s Hands
 
-**`living-01` · Unreal Engine 5.9 · tested on Apple silicon**
+**`farmhands-07` · Unreal Engine 5.9 · tested on Apple silicon**
+
+New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
+
+For a quick first playtest, open the cottage door and watch the fingers leave the latch. Face a blue bowl on the shelf by the window. Lift it, walk to the table and set it on the mat. Set a second place and sit down for supper.
+
+For a longer outing, hold E at the lake to fill the watering can. Water a row, then press Esc and N for morning. Pick a crop, open the satchel with Q and take your harvest to the cottage. Try stirring from a crouch a little to the right of the fire.
+
+## A walk through Glenoran
 
 Cross the farm bridge and stay on the road through the trees. Slow down near the fallen trunk. In the village, walk up to the bread stall and give the baker a moment. Look beside the window, then head past the well and down to the water. Stand beside the little boat and watch the low branch.
 
@@ -19,8 +27,40 @@ The prototype includes growing vegetables, caring for a sheep, packing lunch, pr
 | Sprint | Hold Shift |
 | Look around | Click and drag, then release to free the pointer |
 | Use something nearby | Face it and press E, or click it |
+| Crouch | Hold C |
+| Open the satchel | Q with overlays on |
 | Hide or restore overlays | H |
 | Pause and open settings | Esc or Tab |
+
+## Windows editor setup
+
+This is the suggested first run for the C++ project on Windows. The Windows build and editor session still need a first playtest.
+
+1. Install Unreal Engine 5.9 and a compatible Visual Studio C++ toolchain, including **Game development with C++** and the Windows SDK. See [Epic’s version and workload guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-visual-studio-development-environment-for-cplusplus-projects-in-unreal-engine).
+2. With Git installed, clone the project into a short local path. If you already have a clone, see [Working together](#working-together).
+
+   ```powershell
+   git clone https://github.com/chrisrogers37/yonderwood.git
+   cd yonderwood
+   ```
+
+3. In File Explorer, open `Game\Yonderwood`. Right-click **Yonderwood.uproject** and select **Generate Visual Studio project files**. See [Epic’s project file guide](https://dev.epicgames.com/documentation/unreal-engine/how-to-generate-unreal-engine-project-files-for-your-ide?lang=en-US).
+4. Open the generated solution. Select **Development Editor** and **Win64** and build the Yonderwood project. The editor target is `YonderwoodEditor`. See [Compiling game projects](https://dev.epicgames.com/documentation/unreal-engine/compiling-game-projects-in-unreal-engine-using-cplusplus).
+5. Open [Yonderwood.uproject](Game/Yonderwood/Yonderwood.uproject) with UE 5.9. Press **Play** in the Evening map. The farm is created at runtime, so the level can look empty in the editor.
+
+The packaging and automated playthrough commands below use macOS. For a Windows build error, include the first error from Build Output, the engine and compiler versions, and the short commit ID in a report. Remove personal paths and account details.
+
+## Working together
+
+If you want to contribute without running Unreal, a short issue with the action, what you expected and what happened is useful. For edits, start with a clean working tree. With write access, use a branch in this repo. Otherwise, fork it first, clone your fork and use its **Sync fork** control before updating your local copy.
+
+```sh
+git switch main
+git pull --ff-only
+git switch -c playtest/cottage
+```
+
+Make a small change and test it. Review `git status`, stage only the files you intended to change, commit and run `git push -u origin HEAD`. Open a pull request to `chrisrogers37/yonderwood` on `main` with a short playtest route and the platform you used. Coordinate before editing the same map or Unreal asset. The game code, assets and tuning live under [Game/Yonderwood](Game/Yonderwood).
 
 ## Run from source on a Mac
 
@@ -36,19 +76,22 @@ The default engine directory is `/Users/Shared/Epic Games/UE_5.9`. If yours is e
 
 ```sh
 python3 -B Tools/build.py
-open Builds/living-01/Mac/Yonderwood.app
+open Builds/farmhands-07/Mac/Yonderwood.app
 ```
 
-For the full test suite, quit the game and run `Tools/game verify --resume`. The runner packages the game if necessary, plays scripted routes and writes results to `Evidence/living-01/report.json`. It can take a while. Keep the game closed during timing tests. For a new build after changing game files, choose an unused build ID in [farm.json](Game/Yonderwood/Content/Tuning/farm.json). Each ID gets its own build and test folders.
+For the full test suite, quit the game and run `Tools/game verify --resume`. The runner packages the game if necessary, plays scripted routes and writes results to `Evidence/farmhands-07/report.json`. It can take a while. Keep the game closed during timing tests. For a new build after changing game files, choose an unused build ID in [farm.json](Game/Yonderwood/Content/Tuning/farm.json). Each ID gets its own build and test folders.
 
 ## Where to look in the code
 
 | Start here | What it controls |
 | --- | --- |
 | [FirstWalk.cpp](Game/Yonderwood/Source/Yonderwood/FirstWalk.cpp) | Movement, interactions and what happens when you approach a place |
+| [Arms.cpp](Game/Yonderwood/Source/Yonderwood/Arms.cpp) and [Household.cpp](Game/Yonderwood/Source/Yonderwood/Household.cpp) | Finger poses, latch movement and carrying a bowl |
+| [KitchenCooking.cpp](Game/Yonderwood/Source/Yonderwood/KitchenCooking.cpp) and [spoon checks](Tools/spoon_walk.py) | Stirring motion and camera checks |
+| [Satchel.h](Game/Yonderwood/Source/Yonderwood/Satchel.h) and [SatchelView.cpp](Game/Yonderwood/Source/Yonderwood/SatchelView.cpp) | Inventory and inspection |
 | [Baker.cpp](Game/Yonderwood/Source/Yonderwood/Baker.cpp) and [PassingVisit.h](Game/Yonderwood/Source/Yonderwood/PassingVisit.h) | The baker’s hands, glance and response to a return visit |
 | [ForestLife.cpp](Game/Yonderwood/Source/Yonderwood/ForestLife.cpp) and [Kingfisher.cpp](Game/Yonderwood/Source/Yonderwood/Kingfisher.cpp) | Birds in the woods and the flight across the river |
 | [Garden.h](Game/Yonderwood/Source/Yonderwood/Garden.h) and [Supper.h](Game/Yonderwood/Source/Yonderwood/Supper.h) | Garden cycles and sharing a meal |
 | [Scenarios](Tools/scenarios.py) and [game runner](Tools/game) | Repeatable playthroughs, measurements and release checks |
 
-See the [Glenoran release notes](CHANGELOG.md) for what changed and what still needs work.
+See the [playtest notes](CHANGELOG.md) for what changed and what still needs work.

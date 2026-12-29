@@ -1,4 +1,7 @@
 #include "Evening.h"
+#include "SatchelView.h"
+#include "KitchenMenu.h"
+#include "KitchenResponse.h"
 #include "Clay.h"
 #include "Glenoran.h"
 #include "Engine/Canvas.h"
@@ -11,6 +14,15 @@ FString YesNo(bool B){return B?TEXT("On"):TEXT("Off");}
 FString Number(double Value,const TCHAR* Unit){return FString::Printf(TEXT("%.2f %s"),Value,Unit);}
 constexpr int QuitIndex=24;
 }
+FString AWalker::SupperCaption()const
+{
+    const auto& Meal=Day.Dinner;
+    if(!Meal.Seated||Meal.Blend<1.||Meal.Elapsed<=2.1||Meal.Finished()
+        ||Menu>=0||Sketch||!Prefs.HUD||!Prefs.Prompt||!Prefs.Assist
+        ||Day.Choice!=Aim::None||Day.SpeechTime>0)return {};
+    return FString(TEXT("Etta: "))+UTF8_TO_TCHAR(SupperLine(Meal.Recipe));
+}
+
 TArray<FString> AWalker::OptionsList()const
 {
     const auto& P=Prefs;
@@ -154,7 +166,7 @@ void AFarmHUD::DrawHUD()
         int Minutes=int(D.Hour*60)%1440;
         Text(FString::Printf(TEXT("Day %d    /    %02d:%02d"),int(D.Hour/24)+1,Minutes/60,Minutes%60),235,198,Ash,1.14);
         TArray<FString> Keys={TEXT("WASD  or  arrows     Move"),TEXT("Drag to look   /   Release pointer"),TEXT("R    Walk or run"),TEXT("Shift    Sprint"),TEXT("Space    Jump      C    Crouch"),
-            W->Binding(TEXT("Use"))+TEXT("  or click    Interact"),TEXT("Q    Check pack       B    Lunch"),TEXT("H    Hide or restore overlays"),TEXT("Esc  or  Tab    Resume")};
+            W->Binding(TEXT("Use"))+TEXT("  or click    Interact"),TEXT("Q    Satchel       B    Lunch"),TEXT("H    Hide or restore overlays"),TEXT("Esc  or  Tab    Resume")};
         for(int I=0;I<Keys.Num();++I)Text(Keys[I],235,261+I*33,Ash,1.07);
         Rect(225,552,304,36,Dye(0x344a39));
         Text(TEXT("N    Wait until morning  /  07:00"),235,561,Gold,1.06);
@@ -180,7 +192,18 @@ void AFarmHUD::DrawHUD()
         Text(TEXT("Up / down    Choose      Left / right    Adjust"),590,594,Ash,1.);
         return;
     }
+    if(D.KitchenOpen){
+        DrawKitchenMenu(*this,S,(Width-1280*S)*.5f,(Height-720*S)*.5f,D.Plot,D.KitchenPick,
+            W->Binding(TEXT("Use")),W->Binding(TEXT("Menu")));
+        return;
+    }
     if(!P.HUD)return;
+    if(D.PackOpen){
+        const PackList Items=D.Contents();
+        DrawSatchel(*this,S,(Width-1280*S)*.5f,(Height-720*S)*.5f,Items,
+            Items.Find(D.Selected),W->Binding(TEXT("Use")),W->Binding(TEXT("Inspect")),D.Memory.SeedType());
+        return;
+    }
     if(W->Sketch)
     {
         DrawRect({.01,.02,.01,.55},0,0,Width,Height);
@@ -232,13 +255,17 @@ void AFarmHUD::DrawHUD()
             if(!Note.IsEmpty())Text(Note,64,PackY+35,Gold);
             PackY+=Height+8;
         };
-        if(D.Trip.HasJar())Item(TEXT("Borrowed jar"),TEXT("Right at the jug in the village"));
-        if(D.Trip.Flowers())Item(TEXT("Flowers for Etta"),TEXT("For the vase on the porch"));
-        if(D.Plot.Bunches>0)
-            Item(FString::Printf(TEXT("Harvest    %d %s"),D.Plot.Bunches,D.Plot.Bunches==1?TEXT("bunch"):TEXT("bunches")),TEXT("For the pot by the fire"));
-        if(D.Jam.Holding())Item(TEXT("Wild berries"),D.Jam.Packed()||D.Jam.Ready()?TEXT("For the next batch"):TEXT("For Granny's pantry dish"));
-        if(D.Jam.Packed())Item(TEXT("Berry jam"),D.Meal.Packed()?TEXT("For the heel of bread"):TEXT("For my next lunch"));
-        if(D.Memory.Kept())Item(TEXT("Seeds in Granny's linen bag"));
+        if(D.Herbs.Carrying()&&D.Showing(Pocket::Chamomile))Item(TEXT("Chamomile"),TEXT("For the drying bench"));
+        if(D.Trip.HasJar()&&D.Showing(Pocket::Jar))Item(TEXT("Borrowed jar"),TEXT("Right at the jug in the village"));
+        if(D.Trip.Flowers()&&D.Showing(Pocket::Flowers))Item(TEXT("Flowers for Etta"),TEXT("For the vase on the porch"));
+        if(const int Type=D.InspectedCrop(); Type>=0){
+            const TCHAR* Names[]={TEXT("Radishes"),TEXT("Turnips"),TEXT("Golden beets")};
+            const int Count=D.Plot.Produce[Type];
+            Item(FString::Printf(TEXT("%s    %d %s"),Names[Type],Count,Count==1?TEXT("bunch"):TEXT("bunches")),TEXT("For the pot by the fire"));
+        }
+        if(D.Jam.Holding()&&D.Showing(Pocket::Berries))Item(TEXT("Wild berries"),D.Jam.Packed()||D.Jam.Ready()?TEXT("For the next batch"):TEXT("For Granny's pantry dish"));
+        if(D.Jam.Packed()&&D.Showing(Pocket::Jam))Item(TEXT("Berry jam"),D.Meal.Packed()?TEXT("For the heel of bread"):TEXT("For my next lunch"));
+        if(D.Memory.Kept()&&D.Showing(Pocket::Seeds))Item(TEXT("Seeds in Granny's linen bag"));
     }
     const bool Prompt=D.Choice!=Aim::None;
     const bool Speaking=D.Looking==Aim::Crock||D.Looking==Aim::Potter||D.Looking==Aim::Fergus||D.Looking==Aim::Greet||D.Looking==Aim::None;
@@ -269,15 +296,15 @@ void AFarmHUD::DrawHUD()
         if(P.Prompt&&D.Dinner.Blend==1.){
             Rect(1032,638,196,40,Ink);
             Text(W->Binding(TEXT("Use"))+TEXT("    Stand up"),1130,648,Paper,1.,1);
-            if(D.Dinner.Elapsed>2.1&&D.Dinner.Elapsed<Supper::Duration){
+            const FString Reply=W->SupperCaption();
+            if(!Reply.IsEmpty()){
                 Rect(325,43,630,44,Ink);
-                Text(D.Dinner.FromGarden()?TEXT("She nods. We'll plant those again."):
-                    TEXT("She still saves the crust for me."),640,55,Paper,1.04,1);
+                Text(Reply,640,55,Paper,1.04,1);
             }
         }
         return;
     }
-    if(P.Prompt&&D.Meal.Packed()&&(D.ParcelLift>0||D.Inspect>0)){
+    if(P.Prompt&&D.Meal.Packed()&&(D.ParcelLift>0||D.Showing(Pocket::Lunch))){
         const float Y=PackY;
         Rect(48,Y,293,65,Ink);
         Text(TEXT("Bread and hard cheese"),64,Y+9,Paper,1.08);
@@ -292,6 +319,7 @@ void AFarmHUD::DrawHUD()
         return;
     }
     if(D.Looking==Aim::None||D.Looking==Aim::Occupied)return;
+    if(D.Looking==Aim::Pot&&D.CookTime>0)return;
     if(D.Looking==Aim::Fergus&&!D.Mill.Ready())return;
     if(IsRoadObject(D.Looking)&&(D.Touch>0||!D.Road.CanUse(D.Looking)))return;
     if(IsFarmObject(D.Looking)&&(D.Touch>0||!D.Yard.CanUse(D.Looking)))return;
@@ -306,6 +334,9 @@ void AFarmHUD::DrawHUD()
     if(!P.Prompt)return;
     FString Verb;
     switch(D.Looking){
+        case Aim::Chamomile:Verb=TEXT("Gather chamomile");break;
+        case Aim::HerbBench:Verb=D.Herbs.Carrying()?TEXT("Lay out the chamomile"):
+            D.Herbs.Placed()?TEXT("Check the drying flowers"):TEXT("Look at Etta's workbench");break;
         case Aim::Crock:Verb=D.Trip.Available()?TEXT("Look at the borrowed jar"):
             D.Trip.Flowers()?TEXT("Put flowers in the vase"):D.Trip.Home()?TEXT("Smell the flowers"):TEXT("Look at the vase");break;
         case Aim::Rustle:Verb=TEXT("Tap the hollow log");break;
@@ -336,7 +367,8 @@ void AFarmHUD::DrawHUD()
         case Aim::Hay:Verb=D.Ewe.Fed?TEXT("Check the rack"):D.Ewe.Holding==Supply::Hay?TEXT("Put the hay back"):TEXT("Take some hay");break;
         case Aim::Blanket:Verb=D.Ewe.Warm?TEXT("Check the rail"):D.Ewe.Holding==Supply::Blanket?TEXT("Fold it back up"):TEXT("Take the blanket");break;
         case Aim::Garden:Verb=W->GardenPrompt();break;
-        case Aim::Pot:Verb=D.Plot.Bunches?TEXT("Add vegetables to soup"):TEXT("Smell the soup");break;
+        case Aim::Pot:Verb=D.Plot.Bunches>1?
+            TEXT("Choose vegetables"):D.Plot.Bunches?TEXT("Add vegetables to soup"):TEXT("Smell the soup");break;
         case Aim::Post:Verb=TEXT("Trace the height marks");break;
         case Aim::Barn:Verb=TEXT("Check the barn latch");break;
         case Aim::Table:Verb=TEXT("Check the table");break;

@@ -1,23 +1,12 @@
 #include "Evening.h"
 #include "Clay.h"
+#include "ThrownBowl.h"
+#include "WateringTin.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Camera/CameraComponent.h"
 
 using namespace Farm;
-namespace
-{
-void Bowl(Clay& M)
-{
-    const Color Enamel=Dye(0x356484),Trim=Dye(0xd4c39c);
-    const double Height[]={0,.8,4,8.8,9,8.2,3.8,1.9},Width[]={0,6,8,12.3,11.8,11.1,7,0};
-    for(int I=0;I<28;++I)
-    {
-        auto P=[&](int N,int J){double T=2*UE_PI*N/28.;return V(Width[J]*FMath::Cos(T),Width[J]*FMath::Sin(T),Height[J]);};
-        for(int J=0;J<7;++J)M.Quad(P(I,J),P(I+1,J),P(I+1,J+1),P(I,J+1),J==3?Trim:Enamel);
-        if(I%2==0)M.Egg(P(I,2),V(.69),Trim,5,3);
-    }
-}
-}
+
 void AWalker::CastAndProps()
 {
     auto* Root=Land->GetOwner();
@@ -29,7 +18,7 @@ void AWalker::CastAndProps()
         auto* C=Mesh.Mount(Root,Lit,Parent);
         Parts.Add(Name,C);return C;
     };
-    const Color Skin=Dye(0xad7049),Face=Dye(0xc69070),Wool=Dye(0x495e50),White=Dye(0xd4c29e),Flax=Dye(0xb89c72);
+    const Color Skin=Dye(0xad7049),Face=Dye(0xc69070),Wool=Dye(0x495e50),White=Dye(0xd4c29e);
     Clay Needles;
     auto* Gran=Pivot(TEXT("Gran"),Land);
     DressGran();
@@ -121,7 +110,7 @@ void AWalker::CastAndProps()
         Leg.Egg({2,0,-36},{5,4.3,4},Dye(0x251d19));
         Part(FName(*FString::Printf(TEXT("Hoof%d"),I)),Leg,Animal)->SetRelativeLocation({I>1?30.:-30.,I%2?15.:-15.,40});
     }
-    Clay Crockery;Bowl(Crockery);
+    Clay Crockery;ThrownBowl(Crockery);
     Part(TEXT("Bowl0"),Crockery,Land);Part(TEXT("Bowl1"),Crockery,Land);
     // The adult body has a pelvis, torso, separate legs, shoulders, hands and a camera grip.
     auto* Pelvis=Pivot(TEXT("Pelvis"),GetRootComponent());
@@ -137,18 +126,7 @@ void AWalker::CastAndProps()
     }
     MakeArms();
     Clay Can,Fill,Basket;
-    Color Tin=Dye(0x527e77);
-    Can.Rod({0,0,0},{0,0,2},11,11,Tin,24);
-    for(int I=0;I<32;++I)
-    {
-        auto Edge=[](int N,double Z){double T=N*UE_PI/16.;return V(11*FMath::Cos(T),11*FMath::Sin(T),Z);};
-        Can.Quad(Edge(I,0),Edge(I+1,0),Edge(I+1,21),Edge(I,21),Tin);
-        Can.Rod(Edge(I,21),Edge(I+1,21),.72,.72,White,6);
-    }
-    Can.Rod({0,-9,5},{9,-26,23},4,2,Tin,12);
-    Can.Rod({9,-26,23},{11,-30,26},2,4,Flax,10);
-    Can.Rod({0,10,17},{-4,19,18},1.3,1.3,Tin);
-    Can.Rod({-4,19,18},{-4,19,6},1.5,1.5,Tin);Can.Rod({-4,19,6},{0,10,3},1.3,1.3,Tin);
+    WateringTin(Can);
     Fill.Rod(V(0,0,0),V(0,0,1),10.8,10.8,Dye(0x5ca7b1),24);
     auto* Holder=Part(TEXT("Can"),Can,Eye);
     Part(TEXT("Fill"),Fill,Holder);

@@ -67,9 +67,16 @@ void Hyssop(Clay& Plants,V P,FRandomStream& G)
         for(int J=0;J<6;++J){
             V M=FMath::Lerp(P,Top,.08+.104*J);
             for(int S:{-1,1}){
-                V D=Side*double(S);
-                Plants.Tri(M,M+(D+Upward*.73)*8.+Axis*1.6,M+(D+Upward*1.08)*11.,Leaf);
-                Plants.Tri(M,M+(D+Upward*1.08)*11.,M+(D+Upward*.73)*8.-Axis*1.6,Leaf);
+                // Young pairs point up. The older leaves arch outward
+                // and show the paler underside of their folded tips.
+                const V D=Side*double(S),Across=Axis*(1.6*S);
+                const V Ridge=M+D*6.2+Upward*(5.9+.45*J);
+                const V Tip=M+D*11.+Upward*(6.3+1.1*J);
+                const V Edge=Ridge-Upward*.74;
+                Plants.Tri(M,Edge+Across,Ridge,Leaf*.84f);
+                Plants.Tri(M,Ridge,Edge-Across,Leaf);
+                Plants.Tri(Ridge,Edge+Across,Tip,Leaf*1.08f);
+                Plants.Tri(Ridge,Tip,Edge-Across,Leaf*1.23f);
             }
         }
         for(int J=0;J<16;++J){

@@ -112,10 +112,29 @@ double BoatWake(double T,double Low,double Mid)
         +.049*Tap(T-5.42,423,.019,Mid);
 }
 
+double SoupStir(double T,int Mask,double Low,double Mid)
+{
+    // Three staggered landings from ShowCooking. A deeper plop is
+    // followed by a small rising bubble as each cut sinks.
+    double Y=.024*(Mid-Low)*Envelope(T-.19,.24);
+    for(int I=0;I<3;++I){
+        if(!(Mask&(1<<I)))continue;
+        const double U=T-.67-I*.043;
+        Y+=.098*Droplet(U,336-52*I)+.055*Droplet(U-.037,788+59*I)
+            +(.16*Low+.057*Mid)*Envelope(U,.14);
+    }
+    const double Swirl=Farm::Ease(.97,1.24,T)*(1.-Farm::Ease(1.84,2.11,T));
+    return Y+.062*Tap(T-1.02,492,.024,Mid)+.042*Droplet(T-1.08,577)
+        +Swirl*(.77+.23*Tone(1.82,T))*(.19*Low+.028*Mid)
+        +.032*Droplet(T-1.53,367)+.046*Tap(T-2.08,435,.022,Mid)
+        +.035*Droplet(T-2.23,813);
+}
+
 double ObjectDuration(Farm::Aim Item)
 {
     using Farm::Aim;
     switch(Item){
+    case Aim::Pot:return 2.4;
     case Aim::Spinner:return 4.;
     case Aim::Bell:return 2.8;
     case Aim::Stone:return 1.66;
@@ -127,7 +146,7 @@ double ObjectDuration(Farm::Aim Item)
     }
 }
 
-TArray<int16> ObjectSamples(Farm::Aim Item,const Farm::CottageObjects& Home,const Farm::FarmObjects& Yard)
+TArray<int16> ObjectSamples(Farm::Aim Item,const Farm::CottageObjects& Home,const Farm::FarmObjects& Yard,int CookMask)
 {
     using Farm::Aim;
     const double Duration=ObjectDuration(Item);
@@ -142,6 +161,9 @@ TArray<int16> ObjectSamples(Farm::Aim Item,const Farm::CottageObjects& Home,cons
         double Y=0;
         // The hand reaches the fixtures at .20 s. The hood stops at .68 and the lid at .74.
         switch(Item){
+        case Aim::Pot:
+            Y=SoupStir(T,CookMask,Low,Mid);
+            break;
         case Aim::Lantern:
             Y=.05*Tap(T-.19,1670,.019,Dry)
                 +.046*Dry*Envelope(T-.22,.42)*(.8+.25*Tone(37,T)+.14*Tone(81,T))
@@ -399,12 +421,17 @@ void AWalker::SetupAudio()
         if(I>=MarketLayer)A->SetPaused(true);
     }
 }
+void AWalker::CookingSound()
+{
+    CottageSound(Farm::Aim::Pot);
+}
 void AWalker::CottageSound(Farm::Aim Item)
 {
     if(!CottageVoice||Prefs.Volume<=0||Sketch||Menu>=0)return;
-    const auto Audio=ObjectSamples(Item,Day.Home,Day.Yard);
+    const auto Audio=ObjectSamples(Item,Day.Home,Day.Yard,Day.CookMask);
     if(Audio.IsEmpty())return;
     // Keep a single voice outside the looping layers. A fresh queue isolates rapid retriggers.
+    CookingVoice=Item==Farm::Aim::Pot;
     CottageVoice->Stop();
     auto* Wave=NewObject<USoundWaveProcedural>(this);
     Wave->SetSampleRate(Rate);
@@ -421,8 +448,9 @@ void AWalker::UpdateAudio(float Dt)
 {
     // Procedural waves produce silence after the queue empties until explicitly stopped.
     if(CottageVoice&&(CottageVoiceLeft>0||CottageVoice->IsPlaying())){
-        CottageVoiceLeft=Prefs.Volume>0?FMath::Max(0.f,CottageVoiceLeft-Dt):0.f;
-        if(CottageVoiceLeft<=0)CottageVoice->Stop();
+        const bool Cancelled=CookingVoice&&Day.CookTime<=0;
+        CottageVoiceLeft=Prefs.Volume>0&&!Cancelled?FMath::Max(0.f,CottageVoiceLeft-Dt):0.f;
+        if(CottageVoiceLeft<=0){CookingVoice=false;CottageVoice->Stop();}
         else{
             CottageVoice->SetVolumeMultiplier(Prefs.Volume);
             CottageVoice->SetPaused(Dt==0);

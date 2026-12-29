@@ -8,10 +8,108 @@
 #include "Serialization/JsonSerializer.h"
 #include "Misc/FileHelper.h"
 
+namespace
+{
+// Test the posed triangles, including the cuff. A clear sight line through
+// the kettle opening alone does not mean the arm is out of the way.
+bool ArmBlocksBroth(UProceduralMeshComponent& Arm,FVector From,FVector To)
+{
+    const auto* Mesh=Arm.GetProcMeshSection(0);
+    if(!Mesh||Mesh->ProcIndexBuffer.IsEmpty())return true;
+    const auto& World=Arm.GetComponentTransform();
+    From=World.InverseTransformPosition(From);
+    To=World.InverseTransformPosition(To);
+    const auto& Index=Mesh->ProcIndexBuffer;
+    const auto& Vertex=Mesh->ProcVertexBuffer;
+    FVector Hit,Normal;
+    for(int I=0;I+2<Index.Num();I+=3){
+        if(FMath::SegmentTriangleIntersection(From,To,Vertex[Index[I]].Position,
+            Vertex[Index[I+1]].Position,Vertex[Index[I+2]].Position,Hit,Normal))return true;
+    }
+    return false;
+}
+}
+
 TSharedRef<FJsonObject> AWalker::Snapshot() const
 {
     auto State=MakeShared<FJsonObject>();
     State->SetStringField(TEXT("build"),Version);
+    State->SetBoolField(TEXT("chamomile_growing"),Day.Herbs.Growing());
+    State->SetBoolField(TEXT("chamomile_packed"),Day.Herbs.Carrying());
+    State->SetBoolField(TEXT("chamomile_placed"),Day.Herbs.Placed());
+    State->SetBoolField(TEXT("etta_noticed"),Day.Herbs.Noticed);
+    State->SetBoolField(TEXT("herb_heads"),Parts.FindChecked(TEXT("ChamomileHeads"))->IsVisible());
+    State->SetBoolField(TEXT("herb_held"),Parts.FindChecked(TEXT("CarryChamomile"))->IsVisible());
+    State->SetBoolField(TEXT("herb_drying"),Parts.FindChecked(TEXT("BenchChamomile"))->IsVisible());
+    State->SetBoolField(TEXT("satchel"),Day.PackOpen);
+    State->SetBoolField(TEXT("kitchen"),Day.KitchenOpen);
+    State->SetNumberField(TEXT("kitchen_pick"),Day.KitchenPick);
+    const FString KitchenLine=SupperCaption();
+    State->SetBoolField(TEXT("kitchen_reply"),!KitchenLine.IsEmpty());
+    State->SetStringField(TEXT("kitchen_line"),KitchenLine);
+    State->SetNumberField(TEXT("recipe"),Day.Plot.Recipe);
+    State->SetNumberField(TEXT("served_recipe"),Day.Dinner.Recipe);
+    State->SetNumberField(TEXT("seed_type"),Day.Memory.SeedType());
+    State->SetNumberField(TEXT("cook_time"),Day.CookTime);
+    State->SetBoolField(TEXT("cook_voice"),CookingVoice);
+    auto VisibleMask=[&](FName A,FName B,FName C){
+        return int(Parts.FindChecked(A)->IsVisible())+2*int(Parts.FindChecked(B)->IsVisible())
+            +4*int(Parts.FindChecked(C)->IsVisible());
+    };
+    State->SetNumberField(TEXT("pot_roots"),VisibleMask(TEXT("CookRadish"),TEXT("CookTurnip"),TEXT("CookBeet")));
+    State->SetNumberField(TEXT("toss"),VisibleMask(TEXT("TossRadish"),TEXT("TossTurnip"),TEXT("TossBeet")));
+    State->SetNumberField(TEXT("bowl0_roots"),VisibleMask(TEXT("Radish0"),TEXT("Turnip0"),TEXT("GoldenBeet0")));
+    State->SetNumberField(TEXT("bowl1_roots"),VisibleMask(TEXT("Radish1"),TEXT("Turnip1"),TEXT("GoldenBeet1")));
+    const auto* Spoon=Parts.FindChecked(TEXT("CookSpoon")).Get();
+    State->SetBoolField(TEXT("spoon"),Spoon->IsVisible());
+    if(Spoon->IsVisible()){
+        const FVector Tip=Spoon->GetComponentLocation();
+        const FVector Axis=Spoon->GetUpVector();
+        // Bound the full width of the oblique handle at the top
+        // of the rolled lip using its narrowest inscribed radius.
+        const FVector AtLip=Tip+Axis*((128.-Tip.Z)/Axis.Z);
+        const double Outer=FVector::Dist2D(AtLip,FVector(-6,-3272,128))+Farm::StirRadius/Axis.Z;
+        State->SetNumberField(TEXT("spoon_lip_gap"),20.*FMath::Cos(UE_PI/42.)-Outer);
+        State->SetNumberField(TEXT("spoon_length"),Spoon->GetComponentScale().Z*Farm::StirHeight);
+        State->SetNumberField(TEXT("spoon_depth"),120.4-Tip.Z);
+        State->SetNumberField(TEXT("spoon_radius"),FVector::Dist2D(Tip,FVector(-6,-3272,120.4)));
+        State->SetNumberField(TEXT("spoon_tilt"),Spoon->GetUpVector().Z);
+    }
+    State->SetNumberField(TEXT("hand_age"),Day.Gesture.Age);
+    State->SetBoolField(TEXT("contact"),Day.Gesture.Committed);
+    State->SetNumberField(TEXT("broth_turn"),Day.BrothTurn);
+    State->SetNumberField(TEXT("can_dip"),Day.CanDip);
+    const auto& CanPose=Parts.FindChecked(TEXT("Can"))->GetComponentTransform();
+    auto* Fill=CastChecked<UProceduralMeshComponent>(Parts.FindChecked(TEXT("Fill")).Get());
+    if(Fill->IsVisible()&&Fill->GetProcMeshSection(0)){
+        double Highest=-UE_BIG_NUMBER;
+        for(const auto& Vertex:Fill->GetProcMeshSection(0)->ProcVertexBuffer){
+            const FVector Water=Fill->GetComponentTransform().TransformPosition(Vertex.Position);
+            Highest=FMath::Max(Highest,Water.Z);
+        }
+        State->SetNumberField(TEXT("can_water_top"),Highest);
+    }
+    State->SetNumberField(TEXT("can_rim"),CanPose.TransformPosition({0,-11,21}).Z);
+    State->SetNumberField(TEXT("can_shore"),Farm::Valley::Lake(Farm::XY(CanPose.GetLocation())));
+    State->SetBoolField(TEXT("can_ripple"),Parts.FindChecked(FName(TEXT("CanRipple"),1))->IsVisible());
+    for(int I=0;I<2;++I){
+        const auto* Bowl=Parts.FindChecked(I?TEXT("Bowl1"):TEXT("Bowl0")).Get();
+        const FVector At=Bowl->GetComponentLocation();
+        State->SetNumberField(I?TEXT("blue_b_z"):TEXT("blue_a_z"),At.Z);
+        State->SetNumberField(I?TEXT("blue_b_y"):TEXT("blue_a_y"),At.Y);
+    }
+    for(FName Name:{FName(TEXT("WindowSeeds")),FName(TEXT("CarrySeeds"))}){
+        const auto* Packet=CastChecked<UProceduralMeshComponent>(Parts.FindChecked(Name).Get());
+        int Mark=0;
+        if(Packet->IsVisible())
+            for(int Type=0;Type<3;++Type)if(Packet->IsMeshSectionVisible(Type+1))Mark|=1<<Type;
+        State->SetNumberField(Name==TEXT("WindowSeeds")?TEXT("window_mark"):TEXT("held_mark"),Mark);
+    }
+    State->SetNumberField(TEXT("pockets"),Day.Contents().Count);
+    State->SetNumberField(TEXT("selected"),int(Day.Selected));
+    State->SetNumberField(TEXT("pocket_preview"),int(Day.Preview));
+    State->SetBoolField(TEXT("seed_preview"),Parts.FindChecked(TEXT("CarrySeeds"))->IsVisible());
+    State->SetBoolField(TEXT("jam_preview"),Parts.FindChecked(TEXT("CarryJam"))->IsVisible());
     State->SetNumberField(TEXT("baker_look"),BakerLook);
     State->SetNumberField(TEXT("baker_time"),BakerWork);
     State->SetNumberField(TEXT("baker_pitch"),Parts.FindChecked(TEXT("BakerHead"))->GetRelativeRotation().Pitch);
@@ -68,7 +166,38 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetStringField(TEXT("speaker"),Talking?Day.Speaker:FString());
     State->SetStringField(TEXT("words"),Talking?Day.Words:FString());
     const auto& Plot=Day.Plot;
-    State->SetBoolField(TEXT("can_full"),Plot.Pours==Farm::Garden::Capacity);
+    State->SetBoolField(TEXT("can_full"),Plot.WaterLeft()==Farm::Garden::FullCan);
+    State->SetNumberField(TEXT("water_left"),Plot.WaterLeft());
+    State->SetNumberField(TEXT("pour_row"),Day.PourRow);
+    State->SetNumberField(TEXT("pour_column"),Day.PourColumn);
+    auto* Bee=Parts.FindChecked(TEXT("GardenBee")).Get();
+    State->SetBoolField(TEXT("garden_bee"),Bee->IsVisible());
+    State->SetNumberField(TEXT("bee_height"),Bee->GetComponentLocation().Z);
+    State->SetBoolField(TEXT("splash"),Parts.FindChecked(TEXT("GardenSplash"))->IsVisible());
+    // Count spray groups in frame below the nozzle, independent of the
+    // splash on the ground. Still inspect the image for occlusion.
+    int BelowRose=0;
+    if(Day.PourRow>=0){
+        const auto& Camera=Eye->GetComponentTransform();
+        const FVector Tip=Parts.FindChecked(TEXT("Can"))->GetRelativeTransform().TransformPosition({11,-30,26});
+        const double HalfWidth=FMath::Tan(FMath::DegreesToRadians(Eye->FieldOfView*.5));
+        for(int N=1;;++N){
+            const auto* Group=Parts.Find(FName(TEXT("GardenSpray"),N));
+            if(!Group)break;
+            if(!(*Group)->IsVisible())continue;
+            const FVector P=Camera.InverseTransformPosition((*Group)->GetComponentLocation());
+            if(P.X>0 && FMath::Abs(P.Y)<P.X*HalfWidth && FMath::Abs(P.Z)<P.X*HalfWidth*9./16. &&
+                P.Z/P.X<Tip.Z/Tip.X-.045)++BelowRose;
+        }
+    }
+    State->SetNumberField(TEXT("below_rose"),BelowRose);
+    int HeldCrop=-1,VisibleCrops=0;
+    for(int Type=0;Type<3;++Type)
+        if(Parts.FindChecked(FName(*FString::Printf(TEXT("Row%dPicked"),Type)))->IsVisible()){HeldCrop=Type; ++VisibleCrops;}
+    State->SetNumberField(TEXT("visible_crops"),VisibleCrops);
+    State->SetNumberField(TEXT("held_crop"),HeldCrop);
+    for(int Type=0;Type<3;++Type)
+        State->SetNumberField(FString::Printf(TEXT("produce_%d"),Type),Plot.Produce[Type]);
     State->SetNumberField(TEXT("pours"),Plot.Pours);
     State->SetNumberField(TEXT("pour_animation"),Day.Pour);
     State->SetNumberField(TEXT("garden_row"),Day.Row);
@@ -79,8 +208,11 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("last_row"),Plot.LastHarvest);
     State->SetNumberField(TEXT("picked"),Plot.Bunches+Plot.Shared);
     const TCHAR* Stage[]={TEXT("dry"),TEXT("wet"),TEXT("ripe"),TEXT("bare")};
-    for(int I=0;I<Farm::Garden::Rows;++I)
+    for(int I=0;I<Farm::Garden::Rows;++I){
         State->SetStringField(FString::Printf(TEXT("bed_%d"),I),Stage[int(Plot.Beds[I])]);
+        State->SetNumberField(FString::Printf(TEXT("wet_%d"),I),Plot.WetCount(I));
+        State->SetNumberField(FString::Printf(TEXT("shown_wet_%d"),I),DisplayedWet[I]);
+    }
     State->SetNumberField(TEXT("post"),PostY);
     auto* PC=Cast<AHands>(GetController());
     if(PC){
@@ -121,15 +253,53 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
         for(int J=1;J<int(Farm::Grip::Count);++J){
             int Index=I*int(Farm::Grip::Count)+J;
             if(!ArmMeshes.IsValidIndex(Index))continue;
-            const auto* Part=ArmMeshes[Index].Get();
+            auto* Part=ArmMeshes[Index].Get();
             if(!Part||!Part->IsVisible())continue;
             Shown=Farm::Grip(J);
             ++VisibleArms;
-            if(Shown==Farm::Grip::Handle){
+            if(Shown==Farm::Grip::Latch){
+                const auto& Lever=Parts.FindChecked(TEXT("DoorLatch"))->GetComponentTransform();
+                const auto Palm=Part->GetComponentTransform().TransformPosition(Farm::StirAnchor);
+                const FVector Local=Lever.InverseTransformPosition(Palm);
+                State->SetNumberField(TEXT("latch_error"),FVector::Distance(Local,{Local.X>0?15.:-15.,-10.,0.}));
+                State->SetNumberField(TEXT("latch_press"),Parts.FindChecked(TEXT("DoorLatch"))->GetRelativeRotation().Roll);
+            }
+            if((Shown==Farm::Grip::Cradle||Shown==Farm::Grip::Rim)&&Day.Find(1)>=0){
+                const auto& BowlPose=Parts.FindChecked(Day.Find(1)?TEXT("Bowl1"):TEXT("Bowl0"))->GetComponentTransform();
+                const auto Support=BowlPose.TransformPosition(I?Farm::RimPalm:Farm::CradlePalm);
+                State->SetNumberField(I?TEXT("bowl_right"):TEXT("bowl_left"),
+                    FVector::Distance(Part->GetComponentLocation(),Support));
+            }
+            if(Shown==Farm::Grip::Stalk){
+                const auto Stem=Parts.FindChecked(TEXT("HarvestStem"))->GetComponentLocation();
+                const auto Grasp=Part->GetComponentTransform().TransformPosition(Farm::StirAnchor);
+                State->SetNumberField(TEXT("stem_error"),FVector::Distance(Grasp,Stem));
+            }
+            if(Shown==Farm::Grip::Stir&&Spoon->IsVisible()){
+                const FVector GripPoint=Spoon->GetComponentTransform().TransformPosition({0,0,Farm::StirHeight});
+                const FVector Fingers=Part->GetComponentTransform().TransformPosition(Farm::StirAnchor);
+                const FVector Wrist=Part->GetComponentTransform().TransformPosition({-6.,0.,0.});
+                const FVector Back=ArmMotionState[I].Shapes[J].ForearmBack;
+                const FVector ToEye=(Eye->GetComponentLocation()-Wrist).GetSafeNormal();
+                const FVector Soup(-6.,-3272.,120.4);
+                const FVector Sight=Eye->GetComponentLocation()-Soup;
+                State->SetNumberField(TEXT("broth_lip_gap"),Sight.Z*19.94/FMath::Max(1.,Sight.Size2D())-7.6);
+                State->SetBoolField(TEXT("arm_over_broth"),ArmBlocksBroth(*Part,Eye->GetComponentLocation(),Soup));
+                State->SetNumberField(TEXT("broth_aim"),-Sight.GetSafeNormal()|Eye->GetForwardVector());
+                State->SetNumberField(TEXT("wrist_bend"),FMath::RadiansToDegrees(FMath::Acos(-Back.X)));
+                State->SetNumberField(TEXT("wrist_drop"),GripPoint.Z-Wrist.Z);
+                State->SetNumberField(TEXT("stir_grip_eye"),FVector::Distance(GripPoint,Eye->GetComponentLocation()));
+                const FVector Cap=Spoon->GetComponentTransform().TransformPosition({0,0,Farm::StirHeight+9.});
+                State->SetNumberField(TEXT("stir_cap_eye"),FVector::Distance(Cap,Eye->GetComponentLocation()));
+                State->SetNumberField(TEXT("hand_back"),ToEye|Part->GetRightVector());
+                State->SetNumberField(TEXT("finger_gap"),Farm::StirSurfaceError(*Part,Spoon->GetComponentTransform()));
+                State->SetNumberField(TEXT("spoon_error"),FVector::Distance(GripPoint,Fingers));
+            }else if(Shown==Farm::Grip::Handle){
                 FVector Rod=Parts.FindChecked(TEXT("Can"))->GetRelativeTransform().TransformPosition({-4,19,12});
                 FVector Fingers=Part->GetRelativeTransform().TransformPosition({3.65,-3.1,0});
                 State->SetNumberField(TEXT("handle_error"),FVector::Distance(Rod,Fingers));
             }
+            State->SetNumberField(I?TEXT("right_curl"):TEXT("left_curl"),Poses[I].Curl);
             if(I==1)State->SetNumberField(TEXT("right_height"),Part->GetRelativeLocation().Z);
         }
         State->SetStringField(I?TEXT("right_grip"):TEXT("left_grip"),Farm::GripName(Shown));
@@ -320,7 +490,9 @@ void AWalker::Rehearse(AHands* Hands)
         auto Num=[&](int I){return Words.IsValidIndex(I)?FCString::Atod(*Words[I]):0.;};
         if(Op==TEXT("pointer")){
             int W,H; Hands->GetViewportSize(W,H);
-            Hands->DownAt={W*Num(1),H*Num(2)};return;
+            if(Hands->Down(EKeys::LeftMouseButton))Hands->UpAt={W*Num(1),H*Num(2)};
+            else Hands->DownAt={W*Num(1),H*Num(2)};
+            return;
         }
         if(Op==TEXT("deactivate")){Hands->LostWindow=true; Hands->Held.Reset();Hands->ClearPointer();return;}
         auto Mouse=[&](double Yaw,double Pitch){

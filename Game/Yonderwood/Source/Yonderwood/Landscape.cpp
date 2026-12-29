@@ -50,6 +50,7 @@ void AWalker::Weather()
     Pool->SetScalarParameterValue(TEXT("Daylight"),Light);
     Pool->SetScalarParameterValue(TEXT("Seconds"),Day.Time);
     Flutter(Light);
+    ShowGardenLife();
     if(FMath::Abs(LastLight-H)>.028)
     {
         LastLight=H;

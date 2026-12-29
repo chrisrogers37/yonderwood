@@ -20,7 +20,7 @@ void WindowLinen(Clay& Cloth,V Rod,V Across,V Inward)
     };
     const bool Reverse=((Across^V(0,0,-1))|Inward)<0;
     for(int I=0;I<24;++I)for(int J=0;J+1<int(UE_ARRAY_COUNT(Drop));++J){
-        uint32 Tint=J==4?0x456465:J==7?0x906146:0xebd4ad;
+        uint32 Tint=J==4?0x456465:J==7?0x906146:J==9?0x517071:0xebd4ad;
         int A=Reverse?I+1:I,B=Reverse?I:I+1;
         Cloth.Quad(Fold(A,J),Fold(B,J),Fold(B,J+1),Fold(A,J+1),
                    Dye(Tint,.85+.1*FMath::Cos((I+.5)*UE_PI/3.)));
@@ -47,11 +47,127 @@ void TableLinen(Clay& Cloth,V Center)
             V Fringe=Hem(I,6);
             Cloth.Rod(Fringe,Fringe+V(.18,S*.62,-3.8-.4*(I%3)),.42,.24,C,4);
         }
+        // Small woven lozenges echo the large floor runner, continuing the
+        // border across the bend. Follow the actual cloth surface.
+        for(int I:{8,24})for(int J=0;J<7;++J){
+            auto Stitch=[&](int X,double Y){
+                return FMath::Lerp(Hem(X,0),Hem(X,1),(J+Y)/7.)+V(0,0,.044);
+            };
+            int Step=S>0?1:-1;
+            Cloth.Quad(Stitch(I,.11),Stitch(I+Step,.5),Stitch(I,.89),Stitch(I-Step,.5),Dye(0x41616b));
+        }
         for(int I:{0,32})for(int J=0;J<3;++J){
             V A=Hem(I,J),B=Hem(I,J+1);
             if((I==0)==(S<0))Swap(A,B);
             Cloth.Quad(A,B,V(B.X,B.Y,Center.Z),V(A.X,A.Y,Center.Z),Dye(0xc7ab84));
         }
+    }
+}
+
+// The hollows of the spoons and the dark turned rings are visible at
+// sitting height. Keep the centre of each trencher flush with the bowl.
+void PlaceSetting(Clay& M,V Base,double Facing)
+{
+    const V Z(0,0,1);
+    auto Rim=[&](int I,double R,double H){
+        double A=I*UE_PI/24.;
+        return Base+V(R*FMath::Cos(A),R*FMath::Sin(A),H);
+    };
+    const double Profile[][2]={{14.8,0},{16,.68},{15.64,1.36},{15.23,1.42},
+        {14.89,1.27},{14.71,1.39},{14.15,1.39},{13.87,1.17},{12.6,1.}};
+    const uint32 Tones[]={0x7c492c,0xb77947,0xd8a86a,0x774729,
+        0x926038,0xd8a86a,0x804b2d,0xc89359};
+    const Color Maple=Surface(Dye(0xbb8851),.1f);
+    for(int I=0;I<48;++I){
+        auto Edge=[&](int J,int K){return Rim(J,Profile[K][0],Profile[K][1]);};
+        for(int K=0;K<8;++K)
+            M.Quad(Edge(I,K),Edge(I+1,K),Edge(I+1,K+1),Edge(I,K+1),Surface(Dye(Tones[K]),.1f));
+        M.Tri(Base+Z,Edge(I,8),Edge(I+1,8),Maple);
+        if(I%3==0)
+            M.Quad(Rim(I-1,14.42,1.41),Rim(I,14.69,1.41),Rim(I+1,14.42,1.41),
+                   Rim(I,14.15,1.41),Surface(Dye(0x835632),.1f));
+    }
+    V Spoon=Base+V(8*Facing,-24,2.44);
+    V Along=V(1,.14,0).GetSafeNormal()*Facing,Across=Z^Along;
+    Color Pear=Surface(Dye(0xbe844d),.1f);
+    V End=Spoon-Along*22-Z*1.14;
+    M.Rod(End,Spoon-Along*3-Z*.57,1.26,.78,Pear,12);
+    M.Egg(End,{1.94,1.54,1.21},Pear,12,6);
+    for(double Offset:{2.4,3.23,15.}){
+        V Band=End+Along*Offset+Z*(Offset*.03);
+        double R=1.36-.023*Offset;
+        M.Rod(Band,Band+Along*.44,R,R,Surface(Dye(0x774128),.1f),12);
+    }
+    auto Hollow=[&](int I,double R,double Height){
+        double A=I*UE_PI/12.;
+        return Spoon+Along*(4.46*R*FMath::Cos(A))+Across*(2.94*R*FMath::Sin(A))+Z*Height;
+    };
+    for(int I=0;I<24;++I){
+        auto Band=[&](double R,double H,double Next,double Rise,Color C){
+            M.Quad(Hollow(I,R,H),Hollow(I+1,R,H),Hollow(I+1,Next,Rise),Hollow(I,Next,Rise),C);
+        };
+        Band(.24,-2.44,.73,-1.66,Pear);
+        Band(.73,-1.66,1.,0.,Pear);
+        Band(1.,0.,.86,.12,Surface(Dye(0xe9b970),.1f));
+        Band(.86,.12,.62,-1.17,Surface(Dye(0xa46738),.1f));
+        M.Tri(Spoon-Z*1.79,Hollow(I,.62,-1.17),Hollow(I+1,.62,-1.17),Surface(Dye(0x86512d),.1f));
+        M.Tri(Spoon-Z*2.44,Hollow(I+1,.24,-2.44),Hollow(I,.24,-2.44),Pear);
+    }
+}
+
+// A shallow arch under the lintel. The hanging chain and bail sit behind it.
+void HearthArch(Clay& M)
+{
+    const uint32 Stone[]={0x8a7e6f,0x736657,0x817566,0x897969,0xa39178,0x847863,0x74675b,0x907e68,0x776c60};
+    const V Front(0,1,0);
+    auto Spring=[](double T,bool Crown){
+        return V(-6.+T*(Crown?66.:55.),-3256,Crown?190.:176.-29.*T*T);
+    };
+    for(int I=0;I<9;++I){
+        double A=(I-4.5)/4.5,B=(I-3.5)/4.5;
+        V Face[]={Spring(A,false),Spring(A,true),Spring(B,true),Spring(B,false)};
+        V Center=(Face[0]+Face[1]+Face[2]+Face[3])*.25;
+        Color Hue=Surface(Dye(Stone[I]),.5f);
+        auto Bevel=[&](int J){
+            return FMath::Lerp(Face[J],Center,.14)+Front*(I==4?9.:5.+FMath::Sin(I*11.+J));
+        };
+        for(int J=0;J<4;++J){
+            int K=(J+1)%4;
+            M.Quad(Face[J]-Front*21,Face[K]-Front*21,Face[K],Face[J],Surface(Hue*.52f,.5f));
+            M.Quad(Face[J],Face[K],Bevel(K),Bevel(J),Surface(Hue*(J==3?.48f:.76f),.5f));
+            M.Tri(Bevel(J),Bevel(K),Center+Front*(I==4?10.:6.),Hue);
+        }
+    }
+}
+
+// Two well-used copper utensils hang on forged hooks over the stone cheeks.
+void HearthCopper(Clay& M,V Pin,bool Pan)
+{
+    const V Out(0,1,0),Down(0,0,-1);
+    const Color Iron=Surface(Dye(0x382f2c),.84f),Brass=Surface(Dye(0xefbc78),.84f);
+    const Color Copper=Surface(Dye(0xae6039),.84f);
+    M.Rod(Pin-Out*18,Pin+Out*3,1.4,1.08,Iron);
+    M.Rod(Pin+Out*3,Pin+Out*4-Down*4,1.12,.92,Iron);
+    auto Loop=[&](int I){
+        double T=I*UE_PI/7.;
+        return Pin+V(3.3*FMath::Cos(T),0,3.5*FMath::Sin(T)-2.1);
+    };
+    for(int I=0;I<14;++I)M.Rod(Loop(I),Loop(I+1),.75,.75,Brass,6);
+    double Reach=Pan?30.:43.;
+    M.Rod(Pin+Down*5,Pin+Down*Reach,1.56,1.22,Iron,10);
+    M.Rod(Pin+Down*7,Pin+Down*21,2.1,1.86,Dye(0x76432a),12);
+    for(double H:{6.,8.,20.,22.})M.Rod(Pin+Down*H,Pin+Down*(H+1.03),2.17,2.17,Brass,12);
+    if(Pan){
+        V P=Pin+Down*(Reach+12.);
+        M.Rod(P-Out*2,P+Out*4,11.75,14.6,Copper,28);
+        M.Rod(P+Out*4,P+Out*4.76,14.84,14.82,Brass,28);
+        M.Rod(P+Out*4.76,P+Out*4.89,13.87,13.51,Iron,28);
+        for(double S:{-1.,1.})M.Egg(P+V(S*2.4,5,10),V(.82),Brass,7,4);
+    }else{
+        V P=Pin+Down*Reach+Out*5;
+        M.Egg(P,{8.44,7.25,7.61},Copper,18,9);
+        M.Rod(P-Down*3.,P-Down*4.05,8.61,8.65,Brass,20);
+        M.Rod(P-Down*4.05,P-Down*4.17,8.,7.82,Iron,20);
     }
 }
 
@@ -297,7 +413,16 @@ void AWalker::Cottage()
     }
     for(int J=0;J<11;++J)for(int I=0;I<6;++I){
         V P(-104+32.*I+(J%2?15:0),-3352,43.+14*J);
-        Frame.Box(P,{30.8,9,13.1},Surface(Dye(0x44322d,Hearth.FRandRange(.62,1.2)),.5f));
+        double Smoke=1.-.61*Ease(58.,169.,P.Z)*(1.-Ease(9.,72.,FMath::Abs(P.X+6.)));
+        Frame.Box(P,{30.8,9,13.1},Surface(Dye(0x44322d,Hearth.FRandRange(.62,1.2)*Smoke),.5f));
+    }
+    HearthArch(Frame);
+    for(int S:{-1,1}){
+        V Pin(-6.+82.*S,-3232,194);
+        HearthCopper(Frame,Pin,S==1);
+        Frame.Box(Pin-Out*9,{9,6,16},CastIron);
+        for(double Z:{-5.,5.})
+            Frame.Egg(Pin-Out*5.4+Up*Z,{1.25,.94,1.25},Surface(Dye(0xc39454),.84f),9,4);
     }
     Hew(Frame,Hearth,{-127,-3284,194},{104,-3284,194},86,18,Oak);
     Solid({-12,-3300,31},{215,140,20},Surface(Dye(0x70655a),.5f));
@@ -343,10 +468,23 @@ void AWalker::Cottage()
         double A=I*2.*UE_PI/Slices;
         return Pot+V(FMath::Cos(A)*Profile[K][0],FMath::Sin(A)*Profile[K][0],Profile[K][1]);
     };
+    // Heat blackens the belly unevenly. Wear exposes a narrow lighter
+    // edge on the roll, falling away into the shadow inside the pot.
+    auto KettleTint=[&](int I,int K){
+        const double A=(I%Slices)*2.*UE_PI/Slices;
+        const double Bloom=FMath::Sin(5*A+.09*Profile[K][1])+.45*FMath::Cos(11*A);
+        const double Charring=1.-Ease(94.,117.,Profile[K][1]+4.*Bloom);
+        constexpr double LipWear[]={.12,.46,.83,.26};
+        const double Wear=K>=7&&K<=10?LipWear[K-7]:0.;
+        const Color Base=FMath::Lerp(CastIron,Dye(0x82766a),float(Wear*(.79+.14*Bloom)));
+        return Surface(Base*float((1.-.62*Charring)*(1.+.12*Bloom)),.84f);
+    };
     for(int I=0;I<Slices;++I){
         for(int K=0;K+1<int(UE_ARRAY_COUNT(Profile));++K){
-            Color C=(K==7||K==8)?Surface(Dye(0x544b40),.84f):CastIron;
-            Frame.Quad(Wall(I,K),Wall(I+1,K),Wall(I+1,K+1),Wall(I,K+1),C);
+            Frame.Quad(Wall(I,K),Wall(I+1,K),Wall(I+1,K+1),Wall(I,K+1),KettleTint(I,K));
+            Frame.Colors.Last(2)=KettleTint(I+1,K);
+            Frame.Colors.Last(1)=KettleTint(I+1,K+1);
+            Frame.Colors.Last()=KettleTint(I,K+1);
         }
     }
     for(int Side:{-1,1}){
@@ -377,8 +515,10 @@ void AWalker::Cottage()
         L->SetRelativeLocation(P);L->SetAttenuationRadius(Range);
         L->SetCastShadows(false);L->SetLightColor(C);L->SetIntensity(Power);L->RegisterComponent();return L;
     };
-    Fire=Light({-6,-3220,99},420,Dye(0xff8a36),3800);
-    Light({-100,-2800,222},448,Dye(0xffd7a3),2250);
+    Fire=Light({-6,-3220,89},402,Dye(0xff913e),3800);
+    // Warm bounce under the lintel catches the lip of the kettle and tools.
+    Light({-18,-3204,166},158,Dye(0xffce95),365);
+    Light({-120,-2793,209},437,Dye(0xffe5c9),2360);
     Light({-415,-2984,203},202,Dye(0xffc168),620);
     // Woven runner.
     for(int J=0;J<50;++J)
@@ -423,6 +563,15 @@ void AWalker::Cottage()
             }
         }
     }
+    // Front edges worn pale by years of jars sliding over the lip.
+    for(int J=0;J<4;++J){
+        V Lip(156,-2984,67.+J*44);
+        EasedBoard(Frame,Lip-Up*.9,Out*86,East*1.34,1.77,Dye(0xa37247));
+        for(double S:{-1.,1.}){
+            V Peg=Lip+Out*(S*78.);
+            Frame.Rod(Peg-East*1.46,Peg-East*1.75,1.03,.87,Iron,8);
+        }
+    }
     Frame.Box({163,-3070,148},{18,19,252},Wood());
     for(int I=0;I<13;++I)Frame.Box({153,-3070,134.+I*5.4},{2,8.+(I%3)*3,1.2},Iron);
     Frame.Box({166,-2984,288},{195,865,18},Wood());
@@ -459,18 +608,15 @@ void AWalker::Cottage()
         }
     }
     TableLinen(Cloth,Top);
-    Light({-62,-2724,136},189,Dye(0xffbd6c),680);
-    for(const Point& P:Map.Places)
-    {
-        Frame.Rod(V(P,Map.TableZ),V(P,Map.TableZ+1),16.,15.8,Surface(Dye(0xb78b56),.1f),36);
-        // A pearwood spoon beside each place, with a carved hollow.
-        V Spoon(P+Point(8,-24),104.6);
-        Color Pear=Dye(0xbd8049);
-        Frame.Rod(Spoon+V(-22,-3,0),Spoon+V(-2,-.25,.1),1.24,.76,Pear,14);
-        Frame.Egg(Spoon+V(-22,-3,0),{1.9,1.4,.96},Pear,12,8);
-        Frame.Egg(Spoon,{4.12,2.73,1.21},Pear,22,10,FRotator(0,8,0));
-        Frame.Egg(Spoon+V(0,0,.99),{3.5,2.18,.36},Dye(0x764328),22,8,FRotator(0,8,0));
-    }
+    Light({-62,-2724,133},184,Dye(0xffc47a),575);
+    PlaceSetting(Frame,V(Map.Places[0],Map.TableZ),1.);
+    PlaceSetting(Frame,V(Map.Places[1],Map.TableZ),-1.);
+    // Folded linen under the heel saved for Cade.
+    const V Napkin(Map.Places[0]+Point(2,24),Map.TableZ);
+    Cloth.Box(Napkin+Up*.53,{18,14,1.06},Dye(0xdbc499));
+    Cloth.Rod(Napkin-East*9+Out*7+Up*.53,Napkin+East*9+Out*7+Up*.53,.54,.54,Linen);
+    for(double Y:{-5.96,-4.91,5.29})
+        Cloth.Box(Napkin+Out*Y+Up*1.065,{18,.51,.04},Blue);
     auto Seat=[&](Point P,double Yaw){
         auto Local=[&](double X,double Y,double Z){return V(P,22)+FRotator(0,Yaw,0).RotateVector(V(X,Y,Z));};
         Frame.Box(Local(0,0,44),{48,53,7},Wood(),FRotator(0,Yaw,0));
@@ -478,6 +624,11 @@ void AWalker::Cottage()
             Frame.Rod(Local(S*20,T*21,0),Local(S*19,T*19,45),2.4,3,Wood());
         for(int S=-2;S<=2;++S)Frame.Rod(Local(-20,11*S,44),Local(-26,11*S,96),2,2.3,Wood());
         Frame.Rod(Local(-26,-25,95),Local(-26,25,95),4,4,Wood());
+        for(int S:{-1,1}){
+            Frame.Egg(Local(-26,23.*S,95),{4.42,4.42,4.42},Dye(0x986340),12,7);
+            Frame.Rod(Local(-26,18.*S,95),Local(-26,19.6*S,95),4.18,4.25,Oak,12);
+            Frame.Rod(Local(-19,20.*S,18),Local(19,20.*S,18),1.67,1.67,Oak,9);
+        }
         Map.Block(P,45,49);
     };
     Seat(Map.Mending,72);Seat(Map.Chair,180);Seat(Map.HisChair(),0);

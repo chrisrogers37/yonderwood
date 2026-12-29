@@ -26,7 +26,7 @@ public:
     void ClearPointer();
     bool Click=false, Drag=false, InOverlay=false, ScriptLook=false, LostWindow=false;
     double DragLength=0;
-    FVector2D DownAt=FVector2D(-1,-1);
+    FVector2D DownAt=FVector2D(-1,-1), UpAt=FVector2D(-1,-1);
     virtual bool InputKey(const FInputKeyEventArgs& Args) override;
     virtual void FlushPressedKeys() override;
     TSet<FKey> Held, Pressed;
@@ -59,6 +59,12 @@ public:
     void Grove();
     void Lakeside();
     void LayTable();
+    void BuildCooking();
+    void ShowCooking();
+    void CookingSound();
+    void KitchenInput(AHands* Hands);
+    void OfferHarvest();
+    void AddIngredient(int Pick);
     void ShowSupper();
     void SeatPlayer(AHands* Hands,float Dt);
     void PrepareShelf();
@@ -103,11 +109,26 @@ public:
     void Flutter(float Light);
     void Barn();
     void PlantGarden();
+    void BuildGardenPour();
+    void ShowGardenPour(double TiltAmount);
+    bool LakeInReach() const;
+    void BendToLake();
+    void BendToRow();
+    void BendToHousehold();
+    void ShowCanMotion(bool ShowCan,double Bobbing);
+    void AdvanceHands(double Dt,const FVector& Head,const FVector& View);
+    void ShowHousehold(double Bobbing);
+    void ShowHarvest(double Bobbing);
+    void FinishHarvest(int Row);
+    void BuildGardenLife();
+    void ShowGardenLife();
+    void AdvanceGardenPour(double Dt);
     void ShowGarden();
     void ShowBasket(bool Visible,double Bob);
     void TendRow();
     FString GardenPrompt() const;
     Farm::Crop Displayed[Farm::Garden::Rows]{};
+    int DisplayedWet[Farm::Garden::Rows]{};
     bool GardenReady=false;
     void WaitUntil(int Hour);
     void Horizon(float Light);
@@ -116,6 +137,8 @@ public:
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> StreamLines;
     void CastAndProps();
     Farm::HandPose Poses[2];
+    double CanPoseTime=-1.;
+    Farm::ArmMotion ArmMotionState[2];
     UPROPERTY() TArray<TObjectPtr<class UProceduralMeshComponent>> ArmMeshes;
     void MakeArms();
     void PlaceArms();
@@ -141,6 +164,14 @@ public:
     void OakHollow();
     void ShowHollow();
     void HerbBorder();
+    void ChamomileClearing();
+    void ShowChamomile();
+    static FVector ChamomileSpot(){return Farm::Valley::At({-1360,-5510},47);}
+    void HerbWorkshop();
+    static FVector HerbBenchSpot();
+    void PrepareHerbBunch();
+    void ShowHerbBunch(double Bob);
+    bool SatchelInput(AHands* Hands);
     void MouseLog();
     void ShowMouseLog();
     void RoadChimes();
@@ -198,6 +229,7 @@ public:
     void RecordSession() const;
     TSharedRef<FJsonObject> Snapshot() const;
     bool Action(AHands* H,const TCHAR* Bind,bool Tap=false) const;
+    FString SupperCaption()const;
     FString Binding(const TCHAR* Bind)const;
     UPROPERTY() TObjectPtr<class UCameraComponent> Eye;
     UPROPERTY() TObjectPtr<UMaterialInterface> Earth;
@@ -217,6 +249,7 @@ public:
     UPROPERTY() TArray<TObjectPtr<class UAudioComponent>> Sounds;
     UPROPERTY() TObjectPtr<class UAudioComponent> CottageVoice;
     float CottageVoiceLeft=0;
+    bool CookingVoice=false;
     float MarketGain=0,ForestGain=0;
     UPROPERTY() TArray<TObjectPtr<class USoundWaveProcedural>> Waves;
     TArray<TArray<uint8>> Samples;

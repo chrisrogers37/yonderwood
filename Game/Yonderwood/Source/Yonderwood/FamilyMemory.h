@@ -5,10 +5,13 @@ namespace Farm
 // One packet per outing. Only a successful addition to the soup counts.
 struct FamilyMemory
 {
-    void RememberHarvest()
+    void RememberHarvest(int Type)
     {
-        if(State==Stage::Unshared)State=Stage::Overnight;
+        if(State!=Stage::Unshared||Type<0||Type>2)return;
+        FirstCrop=Type;
+        State=Stage::Overnight;
     }
+    int SeedType()const{return FirstCrop;}
     void Dawn()
     {
         if(Pending())State=Stage::Board;
@@ -26,5 +29,6 @@ struct FamilyMemory
 private:
     enum class Stage { Unshared, Overnight, Board, Pack };
     Stage State=Stage::Unshared;
+    int FirstCrop=-1;
 };
 }

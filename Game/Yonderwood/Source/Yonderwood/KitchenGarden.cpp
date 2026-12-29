@@ -1,5 +1,6 @@
 #include "Evening.h"
 #include "Clay.h"
+#include "HarvestMotion.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Camera/CameraComponent.h"
 
@@ -10,20 +11,18 @@ struct Variety
 {
     const TCHAR* Name;
     uint32 Root, Leaf, Rib;
+    double Breadth,Scallop;
 };
 const Variety& Seed(int Row)
 {
     static const Variety Types[]={
-        {TEXT("radishes"),0xc92f49,0x608639,0xbcc676},
-        {TEXT("turnips"),0x995378,0x486f45,0xc8c677},
-        {TEXT("golden beets"),0xde8c2d,0x426433,0xea9a43}
+        {TEXT("radishes"),0xc92f49,0x608639,0xbcc676,.36,.66},
+        {TEXT("turnips"),0x995378,0x486f45,0xc8c677,.39,.93},
+        {TEXT("golden beets"),0xde8c2d,0x426433,0xea9a43,.28,.95}
     };
     return Types[Row%UE_ARRAY_COUNT(Types)];
 }
-FName RowPart(int Row,const TCHAR* Part)
-{
-    return FName(*FString::Printf(TEXT("Row%d%s"),Row,Part));
-}
+using Harvest::RowPart;
 
 // Curved blades with folded edges. The center vein and tip bend with the
 // blade while the stalk stays anchored below the crown.
@@ -36,7 +35,9 @@ void Leaf(Clay& M,V Base,FRandomStream& G,const Variety& Type,double Size,double
     int Prev=-1;
     for(int I=0;I<=7;++I){
         const double T=I/7., Mid=FMath::Sin(UE_PI*T);
-        const double Width=L*(.017+.34*Mid*Ease(.12,.53,T)*(I%2?.87:1));
+        // Scalloped radish tops, broad turnip fans and narrow beet leaves.
+        const double Fan=Type.Breadth*(I%2?Type.Scallop:1.);
+        const double Width=L*(.017+Fan*Mid*Ease(.12,.53,T));
         const V Center=Base+L*(Dir*(.25*T+.63*T*T)+Side*(Bend*T*T)+V(0,0,T*Rise+.29*Mid));
         const V Normal=(V(0,0,.25+1.26*T)-Dir*(Rise+.29*UE_PI*FMath::Cos(UE_PI*T))).GetSafeNormal();
         const float Flex=.52f*T*T;
@@ -55,23 +56,28 @@ void Leaf(Clay& M,V Base,FRandomStream& G,const Variety& Type,double Size,double
         Prev=K;
     }
 }
-void Vegetable(Clay& M,V Base,FRandomStream& G,int Row,bool Mature)
+// Use the same shape in the row and the hand. The stem pivots at the
+// crown and leaves room between the fan and the bulb for all four fingers.
+void RipePlant(Clay& Bulb,Clay& Tops,int Row,V Center,V GripPoint,double Yaw)
 {
     const auto& Type=Seed(Row);
-    const double Scale=G.FRandRange(.84,1.14);
-    if(Mature){
-        const double R=(Row%3==0?7.:9.)*Scale;
-        const int First=M.Colors.Num();
-        M.Egg(Base+V(0,0,R*.48),{R,R,R*1.08},Dye(Type.Root,G.FRandRange(.9,1.2)),14,9);
-        for(int I=First;I<M.Colors.Num();++I){
-            const float Crown=Ease(.05,.96,(M.Points[I].Z-Base.Z)/R);
-            M.Colors[I]=Surface(FMath::Lerp(Dye(0xf1dbac),M.Colors[I],Crown),0);
-        }
-        Base.Z+=R*1.34;
+    const double R=Harvest::Radius(Row);
+    const int First=Bulb.Colors.Num();
+    Bulb.Egg(Center,{R,R,R*1.08},Dye(Type.Root),14,9);
+    for(int I=First;I<Bulb.Colors.Num();++I){
+        const float Crown=Ease(-.43,.48,(Bulb.Points[I].Z-Center.Z)/R);
+        Bulb.Colors[I]=Surface(FMath::Lerp(Dye(0xf1dbac),Bulb.Colors[I],Crown),0);
     }
-    double A=G.FRandRange(0,360);
-    for(int J=0;J<(Mature?8:5);++J)
-        Leaf(M,Base,G,Type,Scale*(Mature?22.:15.),A+J*137.51);
+    Bulb.Rod(Center-V(0,0,R),Center+V(1.,.4,-R-5.),1.,.1,Dye(0xe4c495));
+    Tops.Rod(GripPoint-V(0,0,Harvest::Neck+1),GripPoint+V(0,0,6),
+        StirRadius,StirRadius,Surface(Dye(Type.Leaf),0),12);
+    FRandomStream G(653+Row%3);
+    for(int J=0;J<8;++J){
+        const double A=Yaw+J*137.51;
+        const V End=GripPoint+FRotator(0,A,0).RotateVector({2.,0,8.});
+        Tops.Rod(GripPoint+V(0,0,4),End,.48,.35,Surface(Dye(Type.Rib),0),6);
+        Leaf(Tops,End,G,Type,15.,A);
+    }
 }
 
 // Follow the slope of the plot so that soil, plants and walking agree.
@@ -80,53 +86,136 @@ double SoilHeight(Point P,int Row)
     double Across=(P.Y-Valley::Plant(Row,0).Y)/44.;
     return Valley::Height(P)+9.-6.*Sq(Across)+.9*FMath::Sin(P.X*.17+P.Y*.04)+.6*FMath::Sin(P.Y*.48);
 }
-void Soil(Clay& M,int Row,FRandomStream& G)
+// One continuous lattice. Adjacent sections sample identical points, normals
+// and tints along their common edge, even where water wicks into the next bed.
+void Soil(Clay& M,int Row,int Column,FRandomStream& G)
 {
-    Point Corner=Valley::Plant(Row,0)+Point(43,-44);
-    constexpr int Width=12;
-    for(int X=0;X<=74;++X)for(int Y=0;Y<=Width;++Y){
-        Point P=Corner+Point(-8.3*X,88.*Y/Width);
-        const double Edge=FMath::Min(FMath::Min(Y,Width-Y),FMath::Min(X,74-X));
-        const double Z=SoilHeight(P,Row)-(Edge==0?10.:0.);
+    constexpr int Length=11,Width=12;
+    const Point Corner=Valley::Plant(Row,0)+Point(44,-44);
+    for(int X=0;X<=Length;++X)for(int Y=0;Y<=Width;++Y){
+        const int Step=Column*Length+X;
+        const bool End=Step==0||Step==Length*Garden::Columns;
+        const double Wick=End?0.:3.6*FMath::Sin(Y*1.37+Step*.28)+2.*FMath::Cos(Y*.67+Row);
+        const Point P=Corner+Point(-8.*Step+Wick,88.*Y/Width);
+        const double Z=SoilHeight(P,Row)-(End||Y==0||Y==Width?10.:0.);
         V N(SoilHeight(P-Point(2,0),Row)-SoilHeight(P+Point(2,0),Row),
             SoilHeight(P-Point(0,2),Row)-SoilHeight(P+Point(0,2),Row),4.);
-        int K=M.Add(V(P,Z),N.GetSafeNormal(),Surface(Dye(0x795234,G.FRandRange(.72,1.22)),.7f));
+        const float Tone=.98+.18*FMath::Sin(P.X*.53+P.Y*.8)+.12*FMath::Cos(P.Y*.14-P.X*.21);
+        int K=M.Add(V(P,Z),N.GetSafeNormal(),Surface(Dye(0x92623e,Tone),.7f));
         if(X&&Y){
             M.Face(K-Width-2,K-Width-1,K);
             M.Face(K-Width-2,K,K-1);
         }
     }
-    for(int J=0;J<210;++J){
-        Point P=Corner+Point(-G.FRandRange(9,604),G.FRandRange(7,81));
-        V B(P,SoilHeight(P,Row));
-        if(J%4==0)
-            M.Rod(B,B+V(6,G.FRandRange(-4,4),.4),.38,.19,Surface(Dye(0xb59662),.7f),4);
-        else
-            M.Egg(B,V(G.FRandRange(1,3),1.55,1.16),Surface(Dye(0x77593d,G.FRandRange(.52,1.37)),.7f),5,3);
+    for(int J=0;J<30;++J){
+        Point P=Valley::Plant(Row,Column)+Point(G.FRandRange(-35,35),G.FRandRange(-35,35));
+        V B(P,SoilHeight(P,Row)-.35);
+        if(J%5==0){
+            M.Rod(B,B+V(5,G.FRandRange(-5,5),.9),.38,.19,Surface(Dye(0xc5a168),.7f),4);
+        }else{
+            const double R=G.FRandRange(1.,J%3?2.3:4.2);
+            const Color Tint=Surface(Dye(0x825236,G.FRandRange(.55,1.53)),.7f);
+            M.Egg(B,V(R,R*.74,.53*R+.5),Tint,6,3,FRotator(0,J*137.,0));
+            if(J%3==0)M.Egg(B+V(R,R*.36,0),V(R*.55,R*.4,R*.46),Tint,5,3);
+        }
     }
 }
+
+// Small volunteer grasses spilling over the timber, separate from edible tops.
+void Tuft(Clay& M,V Base,FRandomStream& G)
+{
+    for(int I=0;I<7;++I){
+        const V D=FRotator(0,G.FRandRange(0,360),0).Vector(),Side(-D.Y,D.X,0);
+        const double H=G.FRandRange(5,14);
+        const V Knee=Base+D*2.+V(0,0,.72*H);
+        const Color Green=Dye(I%2?0x88923f:0x647f3c);
+        int K=M.Add(Base-Side*.38,-D,Surface(Green*.46f,0));
+        M.Add(Base+Side*.38,-D,Surface(Green*.46f,0));
+        M.Add(Knee-Side*.62,V(0,0,1),Surface(Green,.1f));
+        M.Add(Knee+Side*.62,V(0,0,1),Surface(Green,.1f));
+        M.Add(Base+D*G.FRandRange(4,10)+V(0,0,H),V(0,0,1),Surface(Green*1.4f,.38f));
+        M.Face(K,K+2,K+3); M.Face(K,K+3,K+1); M.Face(K+2,K+4,K+3);
+    }
+}
+
+void DiggingFork(Clay& M)
+{
+    // Lean the ash shaft across the top rail, beside the first row marker.
+    const V Foot=Valley::At({-725,-2546}),Up(.37,0,1),Side(0,1,0);
+    const Color Iron=Surface(Dye(0x485256),.8f),Ash=Dye(0xae7846);
+    const V Neck=Foot+Up*22,Grip=Foot+Up*93;
+    M.Rod(Neck-Side*10,Neck+Side*10,1.5,1.5,Iron);
+    for(double I:{-9.,-3.,3.,9.}){
+        const V Tine=Neck+Side*I;
+        M.Rod(Tine,Tine-Up*14,1.1,.82,Iron,6);
+        M.Rod(Tine-Up*14,Foot+Side*I-V(3,0,1),.82,.16,Iron,6);
+    }
+    M.Rod(Neck,Grip,1.9,1.6,Ash,10);
+    M.Rod(Neck,Neck+Up*12,2.8,2.1,Iron);
+    for(int S:{-1,1})M.Rod(Grip,Grip+Up*12+Side*(S*7.),1.65,1.26,Iron);
+    M.Rod(Grip+Up*12-Side*8,Grip+Up*12+Side*8,2.,2.,Ash,10);
+    for(int I=0;I<6;++I)M.Rod(Grip-Up*(I+.9),Grip-Up*I,1.84,1.9,Surface(Dye(0x98412b),.8f));
+}
+
+}
+
+FVector Farm::Harvest::Center(int Row,int Index)
+{
+    FRandomStream G(238+Index+Row*2*Garden::Columns);
+    const int Side=Index%2?1:-1;
+    const Point P=Valley::Plant(Row,Index/2)+Point(20*Side+G.FRandRange(-7,7),13*Side+G.FRandRange(-6,6));
+    return V(P,SoilHeight(P,Row)+Radius(Row)*.48-.6);
 }
 
 void AWalker::PlantGarden()
 {
     auto* Root=Land->GetOwner();
-    Clay Stakes;
+    Clay Stakes,Grass;
     Stakes.Joinery=true;
     FRandomStream G(Map.Seed+828);
     for(int Row=0;Row<Garden::Rows;++Row){
-        Clay Dirt,Young,Full;
-        Soil(Dirt,Row,G);
-        Parts.Add(RowPart(Row,TEXT("Soil")),Dirt.Mount(Root,Grain,Land,false));
-        for(auto& C:Dirt.Colors){C.R*=.33f; C.G*=.38f; C.B*=.47f;}
-        Parts.Add(RowPart(Row,TEXT("Damp")),Dirt.Mount(Root,Grain,Land,false));
-        for(int I=0;I<Garden::Columns;++I)for(int Side:{-1,1}){
-            Point P=Valley::Plant(Row,I)+Point(20*Side+G.FRandRange(-7,7),Side*13+G.FRandRange(-6,6));
-            V Base(P,SoilHeight(P,Row)-.6);
-            Vegetable(Young,Base,G,Row,false);
-            Vegetable(Full,Base,G,Row,true);
+        Clay Young;
+        UProceduralMeshComponent* Roots=nullptr;
+        UProceduralMeshComponent* Bed=nullptr;
+        for(int I=0;I<Garden::Columns;++I){
+            Clay Dirt;
+            Soil(Dirt,Row,I,G);
+            // Paired sections share one component per row. Only the visible
+            // half is drawn, with no mesh uploads while pouring.
+            auto Section=[&](int Index){
+                if(!Bed){
+                    Bed=Dirt.Mount(Root,Grain,Land,false);
+                    Parts.Add(RowPart(Row,TEXT("Soil")),Bed);
+                }else{
+                    Bed->SetMaterial(Index,Grain);
+                    Bed->CreateMeshSection_LinearColor(Index,Dirt.Points,Dirt.Indices,Dirt.Normals,{},Dirt.Colors,{},false,false);
+                }
+            };
+            Section(2*I);
+            for(auto& C:Dirt.Colors){C.R*=.23f; C.G*=.27f; C.B*=.36f;}
+            Section(2*I+1);
+            Bed->SetMeshSectionVisible(2*I+1,false);
+            if(G.FRand()<.67){
+                const Point P=Valley::Plant(Row,I)+Point(G.FRandRange(-34,34),I%2?34.:-34.);
+                Tuft(Grass,V(P,SoilHeight(P,Row)-1.5),G);
+            }
+        }
+        for(int I=0;I<2*Garden::Columns;++I){
+            const V Center=Harvest::Center(Row,I);
+            const V Base=Center-V(0,0,.48*Harvest::Radius(Row));
+            const double Scale=G.FRandRange(.84,1.14),A=G.FRandRange(0,360);
+            for(int J=0;J<5;++J)Leaf(Young,Base,G,Seed(Row),Scale*15.,A+J*137.51);
+
+            Clay Full;
+            RipePlant(Full,Full,Row,Center,Center+V(0,0,Harvest::Radius(Row)+Harvest::Neck),Harvest::Yaw(I));
+            if(!Roots)Roots=Full.Mount(Root,Wind,Land);
+            else{
+                Roots->SetMaterial(I,Wind);
+                Roots->CreateMeshSection_LinearColor(I,Full.Points,Full.Indices,Full.Normals,{},Full.Colors,{},false,false);
+            }
         }
         Parts.Add(RowPart(Row,TEXT("Sprouts")),Young.Mount(Root,Wind,Land));
-        Parts.Add(RowPart(Row,TEXT("Roots")),Full.Mount(Root,Wind,Land));
+        Parts.Add(RowPart(Row,TEXT("Roots")),Roots);
         V End=Valley::At(Valley::Plant(Row,0)+Point(35,-17));
         Stakes.Rod(End,End+V(3,0,45),2.3,1.7,Dye(0x896341),6);
         Stakes.Box(End+V(2,0,35),{3,20,14},Dye(0xaf8650),FRotator(5,0,-6));
@@ -146,9 +235,26 @@ void AWalker::PlantGarden()
             }
         }
     }
+    DiggingFork(Stakes);
     Stakes.Mount(Root,Grain,Land);
+    Grass.Mount(Root,Wind,Land);
 
-    Clay Trug,Broth,Shower;
+    // Reuse the loose pieces on every pull, including after restart.
+    for(int Type=0;Type<3;++Type){
+        Clay Bulb,Tops;
+        RipePlant(Bulb,Tops,Type,V::ZeroVector,V::ZeroVector,0.);
+        Parts.Add(RowPart(Type,TEXT("Bulb")),Bulb.Mount(Root,Lit,Land,false));
+        Parts.Add(RowPart(Type,TEXT("Stem")),Tops.Mount(Root,Lit,Land,false));
+    }
+    Parts.Add(TEXT("HarvestStem"),Parts.FindChecked(RowPart(0,TEXT("Stem"))).Get());
+    for(int I=0;I<9;++I){
+        Clay Clod;
+        const double R=.45+.32*(I%3);
+        Clod.Egg(V::ZeroVector,{R,.76*R,.84*R},Dye(I%2?0x583823:0x805030),6,4);
+        Parts.Add(RowPart(I,TEXT("Crumb")),Clod.Mount(Root,Lit,Land,false));
+    }
+
+    Clay Trug;
     // Willow ribs, a looped rim and a cloth beneath the picked roots.
     auto Rim=[](double A,double Z){return V((10+Z*.37)*FMath::Cos(A),(8+Z*.25)*FMath::Sin(A),Z);};
     for(int I=0;I<36;++I){
@@ -163,29 +269,25 @@ void AWalker::PlantGarden()
     for(int Type=0;Type<3;++Type){
         Clay Roots;
         for(int I=0;I<5;++I){
-            V Center(-6.+3*I,I%2?3.:-3.,5.);
-            Roots.Egg(Center,{3.2,3.2,4.3},Dye(Seed(Type).Root,G.FRandRange(.8,1.2)),12,8,FRotator(-26,0,0));
-            for(int N=0;N<3;++N)Leaf(Roots,Center+V(1,0,3),G,Seed(Type),6,90.*N+I*33);
+            V Center(-6.+3*I,I%2?3.:-3.,5.+.45*(I%3));
+            const Color Skin=Dye(Seed(Type).Root,G.FRandRange(.86,1.12));
+            const V Axis=V(.36,.14*(I-2),1.).GetSafeNormal();
+            const FRotator Lean=FRotator(-19.,I*21.-30.,0);
+            const double Width=Type==0?2.6:3.24;
+            Roots.Egg(Center,{Width,Width,Type==2?3.86:2.92},Skin,14,9,Lean);
+            if(Type==1)Roots.Egg(Center-Axis*1.32,{3.17,3.17,2.84},Dye(0xf2e6c7),14,8,Lean);
+            if(Type==2)for(int Ring=0;Ring<2;++Ring)
+                Roots.Egg(Center+Axis*(1.24*Ring),{3.31-.14*Ring,3.31-.14*Ring,.24},Dye(0xecaa4f),14,5,Lean);
+            for(int N=0;N<4;++N){
+                const double LeafAngle=90.*N+I*33.;
+                const V Stem=Center+Axis*2.;
+                const V Tip=Stem+FRotator(0,LeafAngle,0).RotateVector(V(1.3,0,2.+.4*N));
+                Roots.Rod(Stem,Tip,.24,.13,Dye(Seed(Type).Rib),6);
+                Leaf(Roots,Tip,G,Seed(Type),Type==0?5.3:6.8,LeafAngle);
+            }
         }
         Parts.Add(RowPart(Type,TEXT("Picked")),Roots.Mount(Root,Lit,Basket));
     }
-    for(int I=0;I<54;++I){
-        double A=I*2.4+G.FRandRange(-.11,.11),R=2.36*FMath::Sqrt(double(I));
-        V P(-6+R*FMath::Cos(A),-3272+R*FMath::Sin(A),120.34);
-        if(I%3==0){
-            Broth.Egg(P,{2.4,1.57,.59},Dye(0xaa3424),13,5,FRotator(0,I*71,0));
-            Broth.Egg(P+V(0,0,.35),{1.96,1.13,.42},Dye(0xffdfad),13,5,FRotator(0,I*71,0));
-        }else if(I%3==1)
-            Broth.Box(P,{2.7,2.25,1.16},Dye(0xe79b38),FRotator(10,I*61,8));
-        else
-            Broth.Egg(P,{2.3,.76,.42},Dye(0x5c7a31),8,5,FRotator(0,I*29,0));
-    }
-    Parts.Add(TEXT("Broth"),Broth.Mount(Root,Lit,Land));
-    for(int I=0;I<54;++I){
-        double T=G.FRandRange(.015,.98),R=1.2+T*6;
-        Shower.Egg({G.FRandRange(-R,R),G.FRandRange(-R,R),T*100},{.48,.48,1.8},Dye(0xa4dde3),5,3);
-    }
-    Parts.Add(TEXT("Shower"),Shower.Mount(Root,Lit,Land,false));
 }
 
 void AWalker::ShowBasket(bool Visible,double Bob)
@@ -194,21 +296,34 @@ void AWalker::ShowBasket(bool Visible,double Bob)
     Trug->SetVisibility(Visible);
     Trug->SetRelativeLocation({58,-19,-14.+Bob});
     for(int Type=0;Type<3;++Type)
-        Parts.FindChecked(RowPart(Type,TEXT("Picked")))->SetVisibility(Visible&&Day.Plot.LastHarvest%3==Type);
+        Parts.FindChecked(RowPart(Type,TEXT("Picked")))->SetVisibility(Visible&&Day.InspectedCrop()==Type);
 }
 void AWalker::ShowGarden()
 {
     for(int I=0;I<Garden::Rows;++I){
         Crop C=Day.Plot.Beds[I];
-        if(GardenReady&&Displayed[I]==C)continue;
+        const int Wet=Day.Plot.WetCount(I);
+        if(C==Crop::Ripe){
+            auto* Roots=CastChecked<UProceduralMeshComponent>(Parts.FindChecked(RowPart(I,TEXT("Roots"))).Get());
+            const bool Pull=Day.Gesture.Kind==Handling::Harvest&&Day.Gesture.Index==I;
+            for(int J=0;J<2*Garden::Columns;++J){
+                const bool Visible=!Pull||Day.Gesture.Destination!=J;
+                if(Roots->IsMeshSectionVisible(J)!=Visible)Roots->SetMeshSectionVisible(J,Visible);
+            }
+        }
+        if(GardenReady&&Displayed[I]==C&&DisplayedWet[I]==Wet)continue;
+        auto* Bed=CastChecked<UProceduralMeshComponent>(Parts.FindChecked(RowPart(I,TEXT("Soil"))).Get());
+        for(int J=0;J<Garden::Columns;++J){
+            if(GardenReady&&(J<DisplayedWet[I])==(J<Wet))continue;
+            Bed->SetMeshSectionVisible(2*J,J>=Wet);
+            Bed->SetMeshSectionVisible(2*J+1,J<Wet);
+        }
         Displayed[I]=C;
-        Parts.FindChecked(RowPart(I,TEXT("Damp")))->SetVisibility(C==Crop::Wet);
-        Parts.FindChecked(RowPart(I,TEXT("Soil")))->SetVisibility(C!=Crop::Wet);
+        DisplayedWet[I]=Wet;
         Parts.FindChecked(RowPart(I,TEXT("Sprouts")))->SetVisibility(C==Crop::Dry||C==Crop::Wet);
         Parts.FindChecked(RowPart(I,TEXT("Roots")))->SetVisibility(C==Crop::Ripe);
     }
     GardenReady=true;
-    Parts.FindChecked(TEXT("Broth"))->SetVisibility(Day.Plot.Shared>0);
 }
 
 FString AWalker::GardenPrompt()const
@@ -217,7 +332,10 @@ FString AWalker::GardenPrompt()const
     if(D.Row<0)return {};
     const TCHAR* Verb=TEXT("Check");
     switch(D.Plot.Beds[D.Row]){
-    case Crop::Dry: if(D.Plot.Pours)Verb=TEXT("Water");break;
+    case Crop::Dry:
+        if(D.PourRow==D.Row)Verb=TEXT("Watering");
+        else if(D.Plot.WaterLeft())Verb=D.Plot.WetCount(D.Row)?TEXT("Finish watering"):TEXT("Water");
+        break;
     case Crop::Wet: Verb=TEXT("Check watered");break;
     case Crop::Bare: Verb=TEXT("Sow");break;
     case Crop::Ripe: Verb=TEXT("Harvest");break;
@@ -225,15 +343,70 @@ FString AWalker::GardenPrompt()const
     return FString::Printf(TEXT("%s %s"),Verb,Seed(D.Row).Name);
 }
 
+void AWalker::AdvanceGardenPour(double Dt)
+{
+    auto& D=Day;
+    const int Row=D.PourRow;
+    if(Row<0)return;
+    auto Stop=[&](){D.Pour=0; D.PourRow=-1;};
+    if(D.Moving||D.Jump>0||D.Inside){
+        Stop();
+        if(D.Plot.Beds[Row]==Crop::Dry){
+            D.Hint=D.Plot.WetCount(Row)?TEXT("I can finish the row later."):TEXT("");
+            D.HintTime=D.Hint.IsEmpty()?0.:1.7;
+        }
+        return;
+    }
+    D.Pour=FMath::Max(0.,D.Pour-Dt);
+    if(D.Pour>.96)return;
+
+    // Apply every crossed section once, including when a frame spans several.
+    D.PourColumn=FMath::FloorToInt(D.PourPosition());
+    while(D.Plot.WetCount(Row)<=D.PourColumn){
+        if(!D.Plot.WetNext(Row)){Stop();return;}
+        if(D.Plot.Beds[Row]==Crop::Wet){
+            D.Hint=D.Plot.WaterLeft()?TEXT("That row will be ready in the morning."):
+                                      TEXT("The row is watered. The can is empty.");
+            D.HintTime=2.1;
+        }else if(!D.Plot.WaterLeft()){
+            D.Hint=TEXT("I can refill at the lake and finish here.");
+            D.HintTime=2.5;
+            Stop();
+            return;
+        }
+    }
+    if(!D.Pour)Stop();
+}
+
 void AWalker::TendRow()
 {
     auto& D=Day;
-    if(D.Row<0)return;
+    if(D.Row<0||D.Gesture.Busy())return;
+    if(D.Plot.Beds[D.Row]==Crop::Ripe){
+        D.Gesture.Start(Handling::Harvest,D.Row);
+        D.HandTarget=D.Target;
+        Parts.FindChecked(TEXT("HarvestStem"))=Parts.FindChecked(RowPart(D.Row%3,TEXT("Stem")));
+        const int First=2*FMath::Clamp(FMath::RoundToInt((Valley::Plant(D.Row,0).X-D.Target.X)/88.),0,Garden::Columns-1);
+        const V A=Harvest::Center(D.Row,First),B=Harvest::Center(D.Row,First+1);
+        D.Gesture.Destination=First+int(V::DistSquared(B,Position)<V::DistSquared(A,Position));
+        D.Inspect=D.Touch=D.HintTime=0;
+        D.Hint.Reset();
+        return;
+    }
     ++D.Plants;
     D.TouchPoint=D.Target;
     D.Touch=.85;
     D.HintTime=2.65;
     D.Inspect=0;
+    if(D.Plot.Beds[D.Row]==Crop::Dry&&D.Plot.WaterLeft()){
+        D.Touch=0;
+        D.PourRow=D.Row;
+        D.PourStart=D.PourColumn=D.Plot.WetCount(D.Row);
+        D.Pour=1.2;
+        D.HintTime=0;
+        D.Hint.Reset();
+        return;
+    }
     switch(D.Plot.Use(D.Row)){
     case Tending::NeedsWater:
         D.Hint=TEXT("Dry soil. I can fill the can at the lake.");
@@ -242,17 +415,23 @@ void AWalker::TendRow()
         D.Hint=TEXT("Still damp. I'll check again in the morning.");
         break;
     case Tending::Watered:
-        D.Touch=0;
-        D.Pour=1.2;
-        D.Hint=D.Plot.Pours?TEXT("One pour left. Esc, then N to wait for morning."):
-                            TEXT("The can is empty. Esc, then N to wait for morning.");
+        // Dry beds with water always take the timed path above.
         break;
     case Tending::Picked:
-        D.Hint=FString::Printf(TEXT("Fresh %s for the soup. I can sow this row again."),Seed(D.Row).Name);
-        D.Inspect=3.5;
+        // Ripe rows take the timed path above.
         break;
     case Tending::Sown:
         D.Hint=TEXT("Seeds tucked in. All they need is water.");
         break;
     }
+}
+
+void AWalker::FinishHarvest(int Row)
+{
+    if(Day.Plot.Beds[Row]!=Crop::Ripe)return;
+    Day.Plot.Use(Row);
+    ++Day.Plants;
+    Day.Hint=FString::Printf(TEXT("Fresh %s for the soup. I can sow this row again."),Seed(Row).Name);
+    Day.HintTime=2.65;
+    Day.Inspect=3.5;
 }

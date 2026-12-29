@@ -42,7 +42,7 @@ bool AWalker::LunchAction(AHands* H,bool Activate)
         if(!H->Drag)H->ClearPointer();
         D.UnwrappedAt=D.Time;
         D.Hint.Reset();
-        D.HintTime=D.Inspect=D.ParcelLift=D.Lift=D.Reach=D.CarryAnim=0;
+        D.HintTime=D.Inspect=D.ParcelLift=D.Lift=D.CanDip=D.Reach=0;
         D.CanWater=D.Plot.Level();
         D.Looking=Aim::Eat;
     }
@@ -59,7 +59,7 @@ Color Linen(int I,int J,float Shade=1)
 }
 
 // A small flax bag. Gathered folds catch the window light above a
-// madder-red tie. Granny stitched a green sprout into the front.
+// madder-red tie. A little paper label hangs from the knot.
 void SeedBag(Clay& M)
 {
     constexpr int Sides=40;
@@ -94,12 +94,55 @@ void SeedBag(Clay& M)
         M.Rod(Bend,End,.3,.23,Red);
         M.Egg(End,{.39,.39,.48},Red);
     }
-    const Color Sage=Dye(0x36563d);
-    M.Rod({5.68,0,1.75},{5.19,0,6.7},.16,.24,Sage);
-    for(int S:{-1,1}){
-        const V Base(5.56,0,4.16+.61*S), Tip(4.65,3.47*S,6.72+.61*S);
-        const V Mid=(Base+Tip)*.5+V(.31,0,0);
-        M.Egg(Mid,{.27,2.26,1.03},Sage,10,5,FRotator(0,14.*S,-36.*S));
+    M.Rod(Knot,{4.96,0,9.8},.21,.17,Red);
+    M.Finish(.1f);
+}
+
+V LabelPoint(double Y,double Z,double Layer=0)
+{
+    return {6.82-.19*Z+Layer,Y,Z};
+}
+
+// Paint into the plane of the label. Use the same silhouettes as the
+// satchel, with a dark outline and a small crescent of lighter ink.
+void SeedLabel(Clay& M,int Type)
+{
+    const Color Paper=Dye(0xffedbd);
+    M.Quad(LabelPoint(-4.4,1),LabelPoint(4.4,1),LabelPoint(4.4,8.5),LabelPoint(-4.4,8.5),Paper);
+    M.Quad(LabelPoint(-4.4,8.5),LabelPoint(4.4,8.5),LabelPoint(2,10.4),LabelPoint(-2,10.4),Paper);
+    auto Ink=[&](double Y,double Z,double W,double H,uint32 Tint,double Depth,double Slant=0.){
+        auto Edge=[&](int I){
+            double A=I*UE_PI/10.,T=FMath::Sin(A);
+            return LabelPoint(Y+W*FMath::Cos(A)+T*Slant,Z+H*T,Depth);
+        };
+        for(int I=0;I<20;++I)M.Tri(LabelPoint(Y,Z,Depth),Edge(I),Edge(I+1),Dye(Tint));
+    };
+    Ink(0,9.75,.39,.38,0x7d382a,.04);
+    for(int I=-1;I<=1;++I){
+        Ink(I*1.85,I?7.1:7.6,.93,1.43,I?0x335537:0x628730,.05,I*.91);
+        Ink(I*1.37,6.74,.14,1.29,Type==2?0xea9133:0xb9c365,.09,I*1.12);
+    }
+    if(Type==0){
+        for(int I:{-1,1,0}){
+            double Y=I*2.15,Z=I?4.9:3.58,L=I?.13:.26;
+            Ink(Y,Z,1.51,1.65,0x972438,L);
+            Ink(Y+.15,Z+.16,1.32,1.4,0xde3248,L+.04);
+            Ink(Y,Z-1.27,.94,.57,0xfff8df,L+.07);
+            Ink(Y+.58,Z+.76,.45,.25,0xffb994,L+.07);
+        }
+    }else if(Type==1){
+        Ink(.3,2.31,.29,.9,0x915734,.12,.32);
+        Ink(0,4.35,3.37,2.11,0x824456,.15);
+        Ink(.02,4.25,3.03,1.79,0xfffbe5,.19);
+        Ink(0,5.35,3.26,1.35,0x823668,.23);
+        Ink(1.21,5.77,.95,.3,0xdd91af,.27);
+    }else{
+        Ink(-.25,2.3,.3,.97,0x903916,.12,.36);
+        Ink(0,4.53,2.81,2.52,0x943d1b,.15);
+        Ink(.11,4.66,2.54,2.31,0xe57713,.19);
+        Ink(.36,4.95,2.22,1.97,0xffb612,.23);
+        Ink(1.36,5.72,.71,.39,0xffeb8c,.27);
+        Ink(-.82,3.92,.89,.16,0xb84d12,.27,.24);
     }
     M.Finish(.1f);
 }
@@ -291,7 +334,13 @@ void AWalker::PrepareLunch()
     Wildflowers(Flowers,G,Top+V(-9,-33,0));
     Clay Seeds;
     SeedBag(Seeds);
-    auto* Bag=Seeds.Mount(Root,Handwork,Land,true,true);
+    Clay AtWindow=Seeds;
+    // A few seeds left on the board when the bag was tied.
+    for(int I=0;I<7;++I){
+        V P(7.+2.2*FMath::Cos(2.3*I),5.+I,.31);
+        AtWindow.Egg(P,{.61,.41,.32},Surface(Dye(I%2?0x724122:0xd39c57),.1f),8,4,FRotator(0,43*I,0));
+    }
+    auto* Bag=AtWindow.Mount(Root,Handwork,Land,true,true);
     Bag->SetRelativeLocationAndRotation(WindowSeeds()-V(0,0,8),FRotator(0,21,0));
     Bag->SetVisibility(false);
     Parts.Add(TEXT("WindowSeeds"),Bag);
@@ -323,6 +372,18 @@ void AWalker::PrepareLunch()
         return Part;
     };
     Carry(TEXT("LunchCarry"),Parcel);
+    auto* Held=Carry(TEXT("CarrySeeds"),Seeds);
+    for(int Type=0;Type<3;++Type){
+        Clay Label;
+        SeedLabel(Label,Type);
+        TArray<FVector2D> UV;
+        for(V P:Label.Points)UV.Emplace(P.Y,P.Z);
+        for(auto* Mesh:{Bag,Held}){
+            Mesh->SetMaterial(Type+1,Handwork);
+            Mesh->CreateMeshSection_LinearColor(Type+1,Label.Points,Label.Indices,Label.Normals,UV,Label.Colors,{},false,false);
+            Mesh->SetMeshSectionVisible(Type+1,false);
+        }
+    }
     Carry(TEXT("LunchCloth"),Cloth);
     auto* HeelPart=Carry(TEXT("LunchBread"),Bread);
     auto* Spread=Jam.Mount(Root,Handwork,HeelPart,false,true);
@@ -338,11 +399,18 @@ void AWalker::ShowLunch(double Bob)
     auto Part=[&](FName Name){return Parts.FindChecked(Name).Get();};
     Part(TEXT("LunchWindow"))->SetVisibility(Meal.Ready());
     Part(TEXT("WindowSeeds"))->SetVisibility(D.Memory.Ready());
+    for(FName Name:{FName(TEXT("WindowSeeds")),FName(TEXT("CarrySeeds"))}){
+        auto* Mesh=CastChecked<UProceduralMeshComponent>(Part(Name));
+        for(int Type=0;Type<3;++Type){
+            const bool Show=Type==D.Memory.SeedType();
+            if(Mesh->IsMeshSectionVisible(Type+1)!=Show)Mesh->SetMeshSectionVisible(Type+1,Show);
+        }
+    }
     auto& Left=Poses[0];
     auto& Right=Poses[1];
     auto* Parcel=Part(TEXT("LunchCarry"));
     bool Lift=!InspectGift()&&Meal.Packed()&&D.Find(1)<0&&D.Touch<=0&&D.Ewe.Holding==Supply::None&&
-        (D.ParcelLift>0||(D.Inspect>0&&!D.Plot.Bunches&&!D.Jam.Holding()));
+        (D.ParcelLift>0||(D.Showing(Pocket::Lunch)&&(D.Preview==Pocket::Lunch||(!D.Plot.Bunches&&!D.Jam.Holding()))));
     Parcel->SetVisibility(Lift);
     if(Lift){
         double Z=-16.+Bob-(D.ParcelLift>0?19*(1.-Ease(0.,.36,D.ParcelLift)):0);

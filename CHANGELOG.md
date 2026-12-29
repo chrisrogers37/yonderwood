@@ -1,5 +1,16 @@
 # Playtest notes
 
+## farmhands-07 · A Farmer’s Hands
+
+Since the Glenoran walk, the garden, satchel and kitchen have become part of the same outing.
+
+- Gather chamomile, inspect it in the satchel and leave it on the cottage bench.
+- Water individual rows and return the next morning to pick a crop. Bring a bunch to the pot or keep it with you.
+- Pick what goes into the soup. Set two places and look for a reminder of the meal the following morning.
+- Try the watering can, latch, spoon and bowls. Watch the fingers shift at release and look for wear on the tools.
+
+The Mac package passed 64 pre-installation checks and 16 C++ rule tests. Windows still needs an editor playtest. When crouching to the right of the hearth, the hand can leave the frame before the spoon. The withdrawal needs another pass. The latch still releases quickly from inside.
+
 ## living-01 · A living Glenoran
 
 We wanted to find out what players notice when they stop moving. The walk from home to the River Oran still works without picking up an errand.

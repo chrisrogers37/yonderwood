@@ -17,12 +17,13 @@ from playtest import test
 from probe import CODES, check
 import scenarios
 
-CASES = ('market_life','wild_banks','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','borrowed_jar','potter_visit','jar_choices','preserves','jam_clock','berry_trail','seeds','seeds_lunch','shared_supper','candlelight','arms','lunch','picnic','lunch_clock','care','woodland','supplies','pasture','garden_clock','garden','garden_field','supper','homefront','pointer','first','bridge','lake','west','sheep','mixed','reverse','interruptions',
+CASES = ('hands_stress','spoon_angles','living_kitchen','kitchen_choices','living_garden','garden_return','chamomile','herb_details','market_life','wild_banks','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','borrowed_jar','potter_visit','jar_choices','preserves','jam_clock','berry_trail','seeds','seeds_lunch','shared_supper','candlelight','arms','lunch','picnic','lunch_clock','care','woodland','supplies','pasture','garden_clock','garden','garden_field','supper','homefront','pointer','first','bridge','lake','west','sheep','mixed','reverse','interruptions',
          'movement','outskirts','options','quiet','keys','navigation','market_time','performance','window')
 ISSUES = [
     'Temporary meshes, articulated characters, sound and materials. Art direction remains grounded stylized realism.',
     'The mill yard and placement are provisional. Only the market, pottery yard and river lane are open in the village. No mill or village interiors, trade or chapter progression.',
-    'Visits to Fergus and the potter, preserves, lunch, garden, paddock and cottage state last for the current session. Relaunching starts fresh. No permanent save or inventory.',
+    'Visits to Fergus and the potter, preserves, lunch, garden, paddock and cottage state last for the current session. Relaunching starts fresh. The satchel and herbs reset with the outing. No permanent save.',
+    'One supper per outing, frozen at first service. The first crop shared sets the one seed packet. Reset to try a new supper.',
     'Local Mac Development package. Keyboard and pointer only.',
     'Silent provisional baker and wildlife are visual studies. The market has no trading or new conversations.',
     'The scene appears in Play mode. The editor level alone is empty.',
@@ -69,12 +70,12 @@ def candidate():
 
 def harness_id():
     return hashlib.sha256(b''.join((ROOT/'Tools'/f).read_bytes() for f in
-        ('scenarios.py','probe.py','playtest.py','game','install.py','test_probe.py','test_care.cpp','test_garden.cpp','test_lunch.cpp','test_supper.cpp','test_family_memory.cpp','test_preserves.cpp','test_errand.cpp','test_visit_dialogue.cpp','test_mill_visit.cpp','test_cottage_objects.cpp','test_farm_objects.cpp','test_road_objects.cpp','test_passing_visit.cpp'))).hexdigest()
+        ('scenarios.py','hand_walks.py','spoon_walk.py','test_hand_action.cpp','living_kitchen_walks.py','kitchen_choice_walk.py','test_kitchen_response.cpp','living_garden_walks.py','chamomile_walks.py','test_satchel.cpp','probe.py','playtest.py','game','install.py','test_probe.py','test_care.cpp','test_garden.cpp','test_lunch.cpp','test_supper.cpp','test_family_memory.cpp','test_preserves.cpp','test_errand.cpp','test_visit_dialogue.cpp','test_mill_visit.cpp','test_cottage_objects.cpp','test_farm_objects.cpp','test_road_objects.cpp','test_passing_visit.cpp'))).hexdigest()
 
 def check_rules(log):
     rules={}
     with tempfile.TemporaryDirectory(prefix='yw-rules-') as tmp:
-        for name in ('care','garden','lunch','supper','family_memory','preserves','errand','visit_dialogue','mill_visit','cottage_objects','farm_objects','road_objects','passing_visit'):
+        for name in ('hand_action','kitchen_response','satchel','care','garden','lunch','supper','family_memory','preserves','errand','visit_dialogue','mill_visit','cottage_objects','farm_objects','road_objects','passing_visit'):
             source=ROOT/'Tools'/('test_'+name+'.cpp')
             exe=Path(tmp)/name
             print('Checking',source.name,file=log,flush=True)
@@ -126,6 +127,18 @@ def add_check(report,name,result):
     return True
 
 def measurements(report,runs):
+    report['hand_contacts']={label:{k:sample[k] for k in ('right_grip','left_grip','right_curl','finger_gap',
+        'spoon_error','spoon_length','spoon_depth','wrist_bend','wrist_drop','hand_back',
+        'can_dip','can_rim','hand_age','contact','stem_error',
+        'bowl_a','bowl_b','invites') if k in sample}
+        for label in runs['hands_stress']['checks'] for sample in [state(runs['hands_stress'],label)]}
+    report['living_kitchen']={key:{k:s[k] for k in ('recipe','served_recipe','pot_roots','bowl0_roots',
+        'bowl1_roots','toss','spoon','kitchen_line','seed_type','window_mark','held_mark','blocked')}
+        for name in ('living_kitchen','kitchen_choices') for key in runs[name]['checks']
+        if key.startswith(('k_', 'mix_')) for s in [state(runs[name],key)]}
+    report['living_garden']={key:{k:s[k] for k in ('water_left','wet_0','shown_wet_0','pour_row',
+        'produce_0','produce_1','produce_2','held_crop','garden_bee','splash','blocked')}
+        for name in ('living_garden','garden_return') for key in runs[name]['checks'] for s in [state(runs[name],key)]}
     report['lane_discoveries']={key:{k:s[k] for k in ('mouse_out','chime_pitch','pan_z','pail_z','boat_y','invites')}
         for key in runs['lane_walk']['checks'] for s in [state(runs['lane_walk'],key)]}
     report['village_life']={key:{k:s[k] for k in ('baker_look','loaf_height','flock','kingfisher','bird_ring',
@@ -151,7 +164,7 @@ def measurements(report,runs):
     report['routes_m']={name:round(state(runs[name],label)['distance']/100,2) for name,label in
         [('bridge','clear'),('lake','back'),('west','east'),('mixed','home'),('reverse','returned')]}
     report['window']={}
-    for label in ('warm','hearth','yard','again','last'):
+    for label in ('warm','hearth','yard','again','last','pour_end'):
         sample=state(runs['window'],label)
         report['window'][label]={k:sample[k] for k in ('resolution','elapsed','peak_gib','p95_ms','worst_ms','hitches')}
     garden=state(runs['garden'],'family')
@@ -210,14 +223,17 @@ def measurements(report,runs):
                             ('mill_light',('passerby','daylight','wheel_bank','mill_dusk')),
                             ('mill_visit',('early','interrupted','finished','click','once','returning','restart'))]
         for label in labels for s in [state(runs[name],label)]}
-    report['coverage']={k:'pass' for k in ('market_life','wild_banks','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','outdoor_only','supper_only','mixed','reset','two_harvests','dry_recovery','natural_morning','optional_care','return_visit','woodland_light','field_lunch','lunch_next_day','grips','shared_supper','candlelight','seeds','seeds_lunch','preserves','jam_clock','berry_trail','borrowed_jar','potter_visit','jar_choices')}
+    report['coverage']={k:'pass' for k in ('hands_stress','spoon_angles','living_kitchen','kitchen_choices','market_life','wild_banks','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','outdoor_only','supper_only','mixed','reset','two_harvests','dry_recovery','natural_morning','optional_care','return_visit','woodland_light','field_lunch','lunch_next_day','grips','shared_supper','candlelight','seeds','seeds_lunch','preserves','jam_clock','berry_trail','borrowed_jar','potter_visit','jar_choices')}
 
 def verify(folder,evidence,info,stamp,resume):
-    report=dict(milestone='Discoveries on the road to Glenoran, around the farm, cottage discoveries, Glenoran market to the river, Fergus at the mill, a secluded farm and the village pottery, the borrowed jar, woodland preserves, a second morning at home, shared supper, first-person arms, packed lunch, sheep care, woodland walk, working garden and cottage supper',build_id=version(),scenario='farm',
+    report=dict(milestone='A Farmer’s Hands, The Living Kitchen, The Living Garden, chamomile and the satchel, a living Glenoran, discoveries on the road and farm, cottage discoveries, market to the river, Fergus at the mill, the borrowed jar, woodland preserves, a second morning at home, shared supper, first-person arms, packed lunch, sheep care, woodland walk, working garden and cottage supper',build_id=version(),scenario='farm',
         revision=info['revision'],harness=harness_id(),host=host(),seed=scenarios.DATA['seed'],
         settings=scenarios.DATA,artifact=dict(package_path=str(folder),**stamp),
         timings_seconds=dict(build=info['seconds']),checks=[],result='not_run',rollback_checked=False,
         known_issues=ISSUES,creator_feedback=[
+            'Keep supper optional. Let the harvest change the meal, Etta’s response and the seeds she leaves behind.',
+            'Let the player leave watering halfway, recognize the wet edge and inspect each harvest.',
+            'An illustrated, usable satchel and an optional walk to pick chamomile for the workbench.',
             'Let the existing road, square and river come alive even when the player stands still.',
             'Make the road to Glenoran and the village feel lived in with optional interactions and little surprises.',
             'Let the player investigate small details around the cottage without adding an errand.',

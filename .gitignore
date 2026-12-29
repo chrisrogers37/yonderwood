@@ -6,6 +6,12 @@
 *.xcodeproj/
 *.xcworkspace/
 .vscode/
+.vs/
+*.sln
+*.slnx
+*.suo
+*.vcxproj
+*.vcxproj.filters
 .idea/
 *.user
 *.PackageVersionCounter

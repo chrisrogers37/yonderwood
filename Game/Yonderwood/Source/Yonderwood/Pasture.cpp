@@ -81,6 +81,8 @@ void AWalker::Pasture()
     Fence({-1400,-1670},{-1400,-2720},63);
     Fence({-1400,-2720},{-1010,-2720},63);
     PlantGarden();
+    BuildGardenPour();
+    BuildGardenLife();
     // Both ends of the timber span are clear of the south road limit.
     const double BY=Map.Bridge.Y;
     for(int I=0;I<40;++I)
