@@ -4,6 +4,8 @@
 #include "Garden.h"
 #include "HandAction.h"
 #include "Care.h"
+#include "SheepPress.h"
+#include "SheepFollow.h"
 #include "Lunch.h"
 #include "Supper.h"
 #include "FamilyMemory.h"
@@ -20,7 +22,6 @@ inline bool IsCottageObject(Aim Item)
 {
     return Item==Aim::Lantern||Item==Aim::Workbox||Item==Aim::Lavender||Item==Aim::Bench;
 }
-enum class Sheep {Grazing,Following,Lost,Waiting,Settled};
 enum class Stitch {Mending,Glance,Finish,SetDown,Rise,Walk,Blocked,Sit,Seated};
 
 struct Controls
@@ -72,7 +73,7 @@ struct Life
     FString Speaker,Words;
     double SeatYaw=0,SeatPitch=0;
     double ParcelLift=0,UnwrappedAt=0;
-    double Tuck=0,Chew=0,Welcome=0,Rest=0,Gait=0;
+    double Tuck=0,Chew=0,Welcome=0,Rest=0,Gait=0,GrazeBlend=1.;
     int Row=-1;
     // Row under the pointer can change independently of the active sweep.
     int PourRow=-1,PourStart=0,PourColumn=0;
@@ -92,6 +93,7 @@ struct Life
     {
         if(HourTo>=Garden::NextHour(Hour,Garden::Morning))
         {
+            SheepInput.Cancel();
             Ewe.Dawn();
             Meal.Dawn();
             Jam.Dawn();
@@ -127,6 +129,13 @@ struct Life
     int Segment=0;
     TArray<Point> Hoofprints;
     Sheep Pet=Sheep::Grazing;
+    SheepPress SheepInput;
+    bool CanAskSheep()const
+    {
+        return !Inside&&!AtGate&&(Pet==Sheep::Following||Pet==Sheep::Staying)&&
+            Ewe.Holding==Supply::None&&!Gesture.Busy()&&Doing==Aim::None&&Pour<=0&&
+            !Meal.InHands()&&Find(1)<0;
+    }
     Stitch WomanState=Stitch::Mending;
     Aim Looking=Aim::None,Doing=Aim::None;
     FVector Target=FVector::ZeroVector;

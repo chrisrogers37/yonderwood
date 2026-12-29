@@ -1,5 +1,11 @@
 # Playtest notes
 
+## living-pasture-01 · The Living Pasture
+
+The stray can spend the morning grazing while you go your own way. Face her and hold Interact to ask her to stay. When you come back, hold again to invite her along. A quick tap still gives her a stroke. The prompt follows your key binding and works with a left click too.
+
+Try walking past her after she settles, then going inside until morning. She should be where you left her. The barn pen still works, and you can skip the whole visit. Starting a new outing resets it.
+
 ## people-01 · Working on residents together
 
 A gameplay change and an art change can now use separate files for the baker, Etta, the potter and the miller. Writing has its own files too. Use the [character file guide](docs/character-work.md) for the split and matching playthroughs.

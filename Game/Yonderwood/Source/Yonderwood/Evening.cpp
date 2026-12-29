@@ -54,7 +54,7 @@ bool AHands::InputKey(const FInputKeyEventArgs& Args)
         Held.Add(Args.Key); Pressed.Add(Args.Key);
         if(Args.Key==EKeys::LeftMouseButton)
         {
-            Drag=false; DragLength=0;
+            SheepPointer=false; Drag=false; DragLength=0;
             float X,Y;
             if(!Testing)DownAt=GetMousePosition(X,Y)?FVector2D(X,Y):FVector2D(-1,-1);
             UpAt=DownAt;
@@ -153,6 +153,7 @@ void AWalker::Tick(float Delta)
         if(Menu<0)Menu=0;
     }else Play(Dt,Hands);
     const bool Overlay=Menu>=0||Sketch||Day.PackOpen||Day.KitchenOpen;
+    if(Overlay)Day.SheepInput.Cancel();
     if(Hands->InOverlay!=Overlay)Hands->PointerMode(Overlay);
     SetActorLocation(Position);
     Eye->SetWorldRotation(FRotator(Tilt,Heading,0));

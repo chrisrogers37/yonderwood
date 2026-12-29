@@ -33,6 +33,7 @@ public:
     void PointerMode(bool InMenu);
     void ClearPointer();
     bool Click=false, Drag=false, InOverlay=false, ScriptLook=false, LostWindow=false;
+    bool SheepPointer=false;
     double DragLength=0;
     FVector2D DownAt=FVector2D(-1,-1), UpAt=FVector2D(-1,-1);
     virtual bool InputKey(const FInputKeyEventArgs& Args) override;
@@ -245,6 +246,8 @@ public:
     double DoorGap(Farm::Point P,double Open)const;
     void MovePlayer(float Dt,AHands* H);
     void Company(float Dt);
+    void AdvanceSheep(float Dt);
+    void AskSheep();
     void Options(AHands* H);
     void Rehearse(AHands* Hands);
     void RecordSession() const;

@@ -176,7 +176,12 @@ void AWalker::PoseSheep(float Dt)
     Point Forward=XY(Turn.Vector());
     Turn.Pitch=FMath::RadiansToDegrees(FMath::Atan2(Valley::Height(D.Animal+Forward*32)-Valley::Height(D.Animal-Forward*32),64.));
     Piece(TEXT("Sheep"))->SetWorldLocationAndRotation(Valley::At(D.Animal,(Home?3.:0.)-18*Down+Breath*.42),Turn);
-    double Dip=D.Pet==Sheep::Grazing?Ease(-.64,.3,FMath::Sin(T*.85)):Home?-.26+.39*Down:.09;
+    // Ease into grazing as the hooves settle. Lift sooner on invitation,
+    // even when the player is still too close to take a step.
+    const bool Grazing=D.Pet==Sheep::Grazing||D.Pet==Sheep::Staying;
+    D.GrazeBlend=FMath::FInterpConstantTo(D.GrazeBlend,Grazing?1.:0.,double(Dt),1./(Grazing?.62:.34));
+    const double GrazeDip=Ease(-.64,.3,FMath::Sin(T*.85));
+    double Dip=Home?-.26+.39*Down:FMath::Lerp(.09,GrazeDip,Ease(0,1,D.GrazeBlend));
     // Settle the chin, then turn one cheek out from the collar. Only the
     // head moves, so the hooves and the blanket stay planted on the straw.
     Dip+=(.29-.22*Down)*Calm-.08*Cheek;
