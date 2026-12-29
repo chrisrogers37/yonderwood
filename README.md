@@ -52,12 +52,14 @@ The packaging and automated playthrough commands below use macOS. For a Windows 
 
 ## Working together
 
+Read [the collaboration guide](AGENTS.md) before editing. Pick a role and reserve files for one branch. For example, one person can change when the baker looks up while another adjusts her pose. Agree on the signal first. Integration coordinates shared files and merges each tested batch.
+
 If you want to contribute without running Unreal, a short issue with the action, what you expected and what happened is useful. For edits, start with a clean working tree. With write access, use a branch in this repo. Otherwise, fork it first, clone your fork and use its **Sync fork** control before updating your local copy.
 
 ```sh
 git switch main
 git pull --ff-only
-git switch -c playtest/cottage
+git switch -c verification/cottage
 ```
 
 Make a small change and test it. Review `git status`, stage only the files you intended to change, commit and run `git push -u origin HEAD`. Open a pull request to `chrisrogers37/yonderwood` on `main` with a short playtest route and the platform you used. Coordinate before editing the same map or Unreal asset. The game code, assets and tuning live under [Game/Yonderwood](Game/Yonderwood).
