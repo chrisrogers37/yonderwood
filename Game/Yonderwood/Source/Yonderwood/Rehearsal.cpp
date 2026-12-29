@@ -229,6 +229,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("door_uses"),Day.DoorUses);
     State->SetNumberField(TEXT("greetings"),Day.Greetings);
     State->SetNumberField(TEXT("pats"),Day.Pats);
+    State->SetNumberField(TEXT("sheep_hold"),Day.SheepInput.Progress());
     const TCHAR* Items[]={TEXT("none"),TEXT("hay"),TEXT("blanket")};
     State->SetStringField(TEXT("supply"),Items[int(Day.Ewe.Holding)]);
     State->SetBoolField(TEXT("fed"),Day.Ewe.Fed);
@@ -469,7 +470,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetBoolField(TEXT("jog"),Day.Jog);
     State->SetBoolField(TEXT("carried"),Day.Find(1)>=0);
     const TCHAR* Women[]={TEXT("mending"),TEXT("glance"),TEXT("stitch"),TEXT("set_down"),TEXT("rising"),TEXT("walking"),TEXT("blocked"),TEXT("sitting"),TEXT("seated")};
-    const TCHAR* Pets[]={TEXT("grazing"),TEXT("following"),TEXT("lost"),TEXT("waiting"),TEXT("settled")};
+    const TCHAR* Pets[]={TEXT("grazing"),TEXT("following"),TEXT("lost"),TEXT("waiting"),TEXT("settled"),TEXT("staying")};
     State->SetStringField(TEXT("woman"),Women[int(Day.WomanState)]);
     State->SetStringField(TEXT("sheep"),Pets[int(Day.Pet)]);
     State->SetStringField(TEXT("use_key"),Binding(TEXT("Use")));

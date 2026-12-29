@@ -325,7 +325,11 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     FVector Head=Position+FVector(0,0,D.Stance);
     FVector View=FRotator(Tilt,Heading,0).Vector(),Origin,Pointer=View;
     bool MouseDown=H->Down(EKeys::LeftMouseButton)&&!H->Drag;
-    bool PointerAction=H->Click||MouseDown;
+    const bool Click=H->Click;
+    // A press on the sheep owns its release even if we have walked away.
+    if(H->SheepPointer)H->Click=false;
+    const bool PointerPress=H->Tap(EKeys::LeftMouseButton);
+    bool PointerAction=(Click||MouseDown)&&(!D.SheepInput.Active()||D.SheepInput.UsingPointer());
     bool HasPointer=PointerAction && H->DownAt.X>=0 &&
         H->DeprojectScreenPositionToWorld(H->DownAt.X,H->DownAt.Y,Origin,Pointer);
     D.HintTime=FMath::Max(0.,D.HintTime-Dt);
@@ -359,6 +363,8 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     const bool WasEating=D.Meal.Eating();
     D.Meal.Advance(Dt);
     if(WasEating&&!D.Meal.Eating())D.Jam.FinishMeal();
+    if(D.Dinner.Seated||D.Dinner.Blend>0||D.Home.Resting()||D.Choice!=Aim::None||
+       D.Meal.InHands()||Action(H,TEXT("Lunch"),true))D.SheepInput.Cancel();
     if(D.Dinner.Seated||D.Dinner.Blend>0){
         if(D.Dinner.Seated&&(D.Moving||D.Crouched||D.Jump>0||Action(H,TEXT("Jump"),true)||
             Action(H,TEXT("Inspect"),true)||Action(H,TEXT("Lunch"),true)||
@@ -507,7 +513,17 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     if(FMath::Abs(P.Y+2984)<85 && (D.Inside?View.X<-.82:View.X>.82))
         Test(Aim::Door,{-427,-2984,139},D.Inside?244:179);
 
-    bool Activate=Press||(H->Click&&D.Looking!=Aim::Lake);
+    const bool Ask=D.Looking==Aim::Pat&&D.CanAskSheep();
+    const bool WasAsking=D.SheepInput.Active();
+    const bool ByMouse=WasAsking?D.SheepInput.UsingPointer():PointerPress;
+    if(PointerPress&&(Ask||WasAsking))H->SheepPointer=true;
+    const bool OnSheep=Ask&&(!ByMouse||(HasPointer&&((D.Target-Head).GetSafeNormal()|Pointer)>.905));
+    const SheepAction Request=D.SheepInput.Update(Dt,OnSheep,Press,Held,PointerPress,MouseDown,Click,H->Drag);
+    if(Request==SheepAction::Toggle){
+        AskSheep();
+        Tell(D.Pet==Sheep::Staying?TEXT("She'll graze here."):TEXT("She'll follow you through the open gate by the barn pen."));
+    }
+    bool Activate=(Ask||WasAsking)?Request==SheepAction::Stroke:Press||(H->Click&&D.Looking!=Aim::Lake);
     if(D.Looking==Aim::Lake&&MouseDown&&H->Tap(EKeys::LeftMouseButton))Activate=true;
     // A hidden reply must never use up the only greeting for this visit.
     if(D.Looking==Aim::Fergus&&(!Prefs.HUD||D.Mill.Spoken()))Activate=false;
@@ -734,61 +750,11 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
 }
 void AWalker::Company(float Dt)
 {
-    auto& D=Day;
-    Point P=XY(Position);
-    double Gap=(D.Animal-P).Size();
-    if(!D.Inside&&D.Pet!=Sheep::Settled)
-    {
-        if(D.Pet!=Sheep::Following && (Gap<375||(D.Pet==Sheep::Waiting&&Gap<960)))
-        {
-            D.Pet=Sheep::Following;D.Hoofprints.Reset();
-        }
-        if(D.Pet==Sheep::Following)
-        {
-            if(Gap>980&&!D.AtGate){D.Pet=Sheep::Lost;D.Hoofprints.Reset();}
-            else
-            {
-                if(D.Hoofprints.IsEmpty()||(P-D.Hoofprints.Last()).Size()>24)D.Hoofprints.Add(P);
-                if(D.Hoofprints.Num()>95)D.Hoofprints.RemoveAt(0);
-                if(Map.InPen(P)&&Gap<460)D.AtGate=true;
-                // Use a frame's entire travel allowance even around a corner.
-                // Catch a jogger, but allow someone sprinting to lose the sheep.
-                double Left=Dt*(D.AtGate?246.:FMath::Clamp(192.+(Gap-150.)*.77,192.,383.));
-                if(!D.AtGate)Left=FMath::Min(Left,Gap-145.);
-                while(Left>.01 && !D.Hoofprints.IsEmpty())
-                {
-                    Point Target=D.Hoofprints[0];
-                    if(D.AtGate)
-                    {
-                        if(Map.InPen(D.Animal))Target=Point(-212,-215);
-                        else Target=(D.Animal.X< -700&&(D.Animal-Map.Gate).Size()>95)?Map.Gate:Point(-382,-215);
-                    }
-                    Point To=Target-D.Animal;
-                    double Step=FMath::Min3(To.Size(),Left,8.);
-                    if(Step<.01){
-                        if(D.AtGate||D.Hoofprints.Num()==1)break;
-                        D.Hoofprints.RemoveAt(0);
-                        continue;
-                    }
-                    Point Next=D.Animal+To.GetSafeNormal()*Step;
-                    if(!Map.CanStand(Next,18)||Map.Depth(Next)>31)
-                    {
-                        if(D.AtGate||D.Hoofprints.Num()==1)break;
-                        D.Hoofprints.RemoveAt(0);
-                        continue;
-                    }
-                    D.Animal=Next; D.SheepStride+=Step; Left-=Step;
-                    D.SheepHeading=FMath::RadiansToDegrees(FMath::Atan2(To.Y,To.X));
-                    if(!D.AtGate&&To.Size()<=Step+.1&&D.Hoofprints.Num()>1)D.Hoofprints.RemoveAt(0);
-                }
-                if(Map.InPen(D.Animal)&&D.AtGate&&(D.Animal-Point(-212,-215)).Size()<55)
-                {
-                    D.Pet=Sheep::Settled;
-                    D.Hint=TEXT("There's hay and a folded blanket by the gate.");
-                    D.HintTime=3.7;
-                }
-            }
-        }
+    const Sheep Before=Day.Pet;
+    AdvanceSheep(Dt);
+    if(Before==Sheep::Grazing&&Day.Pet==Sheep::Following){
+        Day.Hint=TEXT("Face her to ask her to stay, or lead her to the barn pen.");
+        Day.HintTime=5.;
     }
     AdvanceEtta(Dt);
 }

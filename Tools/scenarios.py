@@ -11,6 +11,7 @@ from living_kitchen_walks import living_kitchen, installed_kitchen
 from kitchen_choice_walk import kitchen_choices
 from hand_walks import hands_stress
 from spoon_walk import spoon_angles
+from pasture_walks import pasture_stay, pasture_controls, installed_pasture
 
 DATA=json.loads((PROJECT/'Content/Tuning/farm.json').read_text())
 LINES=json.loads((PROJECT/'Content/Tuning/trails.json').read_text())
@@ -1321,6 +1322,7 @@ def installed():
     w.at(-13856,3630).look(85,-14).wait(1.38).shot('dive',bird_ring=True,hud=False)
     installed_chamomile(w.key('H').reset())
     installed_kitchen(installed_garden(w.reset()))
+    installed_pasture(w)
     return w.reset().shot('fresh',hud=True,recipe=0,seed_type=-1,held_mark=0,kitchen=False,kingfisher=-1.,flock=-1.,baker_look=0.,**ROAD_FRESH,**YARD_FRESH,**HOME_START,**MILL_FRESH,**JAR_START,**NEW_BERRIES,distance=0,door_open=False,door_uses=0,cursor=True,locked=False,**FRESH,**GARDEN_START,**NEW_PEN,**NEW_LUNCH,**EMPTY_TABLE)
 
 def navigation():

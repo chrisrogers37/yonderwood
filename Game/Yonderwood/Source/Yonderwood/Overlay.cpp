@@ -313,10 +313,11 @@ void AFarmHUD::DrawHUD()
     bool Low=D.Looking==Aim::Pat||D.Meal.InHands()||D.Find(1)>=0||D.Inspect>0||
         D.Ewe.Holding!=Supply::None||D.ParcelLift>0;
     float Y=Low?38:555;
+    const bool AskSheep=D.Looking==Aim::Pat&&D.CanAskSheep();
     if(P.Prompt&&D.HintTime>0){
-        float Top=Low?Y:591;
+        const float Top=AskSheep?(P.Road&&D.Notice?138:92):(Low?Y:591);
         Rect(350,Top,580,44,Ink);Text(D.Hint,640,Top+12,Paper,1.04,1);
-        return;
+        if(!AskSheep)return;
     }
     if(D.Looking==Aim::None||D.Looking==Aim::Occupied)return;
     if(D.Looking==Aim::Pot&&D.CookTime>0)return;
@@ -332,6 +333,24 @@ void AFarmHUD::DrawHUD()
         if(Spot.Z>0)DrawLine(Spot.X-15*S,Spot.Y,Spot.X+15*S,Spot.Y,Gold,3*S);
     }
     if(!P.Prompt)return;
+    if(AskSheep){
+        // Keep both gestures in view while the route or response is visible.
+        const FString Keys=W->Binding(TEXT("Use"))+TEXT(" / Left click");
+        float KeyWidth=0,KeyHeight=0;
+        GetTextSize(Keys,KeyWidth,KeyHeight,GEngine->GetMediumFont(),S);
+        const float KeyScale=KeyWidth>156*S?156*S/KeyWidth:1.f;
+        Rect(350,Y,580,46,Ink);
+        Rect(360,Y+8,172,29,Gold);
+        Text(Keys,446,Y+13+9*(1-KeyScale),Ink,KeyScale,1);
+        Text(TEXT("Tap"),548,Y+13,Gold,1.05);
+        Text(TEXT("Stroke the sheep"),590,Y+13,Paper,1.05);
+        Rect(738,Y+10,1,26,Dye(0x52604b));
+        Text(TEXT("Hold"),754,Y+13,Gold,1.05);
+        Text(D.Pet==Sheep::Staying?TEXT("Come along"):TEXT("Stay here"),807,Y+13,Paper,1.05);
+        const float Progress=D.SheepInput.Progress();
+        if(Progress>0&&Progress<1)Rect(739,Y+43,191*Progress,3,Gold);
+        return;
+    }
     FString Verb;
     switch(D.Looking){
         case Aim::Chamomile:Verb=TEXT("Gather chamomile");break;
