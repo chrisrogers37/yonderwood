@@ -275,31 +275,31 @@ const TCHAR* CordKey(double S){return S<0?TEXT("TwineRight"):TEXT("TwineLeft");}
 void AWalker::PrepareFergus()
 {
     using namespace Miller;
-    auto* Owner=Land->GetOwner();
+    auto* LandOwner=Land->GetOwner();
     V Yard=FergusSpot()-V(0,0,124);
     Clay Bench,Clothes,Sack,Head,Eyes,Light;
     Trestle(Bench);
-    auto* Base=Bench.Mount(Owner,Grain,Land);
+    auto* Base=Bench.Mount(LandOwner,Grain,Land);
     Base->SetRelativeLocationAndRotation(Yard,FRotator(0,-90,0));
     Map.Block(XY(Yard)-Point(0,48),128,50);
     Map.Block(XY(Yard),60,46);
     WorkClothes(Clothes);
-    Clothes.Mount(Owner,Handwork,Base,true,true);
+    Clothes.Mount(LandOwner,Handwork,Base,true,true);
     FlourSack(Sack);
-    Sack.Mount(Owner,Handwork,Base,true,true);
+    Sack.Mount(LandOwner,Handwork,Base,true,true);
 
     Portrait(Head,Eyes,Light);
-    auto* Joint=Head.Mount(Owner,Lit,Base);
+    auto* Joint=Head.Mount(LandOwner,Lit,Base);
     Joint->SetRelativeLocation(Neck);
     Parts.Add(TEXT("FergusHead"),Joint);
-    auto* Lids=Eyes.Mount(Owner,Lit,Joint,false);
+    auto* Lids=Eyes.Mount(LandOwner,Lit,Joint,false);
     Lids->SetRelativeLocation({0,0,Miller::EyeHeight});
     Parts.Add(TEXT("FergusEyes"),Lids);
-    Light.Mount(Owner,Glow,Lids,false);
+    Light.Mount(LandOwner,Glow,Lids,false);
     for(double S:{-1.,1.}){
         Clay Arm,Cord;
         Miller::Grip(Arm,S);
-        auto* Hand=Arm.Mount(Owner,Handwork,Base,true,true);
+        auto* Hand=Arm.Mount(LandOwner,Handwork,Base,true,true);
         Hand->SetRelativeLocation(Elbow(S));
         Parts.Add(ArmKey(S),Hand);
         V End(0,0,0);
@@ -308,7 +308,7 @@ void AWalker::PrepareFergus()
             Cord.Rod(End,Next,.46,.46,Dye(I%2?0x923d29:0xb4532c));
             End=Next;
         }
-        auto* Tail=Cord.Mount(Owner,Lit,Base);
+        auto* Tail=Cord.Mount(LandOwner,Lit,Base);
         Tail->SetRelativeLocation(Knot);
         Parts.Add(CordKey(S),Tail);
     }

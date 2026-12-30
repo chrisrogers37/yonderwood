@@ -79,7 +79,7 @@ void TieSprigs(Clay& M)
     }
 }
 
-void ChamomileSprigs(Clay& M)
+void ChamomileSprigs(Clay& M,Pocket Kind=Pocket::Chamomile)
 {
     FRandomStream G(41251);
     struct Sprig { V Head; double Scale,Pitch,Yaw; };
@@ -103,7 +103,18 @@ void ChamomileSprigs(Clay& M)
         M.Rod(Joint,Stem.Head,.29,.17,Green,6);
         CutFrond(M,FMath::Lerp(Tie,Joint,.49),I%2?1.:-1.,7.+I%3,Green);
         CutFrond(M,Joint,I%2?-1.:1.,5.+I%3,Green);
-        CutBloom(M,Stem.Head,Stem.Scale,FRotator(Stem.Pitch,Stem.Yaw,0),G);
+        if(Kind==Pocket::Marigold){
+            for(int Petal=0;Petal<12;++Petal){
+                V Axis=FRotator(0,Petal*30.,0).Vector();
+                M.Egg(Stem.Head+Axis*2.2,{1.9,1.05,.9},Dye(Petal%2?0xf59c23:0xe17914),7,4,Axis.Rotation());
+            }
+            M.Egg(Stem.Head+V(0,0,.65),{1.7,1.7,1.3},Dye(0xb55011));
+        }else if(Kind==Pocket::Yarrow){
+            for(int Floret=0;Floret<9;++Floret){
+                V End=Stem.Head+FRotator(0,Floret*137.,0).Vector()*FMath::Sqrt(double(Floret));
+                M.Egg(End,{1,1,.7},Dye(0xf3edd6),6,4);
+            }
+        }else CutBloom(M,Stem.Head,Stem.Scale,FRotator(Stem.Pitch,Stem.Yaw,0),G);
     }
     TieSprigs(M);
 }
@@ -117,6 +128,11 @@ void AWalker::PrepareHerbBunch()
     Bench->SetRelativeLocation(HerbBenchSpot());
     Parts.Add(TEXT("BenchChamomile"),Bench);
     Parts.Add(TEXT("CarryChamomile"),Herbs.Mount(Land->GetOwner(),Lit,Eye,false));
+    for(auto Kind:{Pocket::Marigold,Pocket::Yarrow}){
+        Clay Sprigs;
+        ChamomileSprigs(Sprigs,Kind);
+        Parts.Add(Kind==Pocket::Marigold?TEXT("CarryGold"):TEXT("CarryYarrow"),Sprigs.Mount(Land->GetOwner(),Lit,Eye,false));
+    }
     ShowHerbBunch(0);
 }
 
@@ -124,11 +140,15 @@ void AWalker::ShowHerbBunch(double Bob)
 {
     const auto& D=Day;
     Parts.FindChecked(TEXT("BenchChamomile"))->SetVisibility(D.Herbs.Placed());
-    auto* Held=Parts.FindChecked(TEXT("CarryChamomile")).Get();
-    const bool Lift=D.Herbs.Carrying()&&D.Preview==Pocket::Chamomile&&D.Showing(Pocket::Chamomile)&&
+    const bool Gold=D.Preview==Pocket::Marigold && D.Herbs.Marigold;
+    const bool White=D.Preview==Pocket::Yarrow && D.Herbs.Yarrow;
+    auto* Held=Parts.FindChecked(Gold?TEXT("CarryGold"):White?TEXT("CarryYarrow"):TEXT("CarryChamomile")).Get();
+    const bool Lift=(Gold||White||(D.Herbs.Carrying()&&D.Preview==Pocket::Chamomile))&&D.Showing(D.Preview)&&
         D.ParcelLift<=0&&D.Touch<=0&&D.Doing==Aim::None&&!D.Meal.InHands()&&!D.Dinner.Seated&&
         D.Dinner.Blend==0&&D.Find(1)<0&&D.Ewe.Holding==Supply::None&&D.Pour<=0&&!D.Home.Resting();
-    Held->SetVisibility(Lift);
+    Parts.FindChecked(TEXT("CarryGold"))->SetVisibility(Gold&&Lift);
+    Parts.FindChecked(TEXT("CarryYarrow"))->SetVisibility(White&&Lift);
+    Parts.FindChecked(TEXT("CarryChamomile"))->SetVisibility(!Gold&&!White&&Lift);
     if(!Lift)return;
 
     // Turn the bench's upper face toward the eye and grip below the knot.

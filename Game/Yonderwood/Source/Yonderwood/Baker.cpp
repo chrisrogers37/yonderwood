@@ -299,30 +299,30 @@ const FName HandKey[]={TEXT("BakerHandL"),TEXT("BakerHandR")};
 void AWalker::PrepareBaker()
 {
     using namespace Bakehouse;
-    auto* Owner=Land->GetOwner();
+    auto* LandOwner=Land->GetOwner();
     Clay Board,Plaits,Loaf,Clothes,Head,Lids,Light,Upper,Lower;
     BreadBoard(Board,Plaits);
-    auto* Base=Board.Mount(Owner,Grain,Land);
+    auto* Base=Board.Mount(LandOwner,Grain,Land);
     Base->SetRelativeLocationAndRotation(BakerSpot()-V(0,0,152),FRotator(0,180,0));
-    Plaits.Mount(Owner,Handwork,Base,true,true);
+    Plaits.Mount(LandOwner,Handwork,Base,true,true);
     RoundLoaf(Loaf);
-    Parts.Add(TEXT("BakerLoaf"),Loaf.Mount(Owner,Handwork,Base,true,true));
+    Parts.Add(TEXT("BakerLoaf"),Loaf.Mount(LandOwner,Handwork,Base,true,true));
     Apron(Clothes);
-    Parts.Add(TEXT("BakerApron"),Clothes.Mount(Owner,Handwork,Base,true,true))->SetRelativeLocation(Waist);
+    Parts.Add(TEXT("BakerApron"),Clothes.Mount(LandOwner,Handwork,Base,true,true))->SetRelativeLocation(Waist);
     Portrait(Head,Lids,Light);
     Hair(Head);
-    auto* Joint=Head.Mount(Owner,Lit,Base);
+    auto* Joint=Head.Mount(LandOwner,Lit,Base);
     Parts.Add(TEXT("BakerHead"),Joint);
-    auto* Eyes=Lids.Mount(Owner,Lit,Joint,false);
+    auto* Eyes=Lids.Mount(LandOwner,Lit,Joint,false);
     Parts.Add(TEXT("BakerEyes"),Eyes)->SetRelativeLocation({0,0,EyeLine});
-    Light.Mount(Owner,Glow,Eyes,false);
+    Light.Mount(LandOwner,Glow,Eyes,false);
     Sleeves(Upper,Lower);
     for(int I=0;I<2;++I){
         Clay Palm;
         Hand(Palm,I?1.:-1.);
-        Parts.Add(SleevesKey[I],Upper.Mount(Owner,Handwork,Base,true,true));
-        Parts.Add(ArmKey[I],Lower.Mount(Owner,Handwork,Base,true,true));
-        Parts.Add(HandKey[I],Palm.Mount(Owner,Handwork,Base,true,true));
+        Parts.Add(SleevesKey[I],Upper.Mount(LandOwner,Handwork,Base,true,true));
+        Parts.Add(ArmKey[I],Lower.Mount(LandOwner,Handwork,Base,true,true));
+        Parts.Add(HandKey[I],Palm.Mount(LandOwner,Handwork,Base,true,true));
     }
 }
 

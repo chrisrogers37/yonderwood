@@ -47,6 +47,8 @@ struct Life
     int KitchenPick=0, CookMask=0, CookPrior=0;
     double CookTime=0,BrothTurn=0,HearthLean=0,HearthStartHeight=StandingEyeHeight;
     Care Ewe;
+    int PailHome=-1;
+    bool PailFull=false, TroughFull[2]={false,false};
     Lunch Meal;
     Supper Dinner;
     FamilyMemory Memory;
@@ -93,6 +95,7 @@ struct Life
         if(HourTo>=Garden::NextHour(Hour,Garden::Morning))
         {
             Ewe.Dawn();
+            TroughFull[0]=TroughFull[1]=false;
             Meal.Dawn();
             Jam.Dawn();
             Trip.Dawn();

@@ -193,11 +193,13 @@ double Valley::Bed(Point P)
         double Along=Ease(-620,520,Y)*(1-Ease(2240,2960,Y));
         H=FMath::Lerp(H,-365.,Across*Along);
     }
-    return H;
+    const double BarnEdge=FMath::Max(FMath::Abs(X-942.)-370.,FMath::Abs(Y+1210.)-375.);
+    return H*Ease(0,245,BarnEdge);
 }
 bool Valley::Indoors(Point P)
 {
-    return P.X>-430&&P.X<267&&P.Y>-3424&&P.Y<-2544;
+    return (P.X>-430&&P.X<267&&P.Y>-3424&&P.Y<-2544) ||
+           (P.X>-100&&P.X<267&&P.Y>-3890&&P.Y<=-3424);
 }
 bool Valley::IsBridge(Point P)
 {
@@ -207,6 +209,11 @@ double Valley::Deck(Point P){return -518+36*FMath::Cos((P.X+5344)*.00315);}
 double Valley::Height(Point P)
 {
     if(IsBridge(P))return Deck(P);
+    // Raised plank floor and threshold. This outbuilding stays in outdoor gameplay.
+    if(P.X>=616 && P.X<=1052 && P.Y>=-2180 && P.Y<=-1570)return 22.;
+    if(P.X>=568 && P.X<616 && FMath::Abs(P.Y+1880)<106)return 11.;
+    // The kitchen terrace sits one step down from the back door.
+    if(P.X>=267 && Sq(P.X-499)+Sq(P.Y+2778)<=Sq(266.))return 11.;
     if(Indoors(P))return 22.;
     if(P.X>=-583 && P.X<=-420 && FMath::Abs(P.Y+2984)<141)return P.X>=-538?22:11;
     return Bed(P);

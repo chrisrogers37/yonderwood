@@ -171,9 +171,9 @@ void AWalker::MarketCart()
     Sack(Load,{21,-17,60},68,-2);
     Load.Finish(.1f);
     BakingBoard(Wood,Load);
-    auto* Owner=Land->GetOwner();
-    Wood.Mount(Owner,Grain,Land)->SetRelativeLocation(Base);
-    Load.Mount(Owner,Handwork,Land,true,true)->SetRelativeLocation(Base);
+    auto* LandOwner=Land->GetOwner();
+    Wood.Mount(LandOwner,Grain,Land)->SetRelativeLocation(Base);
+    Load.Mount(LandOwner,Handwork,Land,true,true)->SetRelativeLocation(Base);
 
     // Leave the grass between the wheels and the doorstep walkable.
     Map.Block(XY(Base),144,92);

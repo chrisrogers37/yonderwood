@@ -34,6 +34,10 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
 {
     auto State=MakeShared<FJsonObject>();
     State->SetStringField(TEXT("build"),Version);
+    State->SetBoolField(TEXT("marigold_packed"),Day.Contents().Find(Farm::Pocket::Marigold)>=0);
+    State->SetBoolField(TEXT("yarrow_packed"),Day.Contents().Find(Farm::Pocket::Yarrow)>=0);
+    State->SetBoolField(TEXT("marigold_visible"),Parts.FindChecked(TEXT("MeadowMarigold"))->IsVisible());
+    State->SetBoolField(TEXT("yarrow_visible"),Parts.FindChecked(TEXT("MeadowYarrow"))->IsVisible());
     State->SetBoolField(TEXT("chamomile_growing"),Day.Herbs.Growing());
     State->SetBoolField(TEXT("chamomile_packed"),Day.Herbs.Carrying());
     State->SetBoolField(TEXT("chamomile_placed"),Day.Herbs.Placed());
@@ -332,9 +336,12 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetBoolField(TEXT("spray"),Parts.FindChecked(TEXT("BridgeSpray"))->IsVisible());
     State->SetBoolField(TEXT("ripple"),Parts.FindChecked(TEXT("BridgeRippleA"))->IsVisible() ||
         Parts.FindChecked(TEXT("BridgeRippleB"))->IsVisible() || Parts.FindChecked(TEXT("BridgeRippleC"))->IsVisible());
-    State->SetNumberField(TEXT("badge"),Day.Yard.Badge);
+    State->SetNumberField(TEXT("pail"),Day.PailHome);
+    State->SetBoolField(TEXT("pail_full"),Day.PailFull);
+    State->SetBoolField(TEXT("barn_full"),Day.TroughFull[0]);
+    State->SetBoolField(TEXT("pasture_full"),Day.TroughFull[1]);
     State->SetNumberField(TEXT("oak_door"),Day.Yard.Door);
-    State->SetNumberField(TEXT("wood_yaw"),FMath::Abs(Parts.FindChecked(TEXT("PaddockBadge"))->GetRelativeRotation().Yaw));
+    State->SetNumberField(TEXT("wood_yaw"),0);
     State->SetNumberField(TEXT("oak_yaw"),Parts.FindChecked(TEXT("OakDoor"))->GetRelativeRotation().Yaw);
     State->SetBoolField(TEXT("lamp_lit"),Day.Home.Lit);
     State->SetNumberField(TEXT("lamp_open"),Day.Home.Lamp);

@@ -117,6 +117,61 @@ void AWalker::ChamomileClearing()
     }
     LadybirdLeaf(Stubble,Valley::At(Origin+Point(-24,39),-2));
     auto* Root=Land->GetOwner();
+    // Keep wildflower drifts low and leave room to approach the three taller patches.
+    FRandomStream MeadowRand(Map.Seed+631);
+    Clay Field;
+    const Point Middle(-1080,-6000);
+    for(int I=0;I<98;++I){
+        const double DriftAngle=I*2.4,Dist=MeadowRand.FRandRange(120,880);
+        Point Clump=Middle+Point(FMath::Cos(DriftAngle)*Dist,FMath::Sin(DriftAngle)*Dist*.92);
+        for(int J=0;J<14;++J){
+            Point P=Clump+Point(MeadowRand.FRandRange(-98,98),MeadowRand.FRandRange(-95,95));
+            if(Map.Path(P)<65 || (P-Origin).Size()<141 || (P-XY(MarigoldSpot())).Size()<125 ||
+               (P-XY(YarrowSpot())).Size()<125)continue;
+            V Ground=Valley::At(P,-3);
+            V Tip=Ground+V(MeadowRand.FRandRange(-9,9),4,MeadowRand.FRandRange(15,39));
+            const Color Grass=Dye(I%2?0x788749:0x687842,MeadowRand.FRandRange(.68,1.12));
+            Field.Tri(Ground-V(1,0,0),Ground+V(1,0,0),Tip,Grass);
+            Field.Tri(Ground-V(0,1,0),Tip,Ground+V(0,1,0),Grass);
+            for(double Side:{-1.,1.})
+                Field.Tri(Ground,Ground+V(8*Side,3,17),Ground+Up*10,Grass);
+            if(J%3==0){
+                Color Petals=Dye(I%3==0?0x9582b5:I%3==1?0xc89bb2:0xd1b967);
+                Field.Egg(Tip,{2.8,2.8,1.5},Petals,6,3);
+            }
+        }
+    }
+    Field.Mount(Root,Lit,Land,false);
+    for(bool Gold:{true,false}){
+        Clay Flowers;
+        Point Spot=XY(Gold?MarigoldSpot():YarrowSpot());
+        for(int I=0;I<27;++I){
+            V Axis=FRotator(0,137.5*I,0).Vector();
+            V Foot=Valley::At(Spot+XY(Axis)*(8.*FMath::Sqrt(double(I))),-2);
+            V Crown=Foot+Up*(MeadowRand.FRandRange(36,56)+(Gold?0:11))+Axis*9;
+            auto Green=Dye(Gold?0x587132:0x55724b);
+            Flowers.Rod(Foot,Crown,.56,.29,Green,5);
+            for(int J=1;J<5;++J){
+                V Joint=FMath::Lerp(Foot,Crown,J*.18);
+                V Dir=FRotator(0,J*125.+I*78,0).Vector();
+                if(!Gold)ChamomileLeaf(Flowers,Joint,Dir,13,Green);
+                else Flowers.Egg(Joint+Dir*5+Up*2,{7,2.8,.8},Green,6,4,FRotator(18,J*125.+I*78,0));
+            }
+            if(Gold){
+                for(int J=0;J<14;++J){
+                    V Ray=FRotator(0,J*25.71,0).Vector();
+                    Flowers.Egg(Crown+Ray*3,{2.8,1.52,1},Dye(J%2?0xf69a1d:0xda6712),6,4,FRotator(18,J*25.71,0));
+                }
+                Flowers.Egg(Crown+Up,{2.5,2.5,1.7},Dye(0xa44c16),9,5);
+            }else for(int J=0;J<14;++J){
+                V Ray=FRotator(0,J*137.5,0).Vector();
+                V End=Crown+Ray*(1.68*FMath::Sqrt(double(J)))+Up*(3-J*.15);
+                Flowers.Rod(Crown-Up*4,End,.23,.13,Green,4);
+                Flowers.Egg(End,{1.76,1.76,1.1},Dye(0xf6ead6),6,4);
+            }
+        }
+        Parts.Add(Gold?TEXT("MeadowMarigold"):TEXT("MeadowYarrow"),Flowers.Mount(Root,Lit,Land));
+    }
     Border.Mount(Root,Wind,Land,false);
     Stubble.Mount(Root,Lit,Land);
     Parts.Add(TEXT("ChamomileHeads"),Blooms.Mount(Root,Lit,Land));
@@ -125,5 +180,7 @@ void AWalker::ChamomileClearing()
 
 void AWalker::ShowChamomile()
 {
+    Parts.FindChecked(TEXT("MeadowMarigold"))->SetVisibility(!Day.Herbs.Marigold);
+    Parts.FindChecked(TEXT("MeadowYarrow"))->SetVisibility(!Day.Herbs.Yarrow);
     Parts.FindChecked(TEXT("ChamomileHeads"))->SetVisibility(Day.Herbs.Growing());
 }

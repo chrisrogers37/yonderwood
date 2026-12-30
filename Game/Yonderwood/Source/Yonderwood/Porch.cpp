@@ -267,9 +267,9 @@ void AWalker::HomeDetails()
         double Y=-2984+S*259;
         // Rubble plinth around the house, interrupted at the front door.
         Rubble(Masonry,G,{-446,Y-176,-11},{0,1,0},{0,0,1},{-1,0,0},352,92,4);
-        Rubble(Masonry,G,{-428,-2984.+S*445,-9},{1,0,0},{0,0,1},{0,S,0},699,89,4);
+        Rubble(Masonry,G,{-428,-2984.+S*445,-9},{1,0,0},{0,0,1},{0,S,0},S<0?324:699,89,4);
         Hew(Oak,G,{-452,Y-178,83},{-452,Y+179,83},29,15,Log());
-        Hew(Oak,G,{-430,-2984+S*451,82},{274,-2984+S*451,82},25,14,Log());
+        Hew(Oak,G,{-430,-2984+S*451,82},{S<0?-104.:274.,-2984+S*451,82},25,14,Log());
         Hew(Oak,G,{-449,Y+S*165,-4},{-449,Y+S*168,381},34,32,Log());
         Hew(Oak,G,{-450,-2984+S*82,21},{-450,-2984+S*82,273},23,27,Log());
         Hew(Oak,G,{-450,Y+S*164,246},{-450,Y+S*47,363},21,17,Log());
@@ -362,6 +362,7 @@ void AWalker::HomeDetails()
         for(double Z:{401.,462.})Oak.Box({-82,Side+S*17,Z},{107,8,7},Dark);
         for(int I=0;I<12;++I){
             auto P=V(-411.+I*57,Side+S*52,40);
+            if(S<0 && P.X> -150)P.Y-=540;
             Leaf.Egg(P,{44,47,G.FRandRange(33,69)},Dye(0x476131,G.FRandRange(.7,1.15)),9,5);
         }
         Blooms({-311,Side+S*58,77},{1,0,0});

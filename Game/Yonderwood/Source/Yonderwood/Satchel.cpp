@@ -8,6 +8,8 @@ PackList Life::Contents()const
 {
     PackList List;
     List.Add(Pocket::Chamomile,Herbs.Carrying());
+    List.Add(Pocket::Marigold,Herbs.Marigold);
+    List.Add(Pocket::Yarrow,Herbs.Yarrow);
     List.Add(Pocket::Jar,Trip.HasJar());
     List.Add(Pocket::Flowers,Trip.Flowers());
     List.AddHarvest(Plot.Produce);

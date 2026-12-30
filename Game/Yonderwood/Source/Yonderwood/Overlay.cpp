@@ -224,6 +224,12 @@ void AFarmHUD::DrawHUD()
         Dot({-13880,-74},10,Ink);
         Dot({-13880,-74},5,Paper);
         Text(TEXT("FARM   /   footpaths"),228,76,Ink,1.4);
+        // Offset the optional sketch label away from the garden path.
+        const auto Meadow=Screen({-1080,-6000});
+        DrawLine(Meadow.X,Meadow.Y,Width*.5-170*S,Height*.5-86*S,Dye(0x50623c),1.5*S);
+        Dot({-1080,-6000},11,Dye(0x50623c));
+        Dot({-1080,-6000},5,Dye(0xf1bc4e));
+        Text(TEXT("Woodland meadow"),464,259,Ink,1.,2);
         Text(TEXT("Cottage"),536,251,Ink,1.05,1);
         Text(TEXT("High trail"),615,124,Ink,1.05,1);
         Text(TEXT("Lake"),827,187,Paper,1.,1);
@@ -255,6 +261,8 @@ void AFarmHUD::DrawHUD()
             if(!Note.IsEmpty())Text(Note,64,PackY+35,Gold);
             PackY+=Height+8;
         };
+        if(D.Herbs.Marigold&&D.Showing(Pocket::Marigold))Item(TEXT("Marigold"),TEXT("Woodland meadow"));
+        if(D.Herbs.Yarrow&&D.Showing(Pocket::Yarrow))Item(TEXT("Yarrow"),TEXT("Woodland meadow"));
         if(D.Herbs.Carrying()&&D.Showing(Pocket::Chamomile))Item(TEXT("Chamomile"),TEXT("For the drying bench"));
         if(D.Trip.HasJar()&&D.Showing(Pocket::Jar))Item(TEXT("Borrowed jar"),TEXT("Right at the jug in the village"));
         if(D.Trip.Flowers()&&D.Showing(Pocket::Flowers))Item(TEXT("Flowers for Etta"),TEXT("For the vase on the porch"));
@@ -334,6 +342,10 @@ void AFarmHUD::DrawHUD()
     if(!P.Prompt)return;
     FString Verb;
     switch(D.Looking){
+        case Aim::ClimbLoft:Verb=TEXT("Climb to Cade's loft");break;
+        case Aim::LeaveLoft:Verb=TEXT("Climb down to the kitchen");break;
+        case Aim::Marigold:Verb=TEXT("Gather marigold");break;
+        case Aim::Yarrow:Verb=TEXT("Gather yarrow");break;
         case Aim::Chamomile:Verb=TEXT("Gather chamomile");break;
         case Aim::HerbBench:Verb=D.Herbs.Carrying()?TEXT("Lay out the chamomile"):
             D.Herbs.Placed()?TEXT("Check the drying flowers"):TEXT("Look at Etta's workbench");break;
@@ -347,7 +359,9 @@ void AFarmHUD::DrawHUD()
         case Aim::Spinner:Verb=TEXT("Spin the little bird");break;
         case Aim::Bell:Verb=TEXT("Ring the yard bell");break;
         case Aim::Stone:Verb=TEXT("Flick a pebble");break;
-        case Aim::Badge:Verb=TEXT("Turn the sheep sign");break;
+        case Aim::Pail:Verb=D.PailHome<0?TEXT("Take the bucket"):TEXT("Return the bucket");break;
+        case Aim::DrawWater:Verb=D.PailFull?TEXT("Bucket full"):TEXT("Fill bucket at well");break;
+        case Aim::Trough:Verb=D.TroughFull[D.Row]?TEXT("Trough full"):D.PailFull?TEXT("Pour water into trough"):TEXT("Check water");break;
         case Aim::Hollow:Verb=D.Yard.Open?TEXT("Close the little door"):TEXT("Open the little door");break;
         case Aim::Lantern:Verb=D.Home.Lit?TEXT("Shade the lantern"):TEXT("Open the lantern hood");break;
         case Aim::Workbox:Verb=D.Home.TinOpen?TEXT("Close the sewing tin"):TEXT("Open the sewing tin");break;
@@ -365,7 +379,7 @@ void AFarmHUD::DrawHUD()
         case Aim::Pat:Verb=D.Ewe.Holding==Supply::Blanket?TEXT("Tuck her in"):
             D.Ewe.Holding==Supply::Hay?TEXT("Offer the hay"):TEXT("Stroke the sheep");break;
         case Aim::Hay:Verb=D.Ewe.Fed?TEXT("Check the rack"):D.Ewe.Holding==Supply::Hay?TEXT("Put the hay back"):TEXT("Take some hay");break;
-        case Aim::Blanket:Verb=D.Ewe.Warm?TEXT("Check the rail"):D.Ewe.Holding==Supply::Blanket?TEXT("Fold it back up"):TEXT("Take the blanket");break;
+        case Aim::Blanket:Verb=D.Ewe.Warm?TEXT("Check the shelf"):D.Ewe.Holding==Supply::Blanket?TEXT("Fold it back up"):TEXT("Take the blanket");break;
         case Aim::Garden:Verb=W->GardenPrompt();break;
         case Aim::Pot:Verb=D.Plot.Bunches>1?
             TEXT("Choose vegetables"):D.Plot.Bunches?TEXT("Add vegetables to soup"):TEXT("Smell the soup");break;

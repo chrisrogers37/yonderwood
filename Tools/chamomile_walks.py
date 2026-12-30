@@ -1,7 +1,9 @@
 """A continuous herb outing and isolated checks of the satchel and visits."""
 
 PATCH = (-1480, -5520)
-BENCH = (-1140, -4130)
+BENCH = (900, -2010)
+# Pass the cottage on the garden side and turn before the fence into the yard.
+YARD = [(-550, -2984), (-555, -1950), (145, -1880)]
 GROWING = dict(chamomile_growing=True, chamomile_packed=False, chamomile_placed=False,
                herb_heads=True, herb_drying=False, herb_held=False, etta_noticed=False)
 PACKED = dict(chamomile_growing=False, chamomile_packed=True, chamomile_placed=False,
@@ -34,12 +36,15 @@ def installed_chamomile(w):
     w.shot('herb_hand', hud=False, satchel=False, pocket_preview=0, herb_held=True,
            visible_arms=1, left_grip='hay', right_grip='empty', **PACKED)
 
-    w.go(*cut[7]).go(-1600, -4130).look(0, -3).wait(.35)
+    path(w.go(*cut[7]), cut[6::-1])
+    path(w, YARD).look(0, -5).wait(.35)
     w.shot('herb_shed', hud=False, **PACKED)
+    w.go(720, -1880).look(0, -6).wait(.3).shot('shed_inside', hud=False, **PACKED)
     w.go(*BENCH).look(0, -35).shot('herb_board', hud=False, target=40, **PACKED)
     w.key().wait(1.1).shot('herb_bunch', hud=False, pockets=0, etta_noticed=False, **DRYING)
-    w.go(-1600, -4130)
-    path(w, cut[6::-1]).key('H').key('R').enter().go(-194, -2984).go(-156, -3122)
+    w.go(725, -1880).look(-78, -14).shot('shed_rack', hud=False, **DRYING)
+    path(w, YARD[::-1])
+    w.key('H').key('R').enter().go(-194, -2984).go(-156, -3122)
     w.aim((-178, -3260, 134)).mark('herb_home', target=7, inside=True, greetings=0,
                                    woman='mending', invites=0, etta_noticed=False, **DRYING)
     w.key().wait(.7).shot('herb_thanks', speaker='Etta', words=THANKS, greetings=1,
@@ -121,7 +126,7 @@ def herb_details():
     click().wait(1.1).shot('placed_click', target=40, pockets=1, etta_noticed=False, **DRYING, **ON_LOAN)
     click().wait(1.1).key('Q').shot('only_jar', selected=1, pockets=1, **DRYING, **ON_LOAN)
     w.key('Q').option(3, 'Left', 4).close().key('H')
-    w.at(-1410, -4200).look(11, -5).wait(.7).shot('shed_dusk', hud=False, preview=20, **DRYING)
+    w.at(145, -1880).look(0, -5).wait(.7).shot('shed_dusk', hud=False, preview=20, **DRYING)
     bench().shot('bunch_dusk', hud=False, **DRYING)
     w.option(3, 'Right', 4).close().key('H')
     morning(w)

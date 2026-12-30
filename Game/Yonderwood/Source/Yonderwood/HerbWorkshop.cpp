@@ -89,7 +89,7 @@ void BenchTools(Clay& Tools,V Top)
 
 FVector AWalker::HerbBenchSpot()
 {
-    return Valley::At({-1040,-4130},90);
+    return Valley::At({1000,-2010},90);
 }
 
 void AWalker::HerbWorkshop()
@@ -100,37 +100,83 @@ void AWalker::HerbWorkshop()
     const V X(1,0,0),Y(0,1,0),Z(0,0,1);
     const V Top=HerbBenchSpot(),Base=Top-Z*90;
     const Color Oak=Dye(0x74472d),Honey=Dye(0xaa7347),Iron=Surface(Dye(0x39332d),.8f);
-    // The fall carries rain away from the open front. Sink each post into
-    // the hill independently and keep the worktop horizontal.
-    for(double S:{-1.,1.}){
-        for(double DX:{-68.,48.}){
-            V Foot=Base+V(DX,S*122,0);
-            Hew(Wood,G,Valley::At(XY(Foot),-9),Foot+Z*(258-DX*.22),17,17,Oak);
-            Map.Block(XY(Foot),20,20);
+    // Lean-to on the barn's -Y wall. Local +Y reaches the barn at 440.
+    // Span the yard entrance with a lintel, keeping the floor clear of posts.
+    const Color Sill=Dye(0x513a29), Pine=Dye(0x825538);
+    auto GrainTone=[&](){return Dye(0x79543b,G.FRandRange(.81,1.17));};
+    auto HeightAt=[](double D){return 238.+(D+170.)*.11;};
+    auto Beam=[&](V A,V B,double Size){
+        Hew(Wood,G,Base+A,Base+B,Size,Size,Sill);
+    };
+    for(int I=0;I<31;++I)
+        Wood.Box(Base+V(-165,-160+I*20.,-4),{436,19.85,8},GrainTone());
+    Wood.Box(Base+V(-165,140,-25),{431,610,40},Sill);
+    Wood.Box(Base+V(-408,130,-20),{49,212,18},Dye(0x847969));
+    // Each plank follows the lean-to pitch. Open entrance is 180 cm wide.
+    for(double DX:{-380.,50.}){
+        for(int I=0;I<31;++I){
+            const double D=-160+I*20.;
+            const double Bottom=DX<0 && D>40 && D<220 ? 216. : -4.;
+            const double H=HeightAt(D);
+            Wood.Box(Base+V(DX,D,(H+Bottom)*.5),{10,19.9,H-Bottom},
+                     DX<0?GrainTone():Dye(0x586049,G.FRandRange(.72,1.17)));
         }
-        V Front=Base+V(-68,S*122,0);
-        Hew(Wood,G,Front+Z*219,Front+Z*264-Y*(S*57),11,12,Oak);
-        Hew(Wood,G,Front+Z*219,Front+Z*289-X*57,11,12,Oak);
+        Beam({DX,-185,HeightAt(-185)-6},{DX,442,HeightAt(442)-6},15);
+        for(double D:{-170.,40.,220.,425.})
+            Beam({DX,D,-8},{DX,D,HeightAt(D)},15);
     }
-    for(double DX:{-68.,48.}){
-        V Beam=Base+V(DX,0,252-DX*.22);
-        Hew(Wood,G,Beam-Y*148,Beam+Y*148,14,16,Oak);
+    Map.Block(XY(Base+V(-380,-65,0)),22,215);
+    Map.Block(XY(Base+V(-380,330,0)),22,220);
+    Map.Block(XY(Base+V(50,135,0)),18,615);
+    Beam({-380,25,216},{-380,235,216},18);
+    for(double D:{-154.,240.}){
+        Beam({-388,D,46},{-388,D+165,46},9);
+        Beam({-388,D,198},{-388,D+165,198},9);
+        Beam({-388,D,46},{-388,D+165,198},9);
     }
-    for(int I=-3;I<=3;++I){
-        V Rafter=Base+Y*(I*44.)+Z*265;
-        Hew(Wood,G,Rafter+V(-164,0,36),Rafter+V(81,0,-18),10,11,Oak);
+    // Garden-facing window, cill and mullions over the drying shelves.
+    for(int I=0;I<22;++I){
+        double DX=-375+I*20.;
+        Wood.Box(Base+V(DX,-170,47),{19.8,10,110},GrainTone());
+        bool Window=I>=4 && I<=11;
+        double Low=Window?194.:102.;
+        Wood.Box(Base+V(DX,-170,(Low+238)*.5),{19.8,10,238-Low},GrainTone());
     }
-    V Ridge=Base+V(-167,0,308);
-    V Fall(25,0,-5.5);
-    for(int I=0;I<10;++I)
-        EasedBoard(Wood,Ridge+Fall*(I+.5),Y*158,Fall*.5,4,Oak*G.FRandRange(.81,1.16));
-    Tiling(Wood,G,Ridge+Z*4-Y*149+Fall*.5,Y,Fall,16,10,19.4);
+    for(double DX:{-305.,-225.,-145.})Beam({DX,-170,100},{DX,-170,198},7);
+    for(double H:{100.,195.})Beam({-318,-170,H},{-132,-170,H},12);
+    Map.Block(XY(Base+V(-165,-170,0)),434,14);
+    // Seat the high edge under the existing barn eaves.
+    for(int I=0;I<=7;++I){
+        double DX=-380+I*61.;
+        Beam({DX,-205,223},{DX,441,294},12);
+    }
+    V High=Base+V(-170,440,306);
+    V Fall(0,-25,-2.75);
+    for(int I=0;I<26;++I)
+        EasedBoard(Wood,High+Fall*(I+.5),X*254,Fall*.5,5,Oak);
+    Tiling(Wood,G,High-X*243+Z*4+Fall*.5,X,Fall,26,26,19.4);
+    Beam({-425,-208,230},{86,-208,230},13);
 
-    // Weathered, green-stained backboards frame the open shelves.
-    for(int I=-7;I<=7;++I)
-        EasedBoard(Wood,Base+V(44,I*15.,124),Z*127,Y*7.45,6,Dye(0x57604b,G.FRandRange(.64,1.08)));
-    for(double H:{27.,210.})Hew(Wood,G,Base+V(49,-122,H),Base+V(49,122,H),9,11,Oak);
-    Map.Block(XY(Base+X*47),16,244);
+    // Slatted storage for supplies and a hanging rail alongside the window.
+    const V Rack=Base+V(-220,-140,0);
+    for(double DX:{-90.,90.})for(double DY:{-17.,17.})
+        Wood.Box(Rack+V(DX,DY,45),{7,7,92},Sill);
+    for(double H:{12.,53.,90.})for(int I=-2;I<=2;++I)
+        Wood.Box(Rack+V(0,I*9.,H),{194,8.7,4},Pine);
+    for(int I=0;I<3;++I){
+        V Bin=Rack+V(-60+I*60.,0,14);
+        for(int J=0;J<3;++J)Wood.Box(Bin+Z*(5+J*10.),{53,36,9},GrainTone());
+        Wood.Box(Bin+V(0,18,21),{15,2,4},Sill);
+        Crockery(Goods,Bin+Z*41,23+I*3,Dye(0x795f45));
+    }
+    Map.Block(XY(Rack),194,46);
+    V RailBracket=Base+V(-80,-141,192);
+    Beam({-80,-167,204},{-80,-96,204},6);
+    DryingRack(Wood,Goods,G,RailBracket+Y*44);
+    Wood.Rod(RailBracket-Y,RailBracket+Z*13,1,1,Iron);
+    Wood.Rod(RailBracket+Y*83,RailBracket+Y*83+Z*13,1,1,Iron);
+    Wood.Rod(RailBracket+Y*83+Z*13,RailBracket+Y*9+Z*13,2,2,Oak);
+    for(double H:{27.,210.})Beam({39,-160,H},{39,420,H},8);
 
     for(double S:{-1.,1.}){
         for(double DX:{-22.,24.}){
@@ -170,10 +216,41 @@ void AWalker::HerbWorkshop()
     Wood.Rod(Lamp-Z*11,Lamp-Z*8,8,9,Iron,12);
     Wood.Rod(Lamp+Z*8,Lamp+Z*14,11,3,Iron,12);
     for(double S:{-1.,1.})for(double T:{-1.,1.}){
-        V Bar=Lamp+V(S*5.4,T*5.4,0);
-        Wood.Rod(Bar-Z*9,Bar+Z*9,.73,.73,Iron);
+        V CageBar=Lamp+V(S*5.4,T*5.4,0);
+        Wood.Rod(CageBar-Z*9,CageBar+Z*9,.73,.73,Iron);
     }
     Glass.Rod(Lamp-Z*8,Lamp+Z*8,7,7,Dye(0xffbc61),12);
+    // The barn-side bay shares the remedy shed roof. Keep its props out
+    // of the chamomile interaction and leave the central aisle clear.
+    const V Bench=Base+Y*244;
+    FRandomStream Tools(Map.Seed+8194);
+    for(double S:{-1.,1.}){
+        for(double DX:{-26.,26.})
+            Wood.Box(Bench+V(DX,S*81,39),{12,12,98},Oak);
+        Wood.Box(Bench+V(S*26,0,69),{8,180,17},Oak);
+    }
+    Map.Block(XY(Bench),72,190);
+    for(int I=-2;I<=2;++I)
+        EasedBoard(Wood,Bench+V(I*14.,0,87),Y*95,X*6.95,8,
+                   Dye(0x94683e,Tools.FRandRange(.85,1.15)));
+    // Timber offcuts, a mallet, and a peg rail for the chisels.
+    for(int I=0;I<5;++I)
+        Wood.Box(Bench+V(-3,I*2.,7+I*7.),{38,139.-I*6,6},Dye(0xa77c50,1-I*.06));
+    Wood.Rod(Bench+V(-25,-45,94),Bench+V(14,-12,94),2,2.7,Honey,9);
+    Wood.Box(Bench+V(12,-14,98),{12,24,14},Oak,FRotator(0,40,0));
+    Wood.Box(Bench+V(32,0,151),{8,172,11},Oak);
+    for(int I=0;I<5;++I){
+        V Peg=Bench+V(23,-61+I*21.,151);
+        Wood.Rod(Peg-X*4,Peg+X*8,2,2,Oak,8);
+        Wood.Rod(Peg+Z*2,Peg+Z*19,3,3.8,Honey,9);
+        Goods.Box(Peg-Z*10,{2,4.+I,22},Iron);
+        Goods.Box(Peg+Z*3,{7,7,4},Iron);
+    }
+    for(int I=0;I<3;++I){
+        V Board=Bench+V(-26+I*12.,69,94+I*5.);
+        Wood.Box(Board,{26,47,5},Dye(0xb58954,1-I*.12));
+    }
+
     auto* Root=Land->GetOwner();
     Wood.Mount(Root,Grain,Land);
     Goods.Mount(Root,Lit,Land);
@@ -181,9 +258,9 @@ void AWalker::HerbWorkshop()
     auto* Light=NewObject<UPointLightComponent>(Root);
     Light->SetupAttachment(Land);
     Light->SetRelativeLocation(Lamp);
-    Light->SetAttenuationRadius(238);
+    Light->SetAttenuationRadius(450);
     Light->SetCastShadows(false);
     Light->SetLightColor(Dye(0xffc176));
-    Light->SetIntensity(550);
+    Light->SetIntensity(1250);
     Light->RegisterComponent();
 }

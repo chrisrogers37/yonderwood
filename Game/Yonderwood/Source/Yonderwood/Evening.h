@@ -166,6 +166,8 @@ public:
     void HerbBorder();
     void ChamomileClearing();
     void ShowChamomile();
+    static FVector MarigoldSpot(){return Farm::Valley::At({-1010,-5910},44);}
+    static FVector YarrowSpot(){return Farm::Valley::At({-710,-6340},53);}
     static FVector ChamomileSpot(){return Farm::Valley::At({-1360,-5510},47);}
     void HerbWorkshop();
     static FVector HerbBenchSpot();

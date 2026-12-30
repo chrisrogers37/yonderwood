@@ -1,3 +1,4 @@
+#include "FarmWell.h"
 #include "Evening.h"
 #include "Clay.h"
 #include "HarvestMotion.h"
@@ -172,6 +173,39 @@ void AWalker::PlantGarden()
     auto* Root=Land->GetOwner();
     Clay Stakes,Grass;
     Stakes.Joinery=true;
+    // Dry-stacked fieldstone and an oak windlass just beyond the gate.
+    const V WellBase=Valley::At(CropWell());
+    Map.Block(CropWell(),148,148);
+    const Color Oak=Dye(0x69452e),Iron=Dye(0x393632),Cord=Dye(0xaa885c);
+    FRandomStream Wear(371);
+    for(int Course=0;Course<5;++Course){
+        for(int I=0;I<16;++I){
+            double A=(I+.5*(Course%2))*22.5+Wear.FRandRange(-1,1);
+            FRotator Turn(0,A,Wear.FRandRange(-3,3));
+            V C=WellBase+Turn.RotateVector({57,0,0})+V(0,0,6+17*Course);
+            Stakes.Box(C,{Course==4?32.:27.,23.,Wear.FRandRange(17,20)},
+                Surface(Dye(I%3?0x827967:0x706d61,Wear.FRandRange(.69,1.19)),.55f),Turn);
+        }
+    }
+    Stakes.Rod(WellBase+V(0,0,7),WellBase+V(0,0,18),49,49,Dye(0x243331),24);
+    for(int Side:{-1,1}){
+        Stakes.Box(WellBase+V(61*Side,0,126),{13,15,101},Oak);
+        Stakes.Box(WellBase+V(61*Side,0,164),{14,16,5},Iron);
+    }
+    const V Axle=WellBase+V(0,0,150);
+    Stakes.Rod(Axle-V(76,0,0),Axle+V(80,0,0),7,7,Oak,12);
+    Stakes.Box(Axle+V(81,0,-12),{5,6,32},Iron);
+    Stakes.Rod(Axle+V(81,0,-25),Axle+V(98,0,-25),3,3,Oak);
+    for(int I=-5;I<=5;++I)
+        Stakes.Rod(Axle+V(2*I,0,0),Axle+V(2*I+1.8,0,0),8,8,Cord,14);
+    Stakes.Rod(Axle+V(0,7,0),WellBase+V(0,7,96),1,1,Cord);
+    const V Pail=WellBase+V(0,7,57);
+    Stakes.Rod(Pail,Pail+V(0,0,25),12,15,Oak,14);
+    Stakes.Rod(Pail+V(0,0,25),Pail+V(0,0,25.4),13,13,Dye(0x302720),14);
+    for(int Ht:{4,21})
+        Stakes.Rod(Pail+V(0,0,Ht),Pail+V(0,0,Ht+2),13+Ht*.12,13+Ht*.12,Iron,14);
+    for(int Side:{-1,1})
+        Stakes.Rod(Pail+V(15*Side,0,22),Pail+V(0,0,39),1,1,Iron);
     FRandomStream G(Map.Seed+828);
     for(int Row=0;Row<Garden::Rows;++Row){
         Clay Young;
@@ -369,7 +403,7 @@ void AWalker::AdvanceGardenPour(double Dt)
                                       TEXT("The row is watered. The can is empty.");
             D.HintTime=2.1;
         }else if(!D.Plot.WaterLeft()){
-            D.Hint=TEXT("I can refill at the lake and finish here.");
+            D.Hint=TEXT("I can refill at the garden well or the lake.");
             D.HintTime=2.5;
             Stop();
             return;
@@ -409,7 +443,7 @@ void AWalker::TendRow()
     }
     switch(D.Plot.Use(D.Row)){
     case Tending::NeedsWater:
-        D.Hint=TEXT("Dry soil. I can fill the can at the lake.");
+        D.Hint=TEXT("Dry soil. I can fill the can at the well by the garden gate.");
         break;
     case Tending::AlreadyWet:
         D.Hint=TEXT("Still damp. I'll check again in the morning.");

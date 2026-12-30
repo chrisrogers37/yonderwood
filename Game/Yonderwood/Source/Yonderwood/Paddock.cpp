@@ -1,3 +1,4 @@
+#include "Stock.h"
 #include "Evening.h"
 #include "Woodwork.h"
 #include "Camera/CameraComponent.h"
@@ -89,14 +90,14 @@ void AWalker::DressPaddock()
     FRandomStream G(Map.Seed+109);
     Clay Oak,Iron,Straw,Ration,Fold,Rug,Handful;
     Oak.Joinery=true;
-    const Point Rack=Valley::HayRack(),Rail=Valley::BlanketRail();
+    const Point Rack=Valley::HayRack(),Rail=BlanketShelf();
     const V A=Valley::At(Rack,74),B=Valley::At(Rail,76);
-    Map.Block((Rack+Rail)*.5,330,72);
+    Map.Block(Rack,162,72);
     Color Dark=Dye(0x674226),Wood=Dye(0x95633b);
     for(int S:{-1,1})
     {
-        V Left=A+V(-76,S*29.,0),Right=B+V(76,S*29.,0);
-        for(V P:{Left,Right,A+V(76,S*29.,0)})
+        V Left=A+V(-76,S*29.,0),Right=A+V(76,S*29.,0);
+        for(V P:{Left,Right})
         {
             Hew(Oak,G,Valley::At(XY(P),-10),P+V(0,0,34),12,14,Dark);
             Iron.Box(P+V(0,0,23),{14,15,6},Dye(0x41352d));
@@ -104,15 +105,12 @@ void AWalker::DressPaddock()
         }
         Hew(Oak,G,Left,A+V(76,S*29.,0),10,10,Wood);
         Hew(Oak,G,Left-V(0,0,42),Right-V(0,0,42),9,12,Dark);
-        Hew(Oak,G,B+V(-99,S*29.,-6),Right-V(0,0,6),10,10,Wood);
         for(int I=-4;I<=4;++I)
         {
             V Base=A+V(I*15.,S*15.,-41);
             Hew(Oak,G,Base,Base+V(G.FRandRange(-3,3),S*16.,48),5,5,Wood);
         }
     }
-    for(int J=-2;J<=2;++J)
-        Oak.Box(B+V(-11,J*11.7,-2),{165,11,5},Dye(0x986439,G.FRandRange(.81,1.1)));
     Oak.Box(A-V(0,0,42),{146,44,6},Dark);
     Straw.Egg(A-V(0,0,24),{69,22,19},Dye(0x9d702b));
     Hay(Straw,G,A-V(0,0,33),60,38,1150);
