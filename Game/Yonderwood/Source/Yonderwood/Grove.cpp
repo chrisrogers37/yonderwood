@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "StockLane.h"
 #include "Clay.h"
 #include "Woodwork.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -348,7 +349,7 @@ void Alder(Clay& Wood,Clay& Leaves,V Base,double H,FRandomStream& G)
     }
 }
 
-void Roadside(Clay& Edge,Clay& Leaves,FRandomStream& G,const TArray<Point>& Road)
+void Roadside(Clay& Edge,Clay& Leaves,FRandomStream& G,const TArray<Point>& Road,bool Branch=false)
 {
     // Ferns, small slate outcrops and gravel break up the long climb.
     for(int I=1;I<Road.Num();++I){
@@ -356,13 +357,16 @@ void Roadside(Clay& Edge,Clay& Leaves,FRandomStream& G,const TArray<Point>& Road
         Point Across(-Along.Y,Along.X);
         for(int S:{-1,1})for(double D=12;D<Segment.Size();D+=G.FRandRange(25,58)){
             Point P=Road[I-1]+Along*D;
-            if(P.X< -11800)continue;
+            if(P.X< -11800 || (Branch && (P.Y< -3400 || P.Y> -470)))continue;
             Point Shoulder=P+Across*(S*G.FRandRange(98,167));
             V Base=Valley::At(Shoulder,-2);
-            LeafFans(Leaves,Base+V(0,0,10),G.FRandRange(16,31),Dye(0x5c7c39),G,8);
+            // Preserve the roadside draws but leave the fork free of rocks and ferns.
+            Clay Skip;
+            bool Opening=!Branch && StockLane::Distance(Shoulder)<135;
+            LeafFans(Opening?Skip:Leaves,Base+V(0,0,10),G.FRandRange(16,31),Dye(0x5c7c39),G,8);
             if(G.FRand()<.28){
                 double R=G.FRandRange(12,32);
-                Edge.Egg(Base,{R,R*.87,R*.69},Dye(0x847e6d,G.FRandRange(.69,1.16)),8,4);
+                (Opening?Skip:Edge).Egg(Base,{R,R*.87,R*.69},Dye(0x847e6d,G.FRandRange(.69,1.16)),8,4);
             }
             V Pebble=Valley::At(P+Across*(S*G.FRandRange(21,65)),-1);
             Edge.Egg(Pebble,{6,4,2.8},Dye(0xb29d80,G.FRandRange(.75,1.22)),6,3);
@@ -374,6 +378,11 @@ void AWalker::Grove()
 {
     auto* Root=Land->GetOwner();
     FRandomStream G(Map.Seed+3);
+    // The original grove skips the meadow down to Y=-6560. Beyond it,
+    // test the original stream before discarding trees in the new channel.
+    auto OldBank=[](Point P){
+        return FMath::Abs(P.X-Valley::OriginalStream(P.Y))-(P.Y<7800?145:0);
+    };
     Clay Wood,Canopy;
     Wood.Joinery=true;
     Broadleaf(Wood,Canopy,Valley::At({-3460,-5380}),1.03,G,true);
@@ -387,12 +396,13 @@ void AWalker::Grove()
         if(P.X< -2160&&P.Y>-6560&&P.Y<2000)continue;
         if(P.X<1200 && P.X> -3000 && P.Y> -5130&&P.Y<930)continue;
         if(P.X<2360&&P.X>600&&P.Y> -4350&&P.Y<580)continue;
-        if(Valley::Lake(P)<125||Valley::CreekSide(P)<210||Map.Path(P)<155)continue;
+        double BankDistance=P.Y< -5550?OldBank(P):Valley::CreekSide(P);
+        if(Valley::Lake(P)<125||BankDistance<210||Map.Path(P)<155)continue;
         if((P-Map.Berry).Size()<630)continue;
         if(FMath::Abs(P.Y-(-2984-(P.X+500)*.69))<400&&P.X<5160&&P.X>400)continue;
         // Consume the original random draws in the clearing, without a
         // trunk through the path-side flower bed or an invisible blocker.
-        const bool Clearing=(P-FlowerBanks[0]).Size()<358
+        const bool Clearing=(P.Y< -5550 && Valley::CreekSide(P)<210) || (P-FlowerBanks[0]).Size()<358
             || (P.X> -6150 && P.X< -3380 && P.Y>=2000 && P.Y<2580);
         Clay Offstage;
         auto& Trunk=Clearing?Offstage:Wood;
@@ -417,9 +427,6 @@ void AWalker::Grove()
     const auto Spur=Layout.Trails.Pop();
     const auto Road=Layout.Trails.Pop();
     Layout.Trails.Add({Road[0],Point(-9300,-342)});
-    auto OldBank=[](Point P){
-        return FMath::Abs(P.X-Valley::OriginalStream(P.Y))-(P.Y<7800?145:0);
-    };
     // Layer the south bank, leaving a broad gap for the village track.
     FRandomStream South(Map.Seed+85);
     Clay Bank, Boughs;
@@ -436,7 +443,7 @@ void AWalker::Grove()
     {
         Point P(South.FRandRange(-11200,-6530),South.FRandRange(-9950,8420));
         if(OldBank(P)<320 || Layout.Path(P)<445 || (P.X>-8400 && P.Y< -4200))continue;
-        bool Clear=Valley::TrailDistance(P,Road)<315||Valley::CreekSide(P)<320||ByCraft(P);
+        bool Clear=Valley::TrailDistance(P,Road)<315||Valley::CreekSide(P)<320||ByCraft(P)||StockLane::Clearing(P);
         SouthPine(P,South.FRandRange(380,990),Clear);
         if(!Clear && Map.CanStand(P,1))Map.Block(P,46,46);
     }
@@ -444,7 +451,7 @@ void AWalker::Grove()
     {
         Point P(South.FRandRange(-9520,-8120),South.FRandRange(-10300,3450));
         if(Layout.Path(P)<250 || OldBank(P)<185)continue;
-        bool Clear=Valley::TrailDistance(P,Road)<250||Valley::CreekSide(P)<185||ByCraft(P);
+        bool Clear=Valley::TrailDistance(P,Road)<250||Valley::CreekSide(P)<185||ByCraft(P)||StockLane::Clearing(P);
         SouthPine(P,South.FRandRange(330,690),Clear);
         if(!Clear && Map.CanStand(P,1))Map.Block(P,38,38);
     }
@@ -462,7 +469,7 @@ void AWalker::Grove()
     };
     auto Tree=[&](Point P,double H,bool Deciduous){
         if(Valley::CreekSide(P)<58 || Map.Path(P)<181)return;
-        if(ByCraft(P)){
+        if(ByCraft(P)||StockLane::Clearing(P)){
             Clay Skip;
             if(Deciduous)Alder(Skip,Skip,Valley::At(P),H,Hills);
             else Pine(Skip,Skip,Valley::At(P),H,Hills);
@@ -530,6 +537,57 @@ void AWalker::Grove()
         Tree({-13700+Offset,-3640.+I*215},Hills.FRandRange(530,970),false);
     }
     MountStand();
+    // Interleave young pines and high alder crowns on the two blind bends.
+    // Use an independent stream so this stand never moves a roadside tree.
+    FRandomStream Copse(Map.Seed+851);
+    for(Point P:TArray<Point>{{-10130,-1190},{-10020,-1590},{-9830,-1890},
+                             {-9650,-2140},{-9540,-2370},{-9470,-2630},
+                             {-9540,-2900},{-9800,-3100},{-10110,-3190},
+                             {-9220,-1100},{-9050,-1460},{-8840,-1860},
+                             {-8630,-2280},{-8550,-2680},{-8650,-3110}}){
+        double H=Copse.FRandRange(640,925);
+        Alder(Trunks,Crowns,Valley::At(P),H,Copse);
+        Point Young=P+Point(P.X< -9400?60.:-60.,105);
+        Pine(Trunks,Crowns,Valley::At(Young),H*.66,Copse);
+        if(Map.CanStand(P,1))Map.Block(P,H*.06,H*.06);
+        if(Map.CanStand(Young,1))Map.Block(Young,H*.04,H*.04);
+    }
+    MountStand();
+    // Two young firs break the straight sightline from the fork to the windows.
+    // The other trees sit outside the fences, staggered along the contours.
+    FRandomStream Shelter(Map.Seed+852);
+    auto Windbreak=[&](Point P,double H,bool Broad=false){
+        if(Broad)Alder(Trunks,Crowns,Valley::At(P),H,Shelter);
+        else Pine(Trunks,Crowns,Valley::At(P),H,Shelter);
+        if(Map.CanStand(P,1))Map.Block(P,H*.06,H*.06);
+    };
+    Windbreak({-9360,-2490},535);
+    Windbreak({-9290,-2740},650);
+    // Low foliage where the village used to show through below the crowns.
+    for(Point P:TArray<Point>{{-10880,-3250},{-11130,-3280},{-11275,-3470},
+                              {-11375,-3670},{-11280,-3890},{-11395,-4100},
+                              {-11300,-4310},{-11455,-4460},{-11285,-4690},
+                              {-11420,-4900},{-11295,-5210},{-11470,-5370},
+                              {-11350,-5670},{-11430,-6010}}){
+        Windbreak(P,Shelter.FRandRange(465,705));
+        for(int J=0;J<3;++J){
+            V Clump=Valley::At(P+Point(J*41-28,J*87-90),34+J*12);
+            Crowns.Egg(Clump,{72,105,83},Dye(0x456233,Shelter.FRandRange(.78,1.13)),7,4);
+            LeafFans(Crowns,Clump+V(0,0,60),73,Dye(0x61783b),Shelter,12);
+        }
+    }
+    for(Point P:TArray<Point>{{-11190,-3150},{-11390,-3850},{-11380,-4560},
+                              {-11340,-5050},{-11475,-5780},{-11270,-6360},
+                              {-10460,-6450},{-9720,-6550},{-8580,-6420},
+                              {-7900,-5590},{-7810,-4650},{-7860,-3940}})
+        Windbreak(P,Shelter.FRandRange(565,840),true);
+    for(Point P:TArray<Point>{{-11000,-6510},{-10745,-6360},{-10240,-6600},
+                              {-10070,-6380},{-9430,-6430},{-9150,-6630},
+                              {-8830,-6380},{-8240,-6410},{-7930,-6080},
+                              {-7840,-5790},{-7890,-5230},{-7810,-5050},
+                              {-7900,-4390},{-7760,-4190},{-7900,-3690}})
+        Windbreak(P,Shelter.FRandRange(510,885));
+    MountStand();
     FRandomStream LaneSeed(Map.Seed+338);
     Clay Sign,Edge,Flowers;
     const Point Post(-14240,-928);
@@ -537,6 +595,7 @@ void AWalker::Grove()
     Map.Block(Post,22,22);
     PottersLane(Edge,Flowers,LaneSeed,Spur);
     Roadside(Edge,Flowers,LaneSeed,Road);
+    Roadside(Edge,Flowers,Copse,StockLane::Route(),true);
     FRandomStream MillSeed(Map.Seed+419);
     const Point Fork(-6055,-614);
     MillPost(Sign,Edge,MillSeed,Valley::At(Fork));
@@ -583,7 +642,7 @@ void AWalker::Grove()
             if((P-Map.Step).Size()<180)continue;
             double D=Layout.Path(P);
             bool Clear=Valley::TrailDistance(P,Road)<120||Valley::CreekSide(P)<38
-                || Valley::TrailDistance(P,MillRoute)<110
+                || Valley::TrailDistance(P,MillRoute)<110 || StockLane::YardEdge(P)<95
                 || (P.X> -5790 && P.X< -3520 && P.Y>490 && P.Y<2250);
             Clay Offstage;
             auto& Stones=Clear?Offstage:Rocks;

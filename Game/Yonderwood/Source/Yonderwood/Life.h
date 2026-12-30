@@ -28,7 +28,7 @@ enum class Stitch {Mending,Glance,Finish,SetDown,Rise,Walk,Blocked,Sit,Seated};
 struct Controls
 {
     TMap<FString,TArray<FKey>> Keys;
-    float Walk=140,Run=328,Sprint=545,Rate=12,Drain=.14,Recovery=.2,Fill=1.65,Pick=.52;
+    float Walk=328,Run=452,Sprint=630,Rate=12,Drain=.14,Recovery=.2,Fill=1.65,Pick=.52;
     float Sensitivity=.13,Volume=.76,Interval=1.5,Music=.54;
     int Preview=-1, Assist=1, JumpHour=18;
     bool Invert=false,Stamina=true,HUD=true,ShowEnergy=true,Prompt=true,Highlight=true,Road=true,Map=false;

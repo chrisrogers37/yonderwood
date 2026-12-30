@@ -67,6 +67,7 @@ public:
     void SetUp();
     void ResetEvening();
     void Landscape();
+    void StockFarm();
     void Cottage();
     void Grove();
     void Lakeside();
@@ -300,6 +301,7 @@ public:
     bool Sketch=false,BindingKey=false;
     TArray<FString> OptionsList() const;
     FString Version,TestDir;
+    FVector SurveyEye=FVector::ZeroVector;
     TArray<FString> Commands;
     TArray<float> FrameMs;
     double LastPlayMs=0,LastPresentMs=0;

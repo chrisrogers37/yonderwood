@@ -41,6 +41,7 @@ void AWalker::SetUp()
     Flow=UMaterialInstanceDynamic::Create(Leaves,this);
     FlowerBanks={{1778,2984},{-3220,-5030},Map.Berry+Point(142,130),{-1146,-1830}};
     Landscape();
+    StockFarm();
     Cottage();
     Doorway();
     HomeDetails();
@@ -258,7 +259,10 @@ void AWalker::MovePlayer(float Dt,AHands* H)
     double Dist=(P-Old).Size();
     Day.Moving=Dist>.01;
     Day.Sprinting=Sprint&&Day.Moving;
-    Walked+=Dist; Day.Travel+=Dist;
+    Walked+=Dist;
+    // Lengthen the stride with pace so the camera and carried items keep
+    // their shared rhythm without shaking six times a second in a sprint.
+    Day.Travel+=Dist*FMath::Min(1.,(114.+.23*Speed)/Speed);
     if(Prefs.Stamina&&Day.Sprinting)
     {
         Day.Breath=FMath::Max(0.,Day.Breath-Dt*Prefs.Drain);

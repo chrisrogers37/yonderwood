@@ -4,11 +4,17 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## The Living Pasture
+## The road to Claera’s farm
 
-**`living-pasture-05` · Unreal Engine 5.9 · tested on Apple silicon**
+**`claera-03` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
+
+Cross the wooden bridge and climb the road through the trees. Before the village, look for two short runs of fence with green bands on your right. Follow the bend to the open gates. The cow, calf, hay shed and squash patch are an exterior study. Return to the fork and turn right to reach the village well. For a map, set Navigation to Farm sketch in the pause menu, resume with overlays visible and press M.
+
+Walk with WASD or the arrows. R toggles a faster run, and holding Shift sprints while you have stamina. To slow down, open the pause menu and lower **Walking pace**. Press Return on that row to restore 3.28 m/s. Hold C for a precise crouched approach.
+
+## The Living Pasture
 
 Look for the sheep near the oak. Face her with empty hands. **Tap E or click** to stroke her. Watch for her ears to soften as your hand moves through the wool. **Hold E or the left mouse button** to ask her to stay. After 45 seconds of active play or at dawn, whichever comes first, she'll start grazing her way around the area. She only follows again if you hold to invite her. Lead her through the open gate by the barn if you like. Hay and a blanket are optional.
 
@@ -35,9 +41,9 @@ The prototype includes growing vegetables, caring for a sheep, packing lunch, pr
 
 | Action | Control |
 | --- | --- |
-| Walk | WASD or arrow keys |
-| Toggle a run | R |
-| Sprint | Hold Shift |
+| Walk at 3.28 m/s | WASD or arrow keys |
+| Toggle a 4.52 m/s run | R |
+| Sprint at 6.30 m/s | Hold Shift |
 | Look around | Click and drag, then release to free the pointer |
 | Use something nearby | Face it and press E, or click it |
 | Crouch | Hold C |
@@ -91,10 +97,10 @@ The default engine directory is `/Users/Shared/Epic Games/UE_5.9`. If yours is e
 
 ```sh
 python3 -B Tools/build.py
-open Builds/living-pasture-05/Mac/Yonderwood.app
+open Builds/claera-03/Mac/Yonderwood.app
 ```
 
-For the full test suite, quit the game and run `Tools/game verify --resume`. The runner packages the game if necessary, plays scripted routes and writes results to `Evidence/living-pasture-05/report.json`. It can take a while. Keep the game closed during timing tests. For a new build after changing game files, choose an unused build ID in [farm.json](Game/Yonderwood/Content/Tuning/farm.json). Each ID gets its own build and test folders.
+For the full test suite, quit the game and run `Tools/game verify --resume`. The runner packages the game if necessary, plays scripted routes and writes results to `Evidence/claera-03/report.json`. It can take a while. Keep the game closed during timing tests. For a new build after changing game files, choose an unused build ID in [farm.json](Game/Yonderwood/Content/Tuning/farm.json). Each ID gets its own build and test folders.
 
 ## Where to look in the code
 

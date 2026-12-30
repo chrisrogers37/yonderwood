@@ -46,7 +46,7 @@ void AWalker::AdvanceSheep(float Dt)
     if(Map.InPen(P)&&Gap<460)D.AtGate=true;
     // Use a frame's entire travel allowance even around a corner.
     // Catch a jogger, but allow someone sprinting to lose the sheep.
-    double Left=Dt*(D.AtGate?246.:FMath::Clamp(192.+(Gap-150.)*.77,192.,383.));
+    double Left=Dt*(D.AtGate?246.:FMath::Clamp(192.+(Gap-150.)*.91,192.,495.));
     if(!D.AtGate)Left=FMath::Min(Left,Gap-145.);
     while(Left>.01 && !D.Hoofprints.IsEmpty())
     {

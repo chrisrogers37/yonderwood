@@ -92,7 +92,8 @@ def run(app, out, commands, verify, seconds=120, *, fixed=True, shortcut=False, 
 def proof(states,r):
     a,b,c=states['start'],states['forward'],states['return']
     check(abs(a['x']+500)<.1 and abs(a['distance'])<.1,'Start')
-    check(120<b['distance']<162 and b['x']<a['x']-115,'Forward walk')
+    pace=a['pace']
+    check(abs(b['distance']-pace)<1 and abs(a['x']-b['x']-pace)<1,'Forward walk')
     check(abs(a['x']-c['x'])<19,'Return walk')
     check(len({f['digest'] for f in r['frames']})>1,'Frames static')
     check(a['post']==(-120 if version()=='proof-a' else 135),'Post position')

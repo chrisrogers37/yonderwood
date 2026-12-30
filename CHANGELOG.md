@@ -1,5 +1,13 @@
 # Playtest notes
 
+## claera-03 · The road to Claera’s farm
+
+A pair of painted fence ends marks a turn off the road to Glenoran. Follow the trees to a livestock yard, then walk back out to the well. You can see the turn on the optional sketch too. The buildings are exteriors and the cattle are scenery.
+
+Walking now matches the previous run at 3.28 m/s. Tap R to run at 4.52 m/s or hold Shift to sprint at 6.30 m/s. The sheep can keep up with a run. Try stopping at the herb bench or turning back to check on her.
+
+The Mac playtest covers the route, all three paces and the return home. Windows and physical keyboard feel still need player feedback.
+
 ## living-pasture-05 · A gentler touch
 
 Cade settles his open palm on the sheep, strokes along the wool and lets his fingers lift away. She leans in and relaxes her ears. Try turning away early or petting her after tucking her in.

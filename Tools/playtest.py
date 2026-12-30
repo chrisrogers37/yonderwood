@@ -12,7 +12,7 @@ def test(name,app=None,output=None,*,shortcut=False):
     if output is None:output=ROOT/'Evidence'/version()/(name+'-'+str(time.time_ns()))
     print('Testing',app,'at',output,flush=True)
     result=run(app,output,walk.text(),walk.validate,seconds=600, fixed=name not in ('market_time','performance','window'),
-               shortcut=shortcut,detail=name in ('pasture_stay','pasture_controls','hands_stress','spoon_angles','living_kitchen','kitchen_choices','living_garden','garden_return','chamomile','herb_details','market_life','wild_banks','market_time','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','borrowed_jar','potter_visit','jar_choices','installed','preserves','jam_clock','berry_trail','seeds','seeds_lunch','care','homefront','garden','picnic','lunch','arms','shared_supper','candlelight'),native_window=name=='window')
+               shortcut=shortcut,detail=name in ('road_walk','travel_pace','pasture_stay','pasture_controls','hands_stress','spoon_angles','living_kitchen','kitchen_choices','living_garden','garden_return','chamomile','herb_details','market_life','wild_banks','market_time','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','borrowed_jar','potter_visit','jar_choices','installed','preserves','jam_clock','berry_trail','seeds','seeds_lunch','care','homefront','garden','picnic','lunch','arms','shared_supper','candlelight'),native_window=name=='window')
     return result
 
 if __name__=='__main__':

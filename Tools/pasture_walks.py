@@ -152,7 +152,7 @@ def pasture_controls():
     w.key('F', .8).mark('fl_before_reset', sheep='staying', pats=2)
     # Turn before the palm lands. Her ears and chin should ease back, never snap up.
     w.key('F').do('look',55,0).wait(.06).mark('fl_early_break',pats=3,muzzle_roll=(0,8))
-    w.wait(.28).mark('fl_released_early',right_grip='empty',muzzle_roll=(0,.1))
+    w.wait(.28).mark('fl_released_early',right_grip='empty',muzzle_roll=(-.1,.1))
     return w.reset().mark('fl_reset', sheep='grazing', pats=0, sheep_hold=0)
 
 

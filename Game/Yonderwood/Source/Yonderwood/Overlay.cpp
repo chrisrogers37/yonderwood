@@ -4,6 +4,7 @@
 #include "EttaLines.h"
 #include "Clay.h"
 #include "Glenoran.h"
+#include "StockLane.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -29,7 +30,7 @@ TArray<FString> AWalker::OptionsList()const
     int Today=int(Day.Hour/24)+1;
     return {
         TEXT("Return to the farm|Enter"),
-        TEXT("Walking pace|")+Number(P.Walk/100,TEXT("m/s")),
+        TEXT("Walking pace  /  Enter resets|")+Number(P.Walk/100,TEXT("m/s")),
         FString::Printf(TEXT("World clock  /  Enter resets|%g x"),P.Rate),
         P.Preview<0?TEXT("Preview sky|Live"):FString::Printf(TEXT("Preview sky|%02d:00"),P.Preview),
         FString::Printf(TEXT("Wait until  /  Enter|Day %d, %02d:00"),Today+int(P.JumpHour<=FMath::Fmod(Day.Hour,24.)),P.JumpHour),
@@ -99,7 +100,7 @@ void AWalker::Options(AHands* H)
         else if(Menu>=22)return; // Require Enter for reset, restart and quit.
         else if(X>984)Diff=1;
         else if(X>919)Diff=-1;
-        else if(Menu==2||Menu==4)Apply=true;
+        else if(Menu==1||Menu==2||Menu==4)Apply=true;
         else return;
     }
     if(!Diff&&!Apply)return;
@@ -108,7 +109,7 @@ void AWalker::Options(AHands* H)
     auto Change=[Diff](float& Val,float By,float Min,float Max) {Val=FMath::Clamp(Val+By*Diff,Min,Max);};
     switch(Menu){
         case 0: if(Apply)Menu=-1;break;
-        case 1: Change(P.Walk,20,60,280);break;
+        case 1: if(Apply)P.Walk=Defaults.Walk;else Change(P.Walk,20,60,400);break;
         case 2: if(Apply)P.Rate=Defaults.Rate;else Change(P.Rate,3,0,96);break;
         case 3: P.Preview=(P.Preview+1+Diff+25)%25-1;break;
         case 4: if(Apply){ WaitUntil(P.JumpHour); return; }
@@ -212,10 +213,14 @@ void AFarmHUD::DrawHUD()
         auto Dot=[&](Point Q,float R,Color C){
             auto B=Screen(Q);DrawRect(C,B.X-S*R/2,B.Y-S*R/2,R*S,R*S);
         };
-        for(auto& Trail:W->Map.Trails)for(int I=1;I<Trail.Num();++I)
-        {
-            auto A=Screen(Trail[I-1]),B=Screen(Trail[I]);DrawLine(A.X,A.Y,B.X,B.Y,Dye(0x75543a),2*S);
-        }
+        auto DrawTrail=[&](const TArray<Point>& Trail){
+            for(int I=1;I<Trail.Num();++I){
+                auto A=Screen(Trail[I-1]),B=Screen(Trail[I]);
+                DrawLine(A.X,A.Y,B.X,B.Y,Dye(0x75543a),2*S);
+            }
+        };
+        for(const auto& Trail:W->Map.Trails)DrawTrail(Trail);
+        DrawTrail(StockLane::Route());
         for(int Y=-7800;Y<7700;Y+=90)Dot({Valley::Stream(Y),double(Y)},6,Dye(0x569897));
         for(int Y=5250;Y<10100;Y+=85)for(int X=1500;X<4600;X+=85)if(Valley::Lake({double(X),double(Y)})<0)Dot({double(X),double(Y)},4,Dye(0x579491));
         // The well is where the market path forks off the village road.
@@ -228,6 +233,7 @@ void AFarmHUD::DrawHUD()
         Text(TEXT("High trail"),615,124,Ink,1.05,1);
         Text(TEXT("Lake"),827,187,Paper,1.,1);
         Text(TEXT("Bridge"),632,413,Ink,1.);
+        Text(TEXT("Stock farm"),508,512,Ink,1.,1);
         Text(TEXT("Well"),592,574,Ink,1.);
         Text(TEXT("Village"),651,619,Ink,1.);
         Text(TEXT("River"),756,589,Ink,1.);

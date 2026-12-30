@@ -1,5 +1,5 @@
 {
-  "build": "living-pasture-05",
+  "build": "claera-03",
   "propY": 135.0,
   "seed": 61226,
   "steps": [
@@ -47,9 +47,9 @@
     -178,
     -3260
   ],
-  "walk": 140,
-  "run": 328,
-  "sprint": 545,
+  "walk": 328,
+  "run": 452,
+  "sprint": 630,
   "clock": 12,
   "startHour": 16.7,
   "drain": 0.14,

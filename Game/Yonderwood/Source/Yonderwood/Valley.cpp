@@ -1,4 +1,5 @@
 #include "Valley.h"
+#include "StockLane.h"
 #include "Glenoran.h"
 #include "Misc/FileHelper.h"
 #include "Serialization/JsonSerializer.h"
@@ -125,9 +126,13 @@ double Valley::Stream(double Y)
         double Turn=Ease(-430,520,Y)*(1-Ease(1750,2000,Y));
         return FMath::Lerp(OriginalStream(Y),Race,Turn);
     }
+    // Skirt the paddock upstream, meeting the existing channel before the meadow.
+    double Channel=OriginalStream(Y);
+    if(Y< -4050 && Y> -8610)
+        Channel=FMath::Lerp(Channel,-7300.,Ease(4050,4870,-Y)*(1-Ease(6480,8610,-Y)));
     // Keep the wooded bend, abutments and meadow on their original banks.
     double Bend=Ease(1700,2850,-Y)*(1-Ease(3560,5550,-Y));
-    return FMath::Lerp(OriginalStream(Y),-5740.,Bend);
+    return FMath::Lerp(Channel,-5740.,Bend);
 }
 double Valley::CreekSide(Point P)
 {
@@ -183,6 +188,24 @@ double Valley::Bed(Point P)
         H=FMath::Lerp(H,-560.+Rise,Cut);
         H=FMath::Lerp(H,-560.,1-Ease(0,1020,VillageEdge(P)));
     }
+    // Carry the saddle grade across the fork, then level out before the gate.
+    // A low wooded bank inside the second turn interrupts the view into the yard.
+    if(X> -12100 && X< -7500 && Y< -240 && Y> -7150){
+        double Lane=StockLane::Distance(P);
+        double Track=(1-Ease(285,670,Lane))*Ease(240,380,-Y)*Ease(140,205,TrailDistance(P,VillageRoad));
+        double Grade=FMath::Lerp(-560.+310*Ease(7600,10200,-X),-300.,Ease(410,1350,-Y));
+        H=FMath::Lerp(H,Grade,Track);
+        // Round the outer corners and broaden the wooded shoulder behind the
+        // cattle. Keep the narrower bank on the creek side of the pasture.
+        double DX=FMath::Max(0.,FMath::Abs(X+9600)-1500.);
+        double DY=FMath::Max(0.,FMath::Abs(Y+4850)-1300.);
+        double Rim=FMath::Sqrt(DX*DX+DY*DY);
+        double Spread=510.+Ease(9250,10700,-X)*(345.+88.*Wave(X*.74,Y*.54));
+        H=FMath::Lerp(H,-300.,1-Ease(60,Spread,Rim));
+        // Close the low notch overlooking the shops without disturbing the green.
+        double Knoll=(1-Ease(40,405,FMath::Abs(X+11455)))*(1-Ease(135,920,FMath::Abs(Y+3630)));
+        H=FMath::Lerp(H,FMath::Max(H,-56.+48.*Wave(X,Y)),Knoll*Ease(60,305,Rim));
+    }
     if(X> -16500 && X< -11100 && Y>880 && Y<6600)H=RiverWalk(P,H);
     // Set the mill foundations on whole terrain cells. Narrow the bank
     // beside the axle, leaving the entire wet channel at its natural depth.
@@ -224,8 +247,9 @@ double Valley::Depth(Point P)const
 bool Valley::CanStand(Point P,double R)const
 {
     if(FMath::Abs(P.Y)>11935||P.X>7935||P.X< -15535||Depth(P)>39)return false;
-    if(P.X< -7935 && VillageEdge(P)>335 && TrailDistance(P,VillageRoad)>520){
-        // The only opening in the old boundary follows the lane. Fan out
+    if(P.X< -7935 && VillageEdge(P)>335 && TrailDistance(P,VillageRoad)>520
+        && StockLane::YardEdge(P)>0 && StockLane::Distance(P)>365){
+        // The river lane also opens through the old boundary. Fan out
         // on the near bank, stopping at the actual waterline on every bend.
         double Width=310.+310.*Ease(2600,3480,P.Y);
         if(P.Y>Glenoran::Bank(P.X) || TrailDistance(P,Glenoran::Lane())>Width)return false;

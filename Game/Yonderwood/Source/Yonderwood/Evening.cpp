@@ -191,6 +191,9 @@ void AWalker::Tick(float Delta)
     const double DrawStart=TestDir.IsEmpty()?0.:FPlatformTime::Seconds();
     Present(Dt);
     if(!TestDir.IsEmpty()){
+        // The test-only overhead view leaves the pawn and all input on foot.
+        if(SurveyEye.Z>0.)
+            Eye->SetWorldLocationAndRotation(SurveyEye,FRotator(-90.,-90.,0.));
         LastPlayMs=1000.*(DrawStart-PlayStart);
         LastPresentMs=1000.*(FPlatformTime::Seconds()-DrawStart);
     }

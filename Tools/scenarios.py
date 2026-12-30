@@ -11,6 +11,7 @@ from living_kitchen_walks import living_kitchen, installed_kitchen
 from kitchen_choice_walk import kitchen_choices
 from hand_walks import hands_stress
 from spoon_walk import spoon_angles
+from road_walks import installed_road, road_walk, travel_pace
 from pasture_walks import pasture_stay, pasture_controls, installed_pasture
 
 DATA=json.loads((PROJECT/'Content/Tuning/farm.json').read_text())
@@ -100,7 +101,8 @@ def first():
     w.table(0).shot('near',target=2).key().wait(.79).shot('one',invites=0,woman='mending')
     w.take().table(1).shot('far',target=3).key().wait(.62).mark('invite',invites=1)
     w.look(-130,-12).shot('glance',woman='glance').wait(1).shot('stitch')
-    w.go(-291,-2984).look(-10,-11).wait(2).shot('crossing').wait(6).shot('supper',woman='seated',seatings=1)
+    # Allow for seating even when the walk back from the table is short.
+    w.go(-291,-2984).look(-10,-11).wait(2).shot('crossing').wait(7.5).shot('supper',woman='seated',seatings=1,seated_s=(8,12))
     w.go(-227,-2956).aim([83,-2750,134]).shot('across',woman='seated',seatings=1)
     w.go(-332,-2984).go(*STEP).look(180,-8).shot('outside',crossings=2)
     w.option(1,'Right').shot('options').close().reset().mark('fresh',inside=False,invites=0)
@@ -198,7 +200,8 @@ def supper():
     w.do('pointer',.5,.5).key('LeftMouseButton').mark('still_busy',target=14,bowl_a=3,bowl_b=1,invites=0)
     w.leave().shot('hands_free',bowl_a=3,bowl_b=0,carried=False,invites=0)
     w.enter().take().set(0).key().mark('one_invite',bowl_a=3,bowl_b=2,invites=1)
-    w.leave().mark('away',inside=False,invites=1).enter().look(-21,-15).shot('in_progress',woman='walking')
+    # The faster walk brings us back before Etta has put down her sewing.
+    w.leave().mark('away',inside=False,invites=1).enter().look(-21,-15).wait(2.35).shot('in_progress',woman='walking')
     w.go(*STEP).wait(10).enter().look(30,-10).shot('still_set',**SEATED,seated_s=(8,12),bowl_a=3,bowl_b=2)
     return w.table(0).key().table(1).key().mark('no_repeat',**SEATED,bowl_a=3,bowl_b=2)
 
@@ -219,7 +222,7 @@ def quiet():
 
 def outskirts():
     w=Walk().at(-14970,-647).look(180).down('W').wait(5.2).up('W')
-    w.shot('stop',x=(-15535,-15470),notice=True).key('S',1).mark('returning',x=(-15450,-15220))
+    w.shot('stop',x=(-15535,-15470),notice=True).key('S',1).mark('returning',x=(-15214,-15198))
     w.at(2125,5734).look(90,-35).down('W').wait(4).up('W').shot('depth_limit',depth=(36,39),target=5)
     w.key('S',1).down('E').wait(.65).shot('wading',depth=(5,37),water=0,doing=5)
     w.look(-90,14).up('E').wait(.6).mark('interrupted',water=0,fill_level=0)
@@ -229,19 +232,19 @@ def outskirts():
     return w.look(0,-30).key().key().key().wait(.6).shot('single',berries=1,water=1,harvested=True,can_full=True)
 
 def movement():
-    w=Walk().mark('start',pace=140,rate=12,stamina=1)
-    w.down('Up').wait(1).up('Up').mark('walk',distance=(135,151),stamina=1)
+    w=Walk().mark('start',pace=328,rate=12,stamina=1)
+    w.down('Up').wait(1).up('Up').mark('walk',distance=(327,329),stamina=1)
     w.down('C').wait(.6).shot('crouch',stance=(105,109)).up('C').key('SpaceBar').wait(.16).mark('jump',jump=(28,53))
-    w.wait(1).mark('land',jump=0).key('R').key('W',1).mark('run',stamina=1,distance=(453,499))
-    w.option(1,'Right',2).option(2,'Right').close().reset().key('W',1).mark('adjusted',distance=(174,194),pace=180,rate=15)
+    w.wait(1).mark('land',jump=0).key('R').key('W',1).mark('run',stamina=1,distance=(779,781))
+    w.option(1,'Right',2).option(2,'Right').close().reset().key('W',1).mark('adjusted',distance=(367,369),pace=368,rate=15)
     w.option(10,'Right',8).option(11,'Left',2).close().reset()
-    w.down('LeftShift').down('W').wait(1).mark('fast',sprinting=True,distance=(530,580),drain=.30,recovery=.16,stamina=(.66,.73))
+    w.down('LeftShift').down('W').wait(1).mark('fast',sprinting=True,distance=(629,631),drain=.30,recovery=.16,stamina=(.66,.73))
     # Return along the path before the boulder. Pushing on rock stops exertion.
     w.wait(1).up('W').down('S').wait(1.48).mark('spent',exhausted=True).up('S').up('LeftShift')
     w.option(9).close().down('LeftShift').down('Up').wait(.28).mark('again',stamina_on=False,sprinting=True)
     w.wait(1.1).up('Up').down('Down').wait(1.15).up('Down').down('Up').wait(1.1).mark('sustained',sprinting=True,stamina_on=False)
     w.up('LeftShift').up('Up').option(9).close().wait(3.5).mark('breathing',exhausted=False,stamina=(.48,.74))
-    return w.option(22,'Enter').close().reset().mark('default',**FRESH,drain=.14,recovery=.2,pace=140,rate=12)
+    return w.option(22,'Enter').close().reset().mark('default',**FRESH,drain=.14,recovery=.2,pace=328,rate=12)
 
 def options():
     w=Walk().option(3).shot('preview',preview=0,clock=(16.7,16.8)).close().wait(.8).shot('midnight',preview=0,clock=(16.7,16.8))
@@ -1278,7 +1281,7 @@ def market_time():
     return w.mark('watch',hud=False,market_level=(.0001,1.),baker_look=0.,**JAR_START)
 
 def installed():
-    w=Walk().wait(.8).shot('doorstep',**FRESH,distance=0,pace=140,rate=12,cursor=True,locked=False,door_open=False)
+    w=Walk().wait(.8).shot('doorstep',**FRESH,distance=0,pace=328,rate=12,cursor=True,locked=False,door_open=False)
     w.key('R').route('toLake').look(65,-22).down('E').wait(1.13)
     w.mark('installed_dip',can_dip=1,can_rim=(66,70),can_ripple=True).wait(.87).up('E').wait(.1)
     w.shot('can',water=1,can_full=True)
@@ -1323,6 +1326,7 @@ def installed():
     installed_chamomile(w.key('H').reset())
     installed_kitchen(installed_garden(w.reset()))
     installed_pasture(w)
+    installed_road(w.reset())
     return w.reset().shot('fresh',hud=True,recipe=0,seed_type=-1,held_mark=0,kitchen=False,kingfisher=-1.,flock=-1.,baker_look=0.,**ROAD_FRESH,**YARD_FRESH,**HOME_START,**MILL_FRESH,**JAR_START,**NEW_BERRIES,distance=0,door_open=False,door_uses=0,cursor=True,locked=False,**FRESH,**GARDEN_START,**NEW_PEN,**NEW_LUNCH,**EMPTY_TABLE)
 
 def navigation():
@@ -1339,15 +1343,16 @@ def navigation():
     return w.look(0,-20).key('Q').shot('empty_can',**FRESH)
 
 def keys():
-    w=Walk().key('W',1).mark('forward',distance=(134,152),stamina=1).reset()
-    w.down('W').down('Up').wait(1).up('W').up('Up').mark('combined',distance=(134,152)).reset()
-    w.down('W').down('D').wait(1).up('W').up('D').mark('diagonal',distance=(134,152)).reset()
-    w.key('Left',.3).key('Right',.3).key('Up',.3).key('Down',.3).mark('arrows',distance=(156,201),x=(-515,-485),y=(-3005,-2965))
-    w.key('A',.3).key('D',.3).key('W',.3).key('S',.3).mark('letters',distance=(310,403),x=(-515,-485),y=(-3005,-2965))
+    w=Walk().key('W',1).mark('forward',distance=(327,329),stamina=1).reset()
+    w.down('W').down('Up').wait(1).up('W').up('Up').mark('combined',distance=(327,329)).reset()
+    w.down('W').down('D').wait(1).up('W').up('D').mark('diagonal',distance=(327,329)).reset()
+    # Four 30 Hz ticks in each direction stay on the clear part of the step.
+    w.key('Left',.13).key('Right',.13).key('Up',.13).key('Down',.13).mark('arrows',distance=(174,176),x=(-501,-499),y=(-2985,-2983))
+    w.key('A',.13).key('D',.13).key('W',.13).key('S',.13).mark('letters',distance=(349,351),x=(-501,-499),y=(-2985,-2983))
     w.reset().option(2,'Left',4).close().mark('still_clock',rate=0,clock=(16.7,16.72))
-    w.down('W').wait(.5).up('W').mark('still_move',clock=(16.7,16.72),distance=(65,81))
-    w.option(10).mark('drain_only',drain=.16,recovery=.2,stamina=1,pace=140)
-    w.option(11).mark('recovery_only',drain=.16,recovery=.22,stamina=1,pace=140)
+    w.down('W').wait(.5).up('W').mark('still_move',clock=(16.7,16.72),distance=(163,165))
+    w.option(10).mark('drain_only',drain=.16,recovery=.2,stamina=1,pace=328)
+    w.option(11).mark('recovery_only',drain=.16,recovery=.22,stamina=1,pace=328)
     return w.option(22,'Enter').close().reset().mark('restored',rate=12,**FRESH)
 
 def homefront():
@@ -1390,9 +1395,9 @@ def pointer():
     w.shot('pause',menu=0,hide_drag=False,**free).key('Escape').mark('play',menu=-1,**free)
     w.down('LeftMouseButton').do('axis','MouseX',50).wait(.1).do('deactivate',1).wait(.2)
     w.mark('switched',menu=0,hide_drag=False,**free).key('Escape')
-    w.option(1).option(2,'Right',22).mark('fast_clock',rate=78,pace=160).option(2,'Enter')
-    w.shot('reset_clock',rate=12,pace=160,menu=2).option(2,'Right').do('pointer',.55,.334)
-    w.key('LeftMouseButton').mark('clock_click',rate=12,pace=160,menu=2).close()
+    w.option(1).option(2,'Right',22).mark('fast_clock',rate=78,pace=348).option(2,'Enter')
+    w.shot('reset_clock',rate=12,pace=348,menu=2).option(2,'Right').do('pointer',.55,.334)
+    w.key('LeftMouseButton').mark('clock_click',rate=12,pace=348,menu=2).close()
     w.at(2125,5734).look(65,-22).do('pointer',.5,.5).key('LeftMouseButton',.5).wait(.62)
     w.mark('cancel',water=0,fill_level=0,**free).key('LeftMouseButton',1.95)
     return w.shot('water_click',water=1,can_full=True,**free)

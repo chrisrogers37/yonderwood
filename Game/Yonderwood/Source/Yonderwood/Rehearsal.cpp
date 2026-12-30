@@ -453,6 +453,9 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("drain"),Prefs.Drain);
     State->SetNumberField(TEXT("recovery"),Prefs.Recovery);
     State->SetNumberField(TEXT("pace"),Prefs.Walk);
+    State->SetNumberField(TEXT("run_pace"),Prefs.Run);
+    State->SetNumberField(TEXT("sprint_pace"),Prefs.Sprint);
+    State->SetNumberField(TEXT("survey_z"),SurveyEye.Z);
     State->SetNumberField(TEXT("fill_time"),Prefs.Fill);
     State->SetNumberField(TEXT("pick_time"),Prefs.Pick);
     State->SetNumberField(TEXT("volume"),Prefs.Volume);
@@ -548,6 +551,11 @@ void AWalker::Rehearse(AHands* Hands)
         if(Op==TEXT("aim")){
             FRotator View=(FVector(Num(1),Num(2),Num(3))-Position-FVector(0,0,Day.Stance)).Rotation();
             Mouse(View.Yaw,View.Pitch);return;
+        }
+        if(Op==TEXT("survey")){
+            SurveyEye=FVector(Num(1),Num(2),Num(3));
+            if(SurveyEye.Z<=0.)Eye->SetRelativeLocation(FVector(0,0,Day.Stance));
+            return;
         }
         if(Op==TEXT("fixture")){
             // Explicit, isolated test starts only. Route runs use the input driver below.

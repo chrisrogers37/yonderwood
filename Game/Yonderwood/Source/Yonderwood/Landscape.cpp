@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "StockLane.h"
 #include "Clay.h"
 #include "Glenoran.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -154,7 +155,7 @@ void AWalker::Landscape()
     {
         double X=(I-H*.5)*Cell,Y=(J-W*.5)*Cell;
         Point P(X,Y);
-        double Z=Valley::Bed(P), Trail=Map.Path(P);
+        double Z=Valley::Bed(P), Trail=FMath::Min(Map.Path(P),StockLane::Distance(P));
         if(X>7950||FMath::Abs(Y)>11930)Z+=FMath::Max(0.,FMath::Max(X-7950.,FMath::Abs(Y)-11930.))*.58;
         V N(Valley::Bed({X-16,Y})-Valley::Bed({X+16,Y}),Valley::Bed({X,Y-16})-Valley::Bed({X,Y+16}),32);
         double Variation=(I<0?WestGround:G).FRandRange(.89,1.06);
