@@ -16,7 +16,7 @@ void AWalker::Present(float Dt)
     ShowSpinner();
     ShowBell();
     ShowStones();
-    ShowBadge();
+
     ShowHollow();
     ShowShelf();
     ShowPotter(PotterCues());

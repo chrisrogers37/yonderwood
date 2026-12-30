@@ -4,7 +4,7 @@
 namespace Farm
 {
 // The pocket list is a view of the outing, never a second store of items.
-enum class Pocket { Chamomile, Jar, Flowers, Harvest, Berries, Jam, Seeds, Lunch, Water, Turnips=9, GoldenBeets=10, None=11 };
+enum class Pocket { Chamomile, Jar, Flowers, Harvest, Berries, Jam, Seeds, Lunch, Water, Turnips=9, GoldenBeets=10, None=11, Marigold=12, Yarrow=13 };
 inline constexpr int HarvestType(Pocket Item)
 {
     return Item==Pocket::Harvest?0:Item==Pocket::Turnips?1:Item==Pocket::GoldenBeets?2:-1;
@@ -13,7 +13,7 @@ inline constexpr bool IsHarvest(Pocket Item){return HarvestType(Item)>=0;}
 
 struct PackList
 {
-    static constexpr int Capacity=int(Pocket::None);
+    static constexpr int Capacity=int(Pocket::Yarrow);
     int Count=0;
     Pocket Items[Capacity]{};
     int Quantities[Capacity]{};
@@ -58,6 +58,8 @@ struct HerbBundle
         Noticed=true;
         return true;
     }
+    // One bundle per woodland patch per outing. Preserve the legacy empty item ID.
+    bool Marigold=false, Yarrow=false;
     bool Noticed=false;
 private:
     enum class Place { Clearing, Satchel, Rack };

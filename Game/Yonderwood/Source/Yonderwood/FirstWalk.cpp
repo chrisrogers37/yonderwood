@@ -1,3 +1,6 @@
+#include "Stock.h"
+#include "LoftWindow.h"
+#include "FarmWell.h"
 #include "Evening.h"
 #include "BakerFrame.h"
 #include "Glenoran.h"
@@ -59,6 +62,7 @@ void AWalker::SetUp()
     BuildCooking();
     DressPaddock();
     Woodland();
+    FlowerBanks.Add({-1110,-6070}); // Daytime butterflies in the herb meadow.
     KilnHouse();
     Village();
     Riverside();
@@ -159,6 +163,30 @@ void AWalker::Play(float Dt,AHands* H)
         return;
     }
     Day.Time+=Dt;
+    Parts.FindChecked(TEXT("HeldPail"))->SetVisibility(Day.PailHome>=0);
+    Parts.FindChecked(TEXT("PailWater"))->SetVisibility(Day.PailFull);
+    for(int I=0;I<2;++I){
+        Parts.FindChecked(StockPart(TEXT("YardPail"),I))->SetVisibility(Day.PailHome!=I);
+        Parts.FindChecked(StockPart(TEXT("TroughWater"),I))->SetRelativeLocation(Valley::At(TroughSpot(I),Day.TroughFull[I]?44:24));
+    }
+    // The hinges remember their position while moving between rooms.
+    if(FVector::DistSquared(Position,LoftWindow::Windows[0].Center)<2500.*2500.){
+        for(int W=0;W<UE_ARRAY_COUNT(LoftWindow::Windows);++W){
+            const auto& Win=LoftWindow::Windows[W];
+            auto* LeftPanel=Parts.FindChecked(LoftWindow::Leaf(W,-1)).Get();
+            double HingeAngle=FMath::Abs(FRotator::NormalizeAxis(LeftPanel->GetRelativeRotation().Yaw-Win.Yaw));
+            double Goal=LeftPanel->ComponentHasTag(LoftWindow::Closed)?0.:90.;
+            if(HingeAngle!=Goal){
+                HingeAngle=FMath::FInterpConstantTo(HingeAngle,Goal,double(Dt),125.);
+                for(int S:{-1,1})Parts.FindChecked(LoftWindow::Leaf(W,S))->SetRelativeRotation(FRotator(0,Win.Yaw+S*HingeAngle,0));
+            }
+            if(W==0 && Position.Z>330){
+                auto Fabric=LoftWindow::LinenPanels(Day.Time,HingeAngle/90.);
+                auto* Drapes=CastChecked<UProceduralMeshComponent>(Parts.FindChecked(TEXT("LoftLinen")).Get());
+                Drapes->UpdateMeshSection_LinearColor(0,Fabric.Points,Fabric.Normals,TArray<FVector2D>(),Fabric.Colors,TArray<FProcMeshTangent>(),false);
+            }
+        }
+    }
     Day.AdvanceTo(Day.Hour+Dt*Day.ClockRate(Prefs.Rate)/3600.);
     Heading+=H->Delta.X*Prefs.Sensitivity;
     Tilt=FMath::Clamp(Tilt+H->Delta.Y*Prefs.Sensitivity*(Prefs.Invert?-1:1),-82.,82.);
@@ -223,7 +251,9 @@ void AWalker::MovePlayer(float Dt,AHands* H)
     if(Action(H,TEXT("Run"),true))Day.Jog=!Day.Jog;
     Day.Crouched=Action(H,TEXT("Crouch"));
     Day.Stance=FMath::FInterpTo(Day.Stance,Day.Crouched?106.:Life::StandingEyeHeight,Dt,12.);
-    if(Action(H,TEXT("Jump"),true)&&Day.Jump<=0&&!Day.Crouched)Day.VZ=306;
+    // The loft overlaps the kitchen in XY. Keep its floor and furniture separate.
+    const bool Upstairs=Day.Inside && Position.Z>=340 && Valley::Indoors(XY(Position));
+    if(!Upstairs&&Action(H,TEXT("Jump"),true)&&Day.Jump<=0&&!Day.Crouched)Day.VZ=306;
     Day.VZ-=930*Dt; Day.Jump=FMath::Max(0.,Day.Jump+Day.VZ*Dt);
     if(Day.Jump<=0)Day.VZ=0;
     Point P=XY(Position);
@@ -242,6 +272,12 @@ void AWalker::MovePlayer(float Dt,AHands* H)
        ((P.X<=-430&&P.X>-502&&Dir.X>.4)||(P.X>-430&&P.X<-252&&Dir.X<-.4)))
         Day.DoorOpen=true;
     auto CanMove=[&](Point To){
+        if(Upstairs){
+            if(To.Y < -3300 || To.Y > -2600 || To.X < -208 || To.X > 36)return false;
+            if(To.X < -159 && To.Y < -2950)return false;
+            if(To.X > -25 && To.Y > -2935)return false;
+            return true;
+        }
         if(FMath::Abs(To.X+410)<193&&FMath::Abs(To.Y+2984)<140){
             if(Day.DoorAngle<.80&&To.X>-465&&To.X<-375&&FMath::Abs(To.Y+2984)<81)return false;
             double Gap=DoorGap(To,Day.DoorAngle);
@@ -275,7 +311,7 @@ void AWalker::MovePlayer(float Dt,AHands* H)
         if(Day.Breath>=.42)Day.Exhausted=false;
     }
     Day.StaminaFade=Day.Breath<1?1:FMath::Max(0.,Day.StaminaFade-1.5*Dt);
-    Position=Valley::At(P,Day.Jump);
+    Position=Upstairs?FVector(P,344):Valley::At(P,Day.Jump);
     bool Indoors=Valley::Indoors(P);
     if(Indoors!=Day.Inside)
     {
@@ -362,10 +398,11 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     }
     auto Tell=[&](const TCHAR* Words){D.Hint=Words; D.HintTime=2.1;};
     AdvanceGardenPour(Dt);
-    if(!Map.InPen(P)&&D.Ewe.Holding!=Supply::None)
+    if(!Map.InPen(P)&&D.Ewe.Holding!=Supply::None &&
+       !(D.Ewe.Holding==Supply::Blanket && P.X> -1530 && P.X<1340 && P.Y> -1650 && P.Y<810))
     {
         D.Ewe.Leave();
-        Tell(TEXT("I left it on the rack."));
+        Tell(TEXT("I put it back."));
     }
     D.SpeechTime=FMath::Max(0.,D.SpeechTime-Dt);
     UpdatePotter(P);
@@ -391,6 +428,40 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         }
         return;
     }
+    auto HandleWindow=[&](int Start,int End){
+        if(!D.Inside||D.Gesture.Busy()||D.Doing!=Aim::None)return false;
+        for(int W=Start;W<End;++W){
+            const auto& Win=LoftWindow::Windows[W];
+            const FVector Ray=Win.Center-Head;
+            if(Ray.Size()>195 || (Ray.GetSafeNormal()|(HasPointer?Pointer:View))<.94)continue;
+            if((Ray|FRotator(0,Win.Yaw,0).RotateVector(FVector(0,1,0)))>=0)continue;
+            auto* Panel=Parts.FindChecked(LoftWindow::Leaf(W,-1)).Get();
+            bool Shut=Panel->ComponentHasTag(LoftWindow::Closed);
+            if(Press||H->Click){
+                if(Shut)Panel->ComponentTags.Remove(LoftWindow::Closed);
+                else Panel->ComponentTags.AddUnique(LoftWindow::Closed);
+                Shut=!Shut;
+            }
+            D.Hint=Shut?TEXT("E / Click   Open shutters"):TEXT("E / Click   Close shutters");
+            D.HintTime=.12;
+            return true;
+        }
+        return false;
+    };
+    if(Position.Z>=340){if(HandleWindow(0,1))return;}
+    else if(P.Y < -3424){if(HandleWindow(5,6))return;}
+    if(D.Inside && Position.Z>=340 && Valley::Indoors(P)){
+        if(P.Y>-2860){
+            D.Looking=Aim::LeaveLoft;
+            D.Target=FVector(-265,-2650,395);
+            if(Press||H->Click){
+                Position=Valley::At({-338,-2765});
+                Heading=-90; Tilt=-8; D.Looking=Aim::None;
+            }
+        }
+        return;
+    }
+    if(D.Inside && P.Y < -3424)return;
     if(AnswerVisit(H,Press))return;
     if(!D.Gesture.Busy()&&LunchAction(H,Press||H->Click)){D.SpeechTime=D.CookTime=0;return;}
     double Best=.65;
@@ -464,6 +535,8 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
             Detail(Aim::Bench,BenchSpot(),183,.91);
         Test(Aim::Potter,PotterSpot(),253);
         Test(Aim::Fergus,FergusSpot(),295);
+        if(!D.Herbs.Marigold)Test(Aim::Marigold,MarigoldSpot(),176);
+        if(!D.Herbs.Yarrow)Test(Aim::Yarrow,YarrowSpot(),176);
         if(D.Herbs.Growing())Test(Aim::Chamomile,ChamomileSpot(),176);
         if(P.X<=HerbBenchSpot().X-32)Test(Aim::HerbBench,HerbBenchSpot(),168);
         if(D.Jam.Ripe())Test(Aim::Berries,Valley::At(Map.Berry,89),182);
@@ -481,7 +554,7 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
                     if(NearEdge.Size()<=199.)Test(Item,Valley::At(Center,Height),199.+Point(Width,Depth).Size());
                 };
                 SupplySpot(Aim::Hay,Valley::HayRack(),60.,25.,90.);
-                SupplySpot(Aim::Blanket,Valley::BlanketRail(),29.,19.,85.);
+
             }
         }
         else if(D.Pet!=Sheep::Lost)Test(Aim::Pat,Valley::At(D.Animal,72),189);
@@ -490,13 +563,20 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
             for(int J=0;J<Garden::Rows;++J)for(int I=0;I<Garden::Columns;++I)
                 Test(Aim::Garden,Valley::At(Valley::Plant(J,I),Day.Plot.Beds[J]==Crop::Ripe?32:19),182,J);
         }
-        Test(Aim::Barn,Valley::At({590,-1210},131),209);
+        if(P.X>623 && P.X<1250 && P.Y< -865 && P.Y> -1540 && D.PailHome<0 && D.Pet==Sheep::Settled)
+            Test(Aim::Blanket,Valley::At(BlanketShelf(),85),218);
+        for(int I=0;I<2;++I){
+            if(I==0 && (P.Y< -1540 || P.X<618 || P.X>1250))continue;
+            if(I==1 && !Map.InPen(P))continue;
+            if(D.PailHome<0 || (D.PailHome==I && !D.PailFull))Test(Aim::Pail,Valley::At(PailSpot(I),30),190,I);
+            Test(Aim::Trough,Valley::At(TroughSpot(I),46),199,I);
+        }
         // Avoid reaching through the oak or interrupting an offer of hay.
         if(D.Ewe.Holding==Supply::None){
             if(P.Y<-2600)Detail(Aim::Spinner,SpinnerSpot(),174,.927);
             if(P.X<560&&P.Y>-1130&&P.Y<-837)Detail(Aim::Bell,BellSpot(),178,.936);
             if(Valley::IsBridge(P)&&P.Y<-904)Detail(Aim::Stone,StoneSpot(),173,.939);
-            if(P.Y>-220)Detail(Aim::Badge,BadgeSpot(),165,.947);
+
             if(P.Y>-5280&&FMath::Abs(P.X+3460)<128)Detail(Aim::Hollow,HollowSpot(),171,.952);
         }
         if(P.X<-8000&&HeldID<0&&D.Ewe.Holding==Supply::None){
@@ -508,6 +588,8 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
             if(P.X>-13764)Detail(Aim::Well,WellSpot(),177,.923);
             if(P.Y>3500&&P.Y<Glenoran::Bank(P.X)+7)Detail(Aim::Boat,BoatSpot(),191,.923);
         }
+        if(D.PailHome>=0)Test(Aim::DrawWater,Valley::At(CropWell(),99),CropWellReach);
+        else if(D.Plot.Level()<1. && D.Jump<=0)Test(Aim::Lake,Valley::At(CropWell(),99),CropWellReach);
         double Shore=Valley::Lake(P);
         if(Shore<162&&D.Plot.Level()<1.&&D.Jump<=0&&LakeInReach())
         {
@@ -526,6 +608,9 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     if(FMath::Abs(P.Y+2984)<85 && (D.Inside?View.X<-.82:View.X>.82))
         Test(Aim::Door,{-427,-2984,139},D.Inside?244:179);
 
+    if(D.Inside && P.X < -240 && P.Y > -2840 && !D.Gesture.Busy())
+        Test(Aim::ClimbLoft,{-352,-2592,184},224);
+    if(D.Looking==Aim::None && HandleWindow(1,5))return;
     const bool Ask=D.Looking==Aim::Pat&&D.CanAskSheep();
     const bool WasAsking=D.SheepInput.Active();
     const bool ByMouse=WasAsking?D.SheepInput.UsingPointer():PointerPress;
@@ -541,7 +626,7 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     if(D.Looking==Aim::Lake&&MouseDown&&H->Tap(EKeys::LeftMouseButton))Activate=true;
     // A hidden reply must never use up the only greeting for this visit.
     if(D.Looking==Aim::Fergus&&(!Prefs.HUD||D.Mill.Spoken()))Activate=false;
-    if((D.Looking==Aim::Chamomile||D.Looking==Aim::HerbBench)&&(D.Touch>0||D.Jump>0))Activate=false;
+    if((D.Looking==Aim::Marigold||D.Looking==Aim::Yarrow||D.Looking==Aim::Chamomile||D.Looking==Aim::HerbBench)&&(D.Touch>0||D.Jump>0))Activate=false;
     const bool Reaching=D.Touch>0&&(D.Looking==Aim::Garden||D.Looking==Aim::Pat||D.Looking==Aim::Hay||D.Looking==Aim::Blanket||D.Looking==Aim::Parcel||D.Looking==Aim::Seeds||D.Looking==Aim::Pantry||D.Looking==Aim::Crock||D.Looking==Aim::Potter);
     if(IsCottageObject(D.Looking) && (D.Touch>0||!D.Home.Available()))Activate=false;
     if(IsFarmObject(D.Looking)&&(D.Touch>0||!D.Yard.CanUse(D.Looking)))Activate=false;
@@ -555,6 +640,27 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         auto Touch=[&](){D.TouchPoint=D.Target; D.Touch=.85;};
         switch(D.Looking)
         {
+        case Aim::ClimbLoft:
+            if(D.Jump<=0){
+                Position=FVector(-126,-2720,344); Heading=-90; Tilt=-12;
+                D.Looking=Aim::None;
+            }
+            break;
+        case Aim::Marigold:
+        case Aim::Yarrow:{
+            const bool Golden=D.Looking==Aim::Marigold;
+            bool& Picked=Golden?D.Herbs.Marigold:D.Herbs.Yarrow;
+            if(!Picked){
+                Picked=true;
+                Touch();
+                D.Selected=Golden?Pocket::Marigold:Pocket::Yarrow;
+                ShowChamomile();
+                CottageSound(Aim::Lavender);
+                D.Hint=FString(Golden?TEXT("Marigold in my satchel    ·    "):TEXT("Yarrow in my satchel    ·    "))+Binding(TEXT("Inspect"));
+                D.HintTime=2.6;
+            }
+            break;
+        }
         case Aim::Chamomile:
             if(D.Herbs.Gather()){
                 Touch();
@@ -623,6 +729,7 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         case Aim::Hay:
         case Aim::Blanket:
         {
+            if(D.PailHome>=0){Tell(TEXT("I need a free hand."));break;}
             const Supply Item=D.Looking==Aim::Hay?Supply::Hay:Supply::Blanket;
             if(!D.Ewe.Available(Item))
             {
@@ -706,7 +813,25 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
             else Tell(D.Plot.Shared?TEXT("The vegetables are simmering in the broth."):
                         TEXT("Onions browning in butter. I know that smell."));
             break;
-        case Aim::Barn: Tell(TEXT("The latch is fast. I can smell the hay through the slats."));break;
+        case Aim::Pail:
+            if(D.Ewe.Holding!=Supply::None){Tell(TEXT("I need a free hand."));break;}
+            D.PailHome=D.PailHome<0?D.Row:-1;
+            Tell(D.PailHome<0?TEXT("Bucket returned."):TEXT("I can fill this at the garden well."));
+            break;
+        case Aim::DrawWater:
+            D.PailFull=true;
+            Tell(TEXT("A full bucket for either trough."));
+            break;
+        case Aim::Trough:
+            if(D.TroughFull[D.Row])Tell(TEXT("Enough water for today."));
+            else if(!D.PailFull)Tell(TEXT("I can top this up with a bucket from the well."));
+            else{
+                D.TroughFull[D.Row]=true;
+                D.PailFull=false;
+                D.PailHome=-1;
+                Tell(TEXT("Fresh water. The bucket is back in its place."));
+            }
+            break;
         case Aim::Occupied: Tell(TEXT("There's already a bowl here."));break;
         case Aim::Table: Tell(D.WomanState==Stitch::Seated?TEXT("My chair is across from hers."):D.Invites?TEXT("Two places, just like always."):TEXT("The blue bowls are on the shelf by the window."));break;
         case Aim::None:
@@ -764,7 +889,7 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     }
     const double Level=D.Plot.Level();
     const double LowerTime=FMath::Min(.54,.48*D.TargetTime);
-    D.CanDip=FMath::Clamp(D.CanDip+(D.Doing==Aim::Lake?Dt/LowerTime:-Dt/.52),0.,1.);
+    D.CanDip=FMath::Clamp(D.CanDip+(D.Doing==Aim::Lake && (P-CropWell()).Size()>CropWellReach?Dt/LowerTime:-Dt/.52),0.,1.);
     if(D.Doing==Aim::Lake)D.CanWater=FMath::Lerp(Level,1.,Ease(LowerTime,D.TargetTime,D.Contact));
     else D.CanWater=FMath::Max(Level,D.CanWater-2.5*Dt);
     D.Reach=FMath::FInterpTo(D.Reach,D.Doing==Aim::Berries?1.:0.,Dt,10.);

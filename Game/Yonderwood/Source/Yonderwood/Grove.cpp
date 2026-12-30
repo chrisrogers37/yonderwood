@@ -484,7 +484,7 @@ void AWalker::Grove()
         if(FMath::Abs(P.Y-(-2984-(P.X+500)*.69))<400&&P.X<5160&&P.X>400)continue;
         // Consume the original random draws in the clearing, without a
         // trunk through the path-side flower bed or an invisible blocker.
-        const bool Clearing=(P.Y< -5550 && Valley::CreekSide(P)<210) || (P-FlowerBanks[0]).Size()<358
+        const bool Clearing=Sq((P.X+1080)/1020.)+Sq((P.Y+6000)/940.)<1. || (P.Y< -5550 && Valley::CreekSide(P)<210) || (P-FlowerBanks[0]).Size()<358
             || (P.X> -6150 && P.X< -3380 && P.Y>=2000 && P.Y<2580);
         Clay Offstage;
         auto& Trunk=Clearing?Offstage:Wood;
@@ -498,6 +498,18 @@ void AWalker::Grove()
             Wood.Mount(Root,Grain,Land); Canopy.Mount(Root,Wind,Land);
             Wood=Clay();Wood.Joinery=true;Canopy=Clay();
         }
+    }
+    // A short wooded threshold between the farm and the meadow. Keep the
+    // garden trail and the sightline to the first white flowers unobstructed.
+    FRandomStream Fringe(Map.Seed+676);
+    for(const Point P:{Point(-2160,-4230),Point(-2270,-4765),Point(-2300,-5410),
+            Point(-2460,-6000),Point(-1980,-6630),Point(-1210,-4540),
+            Point(-920,-4790),Point(-580,-4830),Point(-230,-5020),
+            Point(-110,-5450),Point(65,-5880),Point(280,-5530)}){
+        if(Map.Path(P)<165||!Map.CanStand(P,42))continue;
+        if(P.X< -2000 || P.X>0)Pine(Wood,Canopy,Valley::At(P),Fringe.FRandRange(760,990),Fringe);
+        else Broadleaf(Wood,Canopy,Valley::At(P),Fringe.FRandRange(.8,1.04),Fringe,false);
+        Map.Block(P,54,54);
     }
     if(!Wood.Points.IsEmpty()){Wood.Mount(Root,Grain,Land);Canopy.Mount(Root,Wind,Land);}
     // Test the original routes before drawing sizes, branches and ground
@@ -721,11 +733,19 @@ void AWalker::Grove()
         {
             Point P(G.FRandRange(-8100,8100),G.FRandRange(-12000,12000));
             if(I<1150)P=Map.Step+Point(G.FRandRange(-5000,950),G.FRandRange(-2900,2700));
-            if(Valley::IsBridge(P)||Valley::Indoors(P)||Valley::Lake(P)<60||OldBank(P)<38)continue;
+            const bool OriginalKitchen=P.X>-430 && P.X<267 && P.Y>-3424 && P.Y<-2544;
+            if(Valley::IsBridge(P)||OriginalKitchen||Valley::Lake(P)<60||OldBank(P)<38)continue;
             if(P.X> -1460&&P.X< -650&&P.Y> -2730&&P.Y< -1570)continue;
             if((P-Map.Step).Size()<180)continue;
             double D=Layout.Path(P);
-            bool Clear=Valley::TrailDistance(P,Road)<120||Valley::CreekSide(P)<38
+            // Keep seeded draws identical outside the new footprints. Allow for
+            // wind displacement and the largest rock radius at each boundary.
+            const bool Built=(P.X>560 && P.X<1320 && P.Y> -1580 && P.Y< -810) || (P.X>530 && P.X<1135 && P.Y>-2260 && P.Y< -1500) // shed
+                || (P.X>190 && Sq(P.X-499)+Sq(P.Y+2778)<Sq(338.)) // terrace
+                || (P.X> -181 && P.X<348 && P.Y>-3970 && P.Y< -3360) // bedroom
+                || (P.X>750 && P.X<1080 && P.Y>-3750 && P.Y< -3430) // privy
+                || (P.X> -510 && P.X<347 && P.Y>-3504 && P.Y< -2464);
+            bool Clear=Built||Sq((P.X+1080)/920.)+Sq((P.Y+6000)/880.)<1.||Valley::TrailDistance(P,Road)<120||Valley::CreekSide(P)<38
                 || Valley::TrailDistance(P,MillRoute)<110 || StockLane::YardEdge(P)<95
                 || (P.X> -5790 && P.X< -3520 && P.Y>490 && P.Y<2250);
             Clay Offstage;

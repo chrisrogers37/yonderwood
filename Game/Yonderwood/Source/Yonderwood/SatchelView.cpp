@@ -13,16 +13,17 @@ struct Patch
     int X,Y,W,H;
     constexpr bool Contains(double U,double V0)const{return U>=X&&U<X+W&&V0>=Y&&V0<Y+H;}
 };
-constexpr Patch Slot(int I){return {140+156*(I%4),152+136*(I/4),144,124};}
+constexpr Patch Slot(int I,int Count){if(Count>12)return {140+156*(I%4),151+105*(I/4),119,101};return {140+156*(I%4),152+136*(I/4),144,124};}
 constexpr Patch ClosePatch{936,76,204,44},InspectPatch{820,484,288,52};
 
 constexpr int Hit(double X,double Y,int Count)
 {
     if(ClosePatch.Contains(X,Y))return -2;
     if(Count>0&&InspectPatch.Contains(X,Y))return -3;
-    for(int I=0;I<Count&&I<PackList::Capacity;++I)if(Slot(I).Contains(X,Y))return I;
+    for(int I=0;I<Count&&I<PackList::Capacity;++I)if(Slot(I,Count).Contains(X,Y))return I;
     return -1;
 }
+static_assert(Hit(190,482,13)==12);
 static_assert(Hit(212,214,0)==-1&&Hit(212,214,1)==0&&Hit(284,214,2)==-1);
 static_assert(Hit(680,350,8)==7&&Hit(212,486,8)==-1&&Hit(212,486,9)==8);
 static_assert(Hit(368,486,11)==9&&Hit(524,486,11)==10&&Hit(680,486,11)==-1);
@@ -35,6 +36,8 @@ struct Note
 Note Description(Pocket Item,int SeedType)
 {
     switch(Item){
+    case Pocket::Marigold:return {TEXT("Marigold"),TEXT("Golden petals from the"),TEXT("sunny meadow edge.")};
+    case Pocket::Yarrow:return {TEXT("Yarrow"),TEXT("Flat white clusters over"),TEXT("feathery leaves.")};
     case Pocket::Chamomile:return {TEXT("Chamomile"),TEXT("A little like apples when"),TEXT("I rub the leaves together.")};
     case Pocket::Jar:return {TEXT("Borrowed jar"),TEXT("The potter's blue glaze."),TEXT("Right at the jug in the village.")};
     case Pocket::Flowers:return {TEXT("Flowers for Etta"),TEXT("These will fit the vase"),TEXT("out on the porch.")};
@@ -98,6 +101,8 @@ void Brush::Art(Pocket Item,int SeedType)const
     constexpr uint32 Leaf=0x355936,Green=0x779539,Flax=0xffdf98,Thread=0xa4472f;
     switch(Item){
     case Pocket::Chamomile:
+    case Pocket::Marigold:
+    case Pocket::Yarrow:
     case Pocket::Flowers:{
         const bool Herb=Item==Pocket::Chamomile;
         for(int I=-2;I<=2;++I){
@@ -107,11 +112,20 @@ void Brush::Art(Pocket Item,int SeedType)const
                 Stroke(A,B,A+(I<0?-10:10),B-8,Herb?1.7f:5.f,J%2?Leaf:Green);
             }
         }
+        if(Item==Pocket::Yarrow){
+            for(int I=-3;I<=3;++I){
+                Stroke(0,7,I*7,-19,1.6f,Green);
+                Bloom(I*7,-19+I%2*3,.43f,0xfbf1dc);
+            }
+        }else if(Item==Pocket::Marigold){
+            for(int I=-1;I<=1;++I)Bloom(I*16,-21+I*I*10,1.1f,0xef8118);
+        }else{
         Bloom(-18,-10,.9f,Herb?0xfffaea:0x7171d9);
         Bloom(0,-21,1,0xfff8dd);
         Bloom(18,-12,1,Herb?0xffffff:0xe9572c);
         Bloom(4,-4,.84f,Herb?0xfffdf6:0x879aff);
         Bloom(-10,1,.64f,0xffffff);
+        }
         Stroke(-8,16,8,14,5,Thread);
         Stroke(-7,15,7,13,1.3f,Flax);
         Stroke(1,15,13,23,2,Thread);
@@ -265,12 +279,12 @@ void DrawSatchel(AHUD& HUD,float Scale,float X0,float Y0,const PackList& List,in
     P.Box(ClosePatch.X,ClosePatch.Y,ClosePatch.W,ClosePatch.H,Ink);
     P.Label(CloseKey+TEXT("  /  Esc     Close"),1038,98,1.08f,184,Paper);
 
-    for(int I=0;I<12;++I){
-        const Patch R=Slot(I);
-        Brush Cell=P.At(R.X,R.Y);
+    for(int I=0;I<(Count>12?16:12);++I){
+        const Patch R=Slot(I,Count);
+        Brush Cell=P.At(R.X,R.Y,Count>12?.81f:1.f);
         bool Active=I<Count&&I==Index;
-        Cell.Box(0,3,R.W,R.H,0x301c17);
-        Cell.Box(0,0,R.W,R.H,Active?Brass:0x965932);
+        Cell.Box(0,3,144,124,0x301c17);
+        Cell.Box(0,0,144,124,Active?Brass:0x965932);
         Cell.Box(3,3,138,118,Active?Pine:0x40251c);
         if(I<Count){
             Cell.Box(6,6,132,85,Active?0xf0cf8e:0xd7ac72);

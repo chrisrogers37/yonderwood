@@ -1,3 +1,4 @@
+#include "LoftWindow.h"
 #include "Evening.h"
 #include "Woodwork.h"
 #include "Components/PointLightComponent.h"
@@ -315,8 +316,8 @@ void AWalker::Cottage()
         double Y=-2984+S*259;
         Map.Block({-430,Y},28,362);
         for(int J:{-1,1})Frame.Box({-430,Y+J*137.,174},{28,88,396},Pale);
-        Frame.Box({-430,-2984+S*79,152},{36,15,270},Oak);
-        Frame.Box({-429,-2984+S*259,297},{42,378,18},Wood());
+        Frame.Box({-430,-2984+S*79.0,152},{36,15,270},Oak);
+        Frame.Box({-429,-2984+S*259.0,297},{42,378,18},Wood());
     }
     Frame.Box({-430,-2984,310},{35,156,124},Oak);
     Frame.Box({-443,-2984,382},{58,962,26},Oak);
@@ -332,7 +333,7 @@ void AWalker::Cottage()
         for(int I=-1;I<=1;++I)Part({0,0,181.+I*56},{23,177,6},Wood());
         Part({0,0,123},{63,213,9},Wood());
         // The crockery shelf reaches through the recess on the east wall.
-        if(Side&&Mid.Y>-2984)return;
+
         V Across=Side?V(1,0,0):V(0,1,0);
         V Inward=Side?V(0,Mid.Y<-2984?1:-1,0):V(Mid.X<0?1:-1,0,0);
         V Rod=Mid+Inward*22+V(0,0,254);
@@ -340,23 +341,49 @@ void AWalker::Cottage()
         for(int S:{-1,1}){
             Frame.Egg(Rod+Across*S*120,{4.4,4.4,4.4},Oak);
             Frame.Box(Rod+Across*S*108-Inward*5,{11,11,11},Oak);
-            WindowLinen(Cloth,Rod,Across*S,Inward);
+            WindowLinen(Cloth,Rod,(Side&&Mid.Y>-2984?.68:1.)*Across*S,Inward);
         }
     };
     for(double Y:{-3243.,-2725.})Window({-430,Y,0},false);
     Solid({267,-3248,183},{27,352,392},Pale);
     Solid({267,-2925,183},{27,301,392},Pale);
     Solid({267,-2565,183},{27,69,392},Pale);
-    Window({267,-2683,0},false);
-    Map.Block({267,-2683},25,185);
+    // Former rear window becomes an open kitchen door with a open timber transom.
+    Frame.Box({267,-2683,315},{27,185,120},Pale);
+    for(double Jamb:{-2767.,-2600.})Solid({267,Jamb,138},{35,16,242},Oak);
+    Frame.Box({267,-2683,254},{37,182,19},Oak);
+    for(int Pane=-2;Pane<=2;++Pane)Frame.Box({267,-2683+Pane*31.,233},{14,4,26},Oak);
+    Frame.Box({267,-2683,220},{23,174,8},Oak);
     for(double Y:{-3424.,-2544.})
     {
         Solid({-345,Y,180},{170,27,392},Pale);
-        Solid({93,Y,180},{351,27,392},Pale);
+        if(Y < -3000){
+            // Keep the hearth and its chimney. Door opens to its right.
+            Solid({14,Y,180},{193,27,392},Pale);
+            Solid({252,Y,180},{30,27,392},Pale);
+            Frame.Box({174,Y,306},{132,28,149},Pale);
+            for(double DX:{110.,238.})Frame.Box({DX,Y,132},{12,40,220},Oak);
+            Frame.Box({174,Y,235},{150,41,17},Oak);
+        }else Solid({93,Y,180},{351,27,392},Pale);
         Window({-171,Y,0},true);
         Map.Block({-171,Y},182,25);
-        Frame.Tri({-430,Y,368},{267,Y,368},{-82,Y,624},Pale);
-        for(int I=0;I<6;++I)Frame.Box({-421.+I*136,Y,184},{19,48,387},Wood());
+        if(Y>-3000)Frame.Tri({-430,Y,368},{267,Y,368},{-82,Y,624},Pale);
+        else{
+            Frame.Quad({-430,Y,368},{-132,Y,368},{-132,Y,536},{-202,Y,536},Pale);
+            Frame.Quad({-32,Y,368},{267,Y,368},{38,Y,536},{-32,Y,536},Pale);
+            Frame.Box({-82,Y,402},{102,9,68},Pale);
+            Frame.Tri({-202,Y,536},{38,Y,536},{-82,Y,624},Pale);
+            for(double H:{435.,535.})Frame.Box({-82,Y,H},{119,32,10},Oak);
+            Frame.Rod({-150,Y+21,547},{-14,Y+21,547},2,2,Oak);
+            for(int S:{-1,1}){
+                Frame.Box({-82.+50*S,Y,485},{8,24,96},Oak);
+
+            }
+            auto* Drapes=LoftWindow::LinenPanels(0,1).Mount(Root,Grain,Land);
+            Drapes->SetRelativeLocation({-82,Y+21,547});
+            Parts.Add(TEXT("LoftLinen"),Drapes);
+        }
+        for(int I=0;I<6;++I)if(Y>-3000||I!=4)Frame.Box({-421.+I*136,Y,184},{19,48,387},Wood());
         Frame.Box({-82,Y,352},{720,51,26},Oak);
     }
     for(int I=0;I<5;++I)
@@ -718,6 +745,434 @@ void AWalker::Cottage()
         for(double Y:{55.,64.})Frame.Box({-224,-2988+Side*Y,23.3},{300,3,.25},Dye(0xe2b779));
         for(int I=0;I<13;++I)Frame.Box({-362.+I*23,-2988.+Side*44,23.32},{7,7,.28},Linen,FRotator(0,45,0));
     }
+    // Domestic joinery uses an independent stream so the original room stays stable.
+    FRandomStream HouseRand(Map.Seed+9053);
+    const Color Cedar=Dye(0x845739), Sage=Dye(0x576c51), Rose=Dye(0x994e41);
+    auto BoardHue=[&](){return Dye(0x825536,HouseRand.FRandRange(.78,1.17));};
+    auto Plank=[&](V P,V Size){Frame.Box(P,Size,BoardHue());};
+    auto ChestAt=[&](V P){
+        for(int J=0;J<4;++J)Plank(P+Up*(6.+11*J),{91,47,10.8});
+        Frame.Box(P+Up*46,{95,51,6},Cedar);
+        for(double X:{-33.,33.}){
+            Frame.Box(P+V(X,0,49),{6,50,2},Iron);
+            for(double Y:{-1.,1.})Frame.Box(P+V(X,24*Y,24),{6,2,45},Iron);
+        }
+        Frame.Box(P+V(0,25,37),{11,3,14},Iron);
+        Frame.Egg(P+V(0,28,37),V(3),Dye(0xc39850));
+    };
+    auto QuiltBed=[&](V P,Color Quilt,int Tiles=6){
+        const double Half=Tiles*9.;
+        for(double S:{-1.,1.})for(double J:{-1.,1.})
+            Frame.Box(P+V((Half-3)*S,94*J,31),{9,9,62},Oak);
+        Plank(P+Up*32,{2*Half+2,197,16});
+        Frame.Box(P+Up*46,{2*Half-3,195,16},Linen);
+        if(Tiles==8){for(double S:{-1.,1.})Frame.Egg(P+V(34*S,-69,57),{32,24,10},Linen,18,9);}
+        else Frame.Egg(P+V(0,-69,57),{43,24,10},Linen,18,9);
+        for(int I=0;I<Tiles;++I)for(int J=0;J<8;++J){
+            Color Patch=(I+J)%2?Quilt:Dye((I+J)%4?0xcda775:0xaeb697);
+            Frame.Box(P+V(9-Half+18.*I,-35+17.*J,56),{18,17,5},Patch);
+            if(I==0||I==Tiles-1)Frame.Box(P+V(I?Half:-Half,-35+17.*J,44),{3,17,25},Patch);
+        }
+        for(int J=0;J<4;++J)Plank(P+V(0,-98,47+J*13.),{2*Half+1,6,12.8});
+    };
+    auto LinenBasket=[&](V P,double Scale){
+        for(int J=0;J<7;++J)Frame.Rod(P+Up*(3*J*Scale),P+Up*((3*J+3)*Scale),
+            (17+J*.75)*Scale,(17.75+J*.75)*Scale,Dye(J%2?0x976139:0xc69254),22);
+        for(int J=0;J<18;++J){
+            V Rad=FRotator(0,J*20.,0).Vector();
+            Frame.Rod(P+Rad*17*Scale,P+(Rad*23+Up*22)*Scale,Scale,Scale,Cedar,5);
+        }
+        for(int J=-1;J<=1;++J)Frame.Egg(P+V(J*10.,0,22)*Scale,V(8,14,5)*Scale,J?Linen:Sage);
+    };
+    // Etta's room, one step through the open oak doorway beside the hearth.
+    // Keep the removable floorboard separate from the static floor.
+    for(int I=0;I<18;++I){
+        double PX=-91+20.4*I;
+        if(I!=10){Plank({PX,-3657,13},{20.3,466,18});continue;}
+        Plank({PX,-3797,13},{20.3,186,18});
+        Plank({PX,-3517,13},{20.3,186,18});
+        Clay LooseBoard;
+        LooseBoard.Joinery=true;
+        LooseBoard.Box({0,0,0},{19.9,93,18},BoardHue());
+        auto* Cover=LooseBoard.Mount(Root,Grain,Land);
+        Cover->SetRelativeLocation({PX,-3657,13});
+        Parts.Add(TEXT("BedroomFloorboard"),Cover);
+        Frame.Box({PX,-3657,-2},{21,94,2},Oak);
+        for(double DY:{-3685.,-3658.}){
+            Frame.Box({PX,DY,1},{15,22,3},Linen);
+            for(double H:{-.6,2.6})Frame.Box({PX,DY,H},{16,23,.6},DY<-3670?Sage:Oak);
+            Frame.Box({PX-7.6,DY,1},{1,23,4},Cedar);
+        }
+        Frame.Rod({PX,-3632,0},{PX,-3632,2},6,6,Dye(0xb39255),16);
+        Frame.Egg({PX,-3632,2},{3,4,1},Sage);
+        Frame.Egg({PX,-3620,1},{4,5,2},Iron);
+    }
+    Solid({-100,-3657,140},{18,466,326},Pale);
+    Solid({267,-3657,140},{18,466,326},Pale);
+    for(double DX:{-49.,216.})Solid({DX,-3890,140},{112,18,326},Pale);
+    Frame.Box({83,-3890,52},{158,18,119},Pale);
+    Frame.Box({83,-3890,258},{158,18,90},Pale);
+    Map.Block({83,-3890},158,20);
+    for(int J=-2;J<=2;++J)Frame.Box({83+J*36.,-3890,160},{5,24,109},Oak);
+    Plank({83,-3890,111},{163,36,9});
+    for(double DX:{-99.,267.})for(double DY:{-3890.,-3445.})Frame.Box({DX,DY,140},{20,24,324},Oak);
+    Frame.Box({83,-3655,281},{375,466,19},Oak);
+    for(int J=0;J<6;++J)Frame.Box({83,-3892+J*86.,263},{372,13,16},Cedar);
+    Tiling(Frame,HouseRand,{-123,-3430,351},East,{0,-22,-3},21,23,20);
+    for(int J=0;J<23;++J)Plank({83,-3430.-22*J,344.-3*J},{402,23,11});
+    // Door leaf resting against the return wall.
+    for(int J=0;J<7;++J)Plank({242,-3450-J*15.,124},{7,14.9,202});
+    for(double H:{59.,183.})Frame.Box({237,-3495,H},{5,98,9},Iron);
+    Frame.Egg({231,-3533,121},V(5),Dye(0xb99043));
+    QuiltBed({-12,-3660,22},Rose,8);
+    Map.Block({-12,-3660},148,202);
+    // Low drawer chests with a pair of shelves above each.
+    auto Dresser=[&](V Origin,double Yaw){
+        auto At=[&](double X,double Y,double Z){return Origin+FRotator(0,Yaw,0).RotateVector({X,Y,Z});};
+        auto Board=[&](V P,V Dim,Color Tint){Frame.Box(P,Dim,Tint,FRotator(0,Yaw,0));};
+        Board(At(0,0,41),{102,44,80},Oak);
+        Board(At(0,0,83),{108,50,5},Cedar);
+        for(int J=0;J<3;++J){
+            Board(At(0,22,17+25*J),{95,5,22},Cedar);
+            for(double S:{-26.,26.})Frame.Egg(At(S,27,17+25*J),V(3),Iron);
+        }
+        for(double S:{-50.,50.})Board(At(S,-9,116),{4,24,64},Oak);
+        for(double H:{87.,117.,147.})Board(At(0,-9,H),{104,24,4},Cedar);
+        for(int J=0;J<2;++J)for(int K=0;K<9-J*3;++K){
+            double H=17+(K*7+J)%9;
+            double X=-43+K*8.;
+            Board(At(X,-8,89+J*30+H*.5),{7.6,18,H},K%3==0?Rose:K%3==1?Sage:Oak);
+            for(double Band:{4.,H-4})Board(At(X,1,89+J*30+Band),{7,.7,1},Dye(0xb49660));
+        }
+    };
+    Dresser({-17,-3466,22},180);
+    Map.Block({-17,-3466},108,51);
+    Dresser({76,-3040,344},90);
+    ChestAt({94,-3840,22});Map.Block({94,-3840},95,51);
+    // An open keepsake box tucked beside the herbals.
+    Frame.Box({-50,-3458,142},{30,18,2},Oak);
+    for(double S:{-1.,1.}){
+        Frame.Box({-50+14*S,-3458,146},{2,18,8},Cedar);
+        Frame.Box({-50,-3458+8*S,146},{30,2,8},Cedar);
+    }
+    Frame.Box({-50,-3449,157},{30,2,16},Oak);
+    Frame.Egg({-57,-3458,151},{4,6,2},Linen);
+    Frame.Egg({-53,-3458,151},{2,3,1.6},Linen);
+    Frame.Box({-57,-3462,153},{7,1,1},Rose);
+    Frame.Rod({-47,-3462,151},{-40,-3455,151},.7,.7,Iron);
+    Frame.Egg({-40,-3455,151},{2,2,1},Iron);
+    Frame.Box({-49,-3464,150},{3,12,1},Dye(0xd5b5a3),FRotator(0,30,0));
+
+    // Oak wardrobe, paired doors with forged straps and brass pulls.
+    Solid({220,-3817,118},{66,102,178},Oak);
+    for(int J=0;J<6;++J)Plank({185,-3859.5+17.*J,116},{5,16.5,161});
+    for(double H:{29.,203.})Frame.Box({218,-3817,H},{74,110,14},Cedar);
+    for(double S:{-1.,1.}){
+        for(double DY:{5.,46.})Frame.Box({181,-3817+DY*S,116},{4,8,160},Cedar);
+        for(double H:{42.,117.,190.})Frame.Box({181,-3817+25*S,H},{4,48,10},Cedar);
+        for(double H:{55.,177.}){
+            Frame.Box({178,-3817+39*S,H},{3,25,4},Iron);
+            Frame.Egg({176,-3817+29*S,H},V(2),Iron);
+        }
+        Frame.Box({178,-3817+9*S,111},{3,6,16},Iron);
+        Frame.Egg({174,-3817+9*S,111},V(3.5),Dye(0xb99043));
+    }
+    // Dressing table, with a small polished metal looking glass.
+    Map.Block({222,-3691},63,113);
+    for(double DX:{198.,245.})for(double DY:{-3738.,-3644.})
+        Frame.Box({DX,DY,61},{7,7,78},Oak);
+    Frame.Box({222,-3691,91},{54,103,17},Oak);
+    for(double DY:{-3716.,-3666.}){
+        Plank({194,DY,91},{4,48,14});
+        Frame.Egg({190,DY,91},V(2.8),Dye(0xb98a50));
+    }
+    for(int J=0;J<3;++J)Plank({200.+21*J,-3691,102},{20.9,113,6});
+    Frame.Egg({249,-3691,145},{5,25,34},Oak,28,16);
+    Frame.Egg({246,-3691,145},{4,22,31},Dye(0xb89b68),28,16);
+    Frame.Egg({244,-3691,145},{3,20,29},Dye(0x98a39a),28,16);
+    Frame.Box({248,-3691,113},{7,8,16},Oak);
+    // Lavender in a clay pot and corked herbal oils.
+    const V HerbPot(228,-3732,105);
+    Frame.Rod(HerbPot,HerbPot+Up*16,8,10,Dye(0x97583e),14);
+    Frame.Rod(HerbPot+Up*15,HerbPot+Up*18,11,11,Dye(0x794632),14);
+    for(int J=0;J<13;++J){
+        V Tip=HerbPot+V(12*FMath::Cos(J*2.4),13*FMath::Sin(J*2.4),33.+J%5*3);
+        Frame.Rod(HerbPot+Up*16,Tip,.5,.25,Sage,5);
+        Frame.Egg((HerbPot+Up*16+Tip)*.5,{1,2,6},Sage,7,4,FRotator(0,0,J%2?36:-36));
+        for(int K=0;K<4;++K)Frame.Egg(Tip+Up*(K*1.6),{1.3,1.3,1.6},Dye(J%2?0x91759e:0x765888),6,4);
+    }
+    for(int J=0;J<3;++J){
+        V Bottle(235.-J*12,-3650.-(J%2)*7,105);
+        Color Glaze=Dye(J==0?0x52634a:J==1?0x8a5029:0xaba17b);
+        double Neck=20.-J*3;
+        Frame.Rod(Bottle,Bottle+Up*(Neck-6),5,5,Glaze,12);
+        Frame.Rod(Bottle+Up*(Neck-6),Bottle+Up*(Neck-2),5,2,Glaze,12);
+        Frame.Rod(Bottle+Up*(Neck-2),Bottle+Up*Neck,2.5,2.5,Glaze,12);
+        Frame.Rod(Bottle+Up*Neck,Bottle+Up*(Neck+2),1.8,2,Dye(0xb18754));
+    }
+    const V Brush(202,-3704,107);
+    Frame.Egg(Brush,{5,8,2},Cedar,16,8);
+    Frame.Rod(Brush+V(0,5,0),Brush+V(0,21,0),1.6,2.1,Cedar);
+    for(int J=-3;J<=3;++J)for(int K=-5;K<=5;++K)if(J*J*3+K*K<34){
+        V Tuft=Brush+V(J*1.2,K*1.2,1);
+        Frame.Rod(Tuft,Tuft+Up*3,.43,.55,Dye(0x493126),5);
+    }
+    Jug({49,-3882,116},Sage);
+    LinenBasket({222,-3596,22},.94);
+    // Fleece with an uneven edge, kept flat through the walking lane.
+    Clay Sheepskin;
+    FRandomStream WoolRand(201);
+    for(int J=-10;J<=10;++J){
+        double Span=32+7*FMath::Cos(J*.68)-.13*J*J;
+        for(int K=-5;K<=5;++K){
+            double DX=K*Span*.2+WoolRand.FRandRange(-2,2);
+            Sheepskin.Egg({121+DX,-3670.+J*8+WoolRand.FRandRange(-3,3),23},
+                {10,12,WoolRand.FRandRange(2.5,4.2)},Dye(0xe4d5b6,WoolRand.FRandRange(.84,1.06)),8,4);
+        }
+    }
+    Parts.Add(TEXT("EttaSheepskin"),Sheepskin.Mount(Root,Grain,Land));
+    // A framed, unsigned study of the valley in evening light.
+    const V Scene(-88,-3660,166);
+    Frame.Box(Scene,{4,103,70},Oak);
+    Frame.Box(Scene+V(2,0,0),{1,94,61},Dye(0xe0b47c));
+    Frame.Egg(Scene+V(2.7,22,11),{.4,8,8},Dye(0xffda8e),18,10);
+    for(int J=0;J<94;++J){
+        double U=J-46.5;
+        for(int K=0;K<3;++K){
+            double Ridge=32.-K*11+6*FMath::Sin(.084*U+K*3)+2*FMath::Cos(.25*U+K);
+            Frame.Box(Scene+V(3.2+K*.35,U,-30+Ridge*.5),{.45,1.02,Ridge},
+                Dye(K==0?0x797781:K==1?0x536258:0x73713c));
+        }
+    }
+    for(double U:{-39.,-29.,-24.,34.,40.}){
+        double H=25+9*FMath::Cos(U);
+        Frame.Box(Scene+V(4.3,U,-25+H*.5),{.5,1.5,H},Oak);
+        for(int K=0;K<10;++K)
+            Frame.Box(Scene+V(4.6,U,-25+H-K*2),{.5,1.+K*1.2,2.2},Dye(0x303f34));
+    }
+    for(double S:{-1.,1.}){
+        Frame.Box(Scene+V(4,49*S,0),{6,5,71},Cedar);
+        Frame.Box(Scene+V(4,0,33*S),{6,96,5},Cedar);
+    }
+    Light({90,-3675,192},339,Dye(0xffdfad),2700);
+
+    // Loft hatch above the ladder beside the crockery shelf.
+    for(int J=0;J<43;++J){
+        double DY=-3404+J*20.;
+        bool Hatch=DY>-2700;
+        Plank({Hatch?20.:-81.,DY,339},{Hatch?484.:686.,19.95,10});
+    }
+    for(double DX:{-388.,-322.})Frame.Rod({DX,-2630,22},{DX,-2573,368},4,4,Oak);
+    for(int J=0;J<12;++J)Frame.Rod({-388,-2627.+J*4.75,41.+J*28},{-322,-2627.+J*4.75,41.+J*28},3,3,Cedar);
+    Map.Block({-355,-2598},69,65);
+    QuiltBed({-234,-3076,344},Blue);
+    // Cade's map, ink, shelf of journals and shaving bowl.
+    for(double DX:{18.,66.})for(double DY:{-2886.,-2710.})Frame.Box({DX,DY,381},{7,7,74},Oak);
+    Plank({42,-2798,420},{65,194,7});
+    Frame.Box({37,-2822,424},{43,75,1},Linen);
+    for(int J=0;J<11;++J){
+        Frame.Rod({35+10*FMath::Sin(J*.7),-2855.+6*J,425},
+                  {35+10*FMath::Sin((J+1)*.7),-2849.+6*J,425},.85,.85,Blue);
+    }
+    for(int J=0;J<3;++J)Frame.Box({44,-2743,427.+6*J},{32,37,6},J==1?Rose:Sage);
+    Frame.Rod({35,-2881,424},{35,-2881,435},6,6,Iron);
+    Frame.Rod({35,-2881,435},{46,-2884,460},1,1,Linen);
+    Frame.Rod({37,-2777,425},{37,-2777,433},6,12,Blue,16);
+    ChestAt({-232,-2866,344});
+    for(double DY:{-2822.,-2798.}){
+        Frame.Rod({-224,DY,346},{-224,DY,379},8,10,Oak);
+        Frame.Egg({-214,DY,352},{17,9,7},Cedar);
+    }
+    // Old wooden sword propped behind the trunk, a drawing above the pillow.
+    Frame.Box({-283,-2865,394},{6,7,96},Cedar);
+    Frame.Box({-283,-2865,423},{7,32,6},Oak);
+    Frame.Box({-240,-3191,413},{55,5,137},Cedar);
+    Frame.Box({-240,-3187,439},{36,2,32},Linen);
+    Frame.Rod({-255,-3185,436},{-240,-3185,449},1,1,Rose);
+    Frame.Rod({-240,-3185,449},{-225,-3185,436},1,1,Rose);
+    Frame.Box({-240,-3185,430},{20,1,12},Sage);
+    Frame.Box({-95,-2950,345},{106,516,1},Rose);
+    for(double DX:{-138.,-52.})Frame.Box({DX,-2950,346},{3,512,1},Linen);
+    Light({-98,-2990,501},432,Dye(0xffdb9d),3500);
+    Light({-120,-2670,473},275,Dye(0xffc584),1600);
+    // Narrow upright loom between the sewing kit and the front window.
+    for(double DX:{-409.,-329.})Frame.Box({DX,-3382,106},{8,14,171},Cedar);
+    for(double H:{48.,104.,181.})Frame.Rod({-414,-3379,H},{-324,-3379,H},5,5,Oak);
+    for(int J=0;J<23;++J){
+        double DX=-402+J*3.;
+        Frame.Rod({DX,-3373,51},{DX,-3373,181},.46,.46,Linen,5);
+    }
+    for(int J=0;J<21;++J)Frame.Box({-369,-3371,53.+J*2.3},{64,2,2.5},J%8<2?Rose:J%8==4?Linen:Sage);
+    Map.Block({-369,-3382},84,16);
+    // A board at the hearth end of the pantry, clear of the cooking position.
+    Solid({196,-3112,70},{96,47,95},Cedar);
+    Plank({196,-3112,119},{99,51,6});
+    Frame.Box({180,-3113,124},{54,33,4},Dye(0xb88951));
+    for(int J=0;J<4;++J){
+        V RootVeg(163.+J*11,-3113,129);
+        Frame.Rod(RootVeg-Out*9,RootVeg+Out*7,.7,3.2,Dye(0xce7533),7);
+        Frame.Rod(RootVeg+Out*7,RootVeg+Out*12+Up*5,1,.4,Sage);
+    }
+    LinenBasket({227,-3112,122},.68);
+    LinenBasket({-271,-2571,110},.7);
+    LinenBasket({-160,-2575,233},.78);
+    for(int J=0;J<4;++J){
+        V PotBase(-275+J*21.,-2573,233);
+        Frame.Rod(PotBase,PotBase+Up*18,8,10,J%2?Sage:Rose,15);
+        Frame.Rod(PotBase+Up*18,PotBase+Up*19,11,11,Linen,15);
+        Frame.Rod(PotBase+Up*19,PotBase+Up*23,9,6,Cedar,15);
+    }
+
+    // Fieldstones laid into earth. Irregular cells share a bed, while the
+    // walkable plane stays level so a chipped edge never catches a foot.
+    FRandomStream Cobbles(Map.Seed+803);
+    const V Hub(499,-2778,0);
+    const uint32 StoneTones[]={0x716a5f,0x857660,0x938674,0x69665b,0x978669,0x7c786d,0x756354};
+    auto Runout=[](double A){
+        return 265.+7*FMath::Sin(5*A)+5*FMath::Cos(9*A)+3*FMath::Sin(17*A);
+    };
+    auto Rim=[&](double A,double Radius,double H){
+        V P=Hub+V(Radius*FMath::Cos(A),Radius*FMath::Sin(A),H);
+        P.X=FMath::Max(P.X,267.);
+        return P;
+    };
+    for(int I=0;I<120;++I){
+        double A=I*UE_PI/60.,B=(I+1)*UE_PI/60.;
+        V P=Rim(A,Runout(A),6.8),Q=Rim(B,Runout(B),6.8);
+        Color Dirt=Surface(Dye(0x574832),.56f);
+        Frame.Tri(Hub+Up*6.8,P,Q,Dirt);
+        Frame.Quad(Q,P,Rim(A,Runout(A)+19,-2),Rim(B,Runout(B)+19,-2),Dirt);
+    }
+    TArray<V> Sites;
+    for(int I=0;I<1150;++I){
+        V Site=Hub+V(Cobbles.FRandRange(-310,310),Cobbles.FRandRange(-310,310),0);
+        if((Site-Hub).Size()>317)continue;
+        double Gap=Cobbles.FRandRange(19,43);
+        bool Free=true;
+        for(V Other:Sites)if((Other-Site).SizeSquared()<Gap*Gap){Free=false;break;}
+        if(Free)Sites.Add(Site);
+    }
+    for(V Site:Sites){
+        V Offset=Site-Hub;
+        double Range=Offset.Size();
+        if(Site.X<267 || Range>Runout(FMath::Atan2(Offset.Y,Offset.X)))continue;
+        TArray<V> Cell={Site+V(-55,-55,0),Site+V(55,-55,0),Site+V(55,55,0),Site+V(-55,55,0)};
+        for(V Other:Sites){
+            V Axis=Other-Site;
+            if(Axis.SizeSquared()<1 || Axis.SizeSquared()>12544)continue;
+            TArray<V> Cut;
+            for(int J=0;J<Cell.Num();++J){
+                V A=Cell[J],B=Cell[(J+1)%Cell.Num()];
+                double DA=(A-(Site+Other)*.5)|Axis,DB=(B-(Site+Other)*.5)|Axis;
+                if(DA<=0)Cut.Add(A);
+                if((DA<0&&DB>0)||(DA>0&&DB<0))Cut.Add(FMath::Lerp(A,B,DA/(DA-DB)));
+            }
+            Cell=MoveTemp(Cut);
+        }
+        if(Cell.Num()<3)continue;
+        const bool Worn=FMath::Abs(Site.Y+2690)<58;
+        double H=Cobbles.FRandRange(9.5,12.3);
+        Color Tint=Surface(Dye(StoneTones[Cobbles.RandRange(0,6)],Cobbles.FRandRange(.81,1.12)),.55f);
+        TArray<V> Corners;
+        for(int J=0;J<Cell.Num();++J){
+            V A=Cell[J],B=Cell[(J+1)%Cell.Num()];
+            for(double T:{.13,.85}){
+                V Edge=FMath::Lerp(FMath::Lerp(A,B,T),Site,Cobbles.FRandRange(.044,.128));
+                Edge.X=FMath::Max(267.,Edge.X);
+                Edge.Z=Range>248?-3:5.8;
+                Corners.Add(Edge);
+            }
+        }
+        for(int J=0;J<Corners.Num();++J){
+            V A=Corners[J],B=Corners[(J+1)%Corners.Num()];
+            V L=FMath::Lerp(A,Site,.15),R=FMath::Lerp(B,Site,.15);
+            L.Z=H-.7+.5*FMath::Sin(L.X*.16);
+            R.Z=H-.7+.5*FMath::Sin(R.X*.16);
+            Frame.Quad(A,B,R,L,Tint);
+            Frame.Tri(L,R,Site+Up*H,Tint);
+        }
+        if(!Worn && Range>145 && Cobbles.FRand()<.36){
+            V Moss=Corners[0];Moss.Z=8.1;
+            Frame.Egg(Moss,{4.3,3.2,1.75},Dye(0x556032,Cobbles.FRandRange(.65,1.1)),7,4);
+        }
+    }
+    // A broken edge of loose stones where the paving meets the meadow.
+    for(int I=0;I<86;++I){
+        double A=Cobbles.FRandRange(-2.23,2.23);
+        V P=Rim(A,Runout(A)+Cobbles.FRandRange(12,37),1);
+        if(P.Y>-2770 && P.Y< -2620)continue;
+        Frame.Egg(P,{Cobbles.FRandRange(3,9),Cobbles.FRandRange(3,7),Cobbles.FRandRange(2,5)},
+                  Surface(Dye(StoneTones[I%7]),.56f),7,4);
+    }
+    for(int I=0;I<3;++I){
+        V BoxAt(380.+119*I,I==1?-2974.:-2918.,11);
+        Frame.Box(BoxAt+Up*16,{103,110,32},Dye(0x463421));
+        for(double S:{-1.,1.}){
+            Plank(BoxAt+V(S*52,0,18),{5,115,36});
+            Plank(BoxAt+V(0,S*56,18),{108,5,36});
+        }
+        Map.Block(XY(BoxAt),109,118);
+        for(int J=0;J<36;++J){
+            V Stem=BoxAt+V(HouseRand.FRandRange(-43,43),HouseRand.FRandRange(-46,46),31);
+            V Tip=Stem+V(HouseRand.FRandRange(-10,10),HouseRand.FRandRange(-9,9),HouseRand.FRandRange(20,45));
+            Frame.Rod(Stem,Tip,.66,.32,Sage,5);
+            for(int K=1;K<6;++K){
+                V Dir=FRotator(0,137.*K+J*64.,0).Vector();
+                V Leaf=FMath::Lerp(Stem,Tip,.14*K);
+                Frame.Egg(Leaf+Dir*3,{5,1.9,.75},Dye(I==0?0x638260:0x668047,HouseRand.FRandRange(.72,1.25)),6,4,Dir.Rotation());
+            }
+            if(I==1)Frame.Egg(Tip,{1.35,1.35,4.6},Dye(0x9169a2),6,5);
+            if(I==2)Frame.Egg(Tip,{2.5,2.5,1.5},Linen,6,4);
+        }
+    }
+    for(int I=-1;I<=1;++I)Frame.Box({499.+I*3,-2550.+I*13,52},{152.-I*4,12.5,8},Dye(0x644d38,1+I*.09),FRotator(0,I*.36,0));
+    for(double X:{442.,556.})for(int I=-1;I<=1;++I)Frame.Egg({X,-2550.+I*13,56},{1.2,1.2,.46},Iron,6,3);
+    for(double X:{442.,556.})Plank({X,-2550,30},{10,37,42});
+    Map.Block({499,-2550},155,41);
+    for(int I=0;I<11;++I){
+        Point Stone(765.+I*14,-2730.-I*70);
+        Frame.Box(Valley::At(Stone,-2),{58,58,10},Dye(0x847b67),FRotator(0,I%2?8:-7,0));
+    }
+    // Screened privy beyond the garden. Closed door, latch and louvred vent.
+    V Hut=Valley::At({915,-3590});
+    Map.Block(XY(Hut),167,162);
+    for(double S:{-1.,1.}){
+        for(int I=0;I<10;++I){
+            Plank(Hut+V(S*81,-72+16.*I,105),{7,16,248.-I*3});
+            Plank(Hut+V(-72+16.*I,S*78,105),{16,7,222});
+        }
+        Plank(Hut+V(S*55,84,106),{9,9,216});
+    }
+    for(int J=0;J<7;++J)Frame.Box(Hut+V(-42+14.*J,85,94),{13.9,7,183},Sage);
+    for(double H:{30.,154.})Frame.Box(Hut+V(0,90,H),{95,5,8},Oak);
+    Frame.Box(Hut+V(36,95,94),{24,6,5},Iron);
+    for(int J=0;J<3;++J)Frame.Box(Hut+V(0,84,192+J*7.),{64,5,4},Iron);
+    Tiling(Frame,HouseRand,Hut+V(-94,-94,245),East,{0,22,-3},10,10,20);
+    for(int J=0;J<5;++J)Frame.Egg(Hut+V(-133,54.-J*35,38),{47,43,76},Dye(0x4b643c,.8+J*.06),10,7);
+    Map.Block(XY(Hut)+Point(-133,-15),71,197);
+
+
+    for(int W=0;W<UE_ARRAY_COUNT(LoftWindow::Windows);++W){
+        const auto& Win=LoftWindow::Windows[W];
+        for(int S:{-1,1}){
+            Clay Shutter;
+            Shutter.Joinery=true;
+            double Span=Win.Width;
+            for(int J=0;J<6;++J)
+                Shutter.Box({-S*(J+.5)*Span/6,0,0},{Span/6-.15,5,Win.Height},J%2?Oak:Cedar);
+            for(double H:{-29.,29.}){
+                Shutter.Box({-S*Span*.5,3,H},{Span-2,3,7},Oak);
+                Shutter.Box({-S*Span*.31,5,H},{Span*.62,2,3},Iron);
+            }
+            auto* Panel=Shutter.Mount(Root,Grain,Land);
+            Panel->SetRelativeLocation(Win.Center+FRotator(0,Win.Yaw,0).RotateVector({Span*S,-24,0}));
+            Panel->SetRelativeRotation(FRotator(0,Win.Yaw+90.*S,0));
+            Parts.Add(LoftWindow::Leaf(W,S),Panel);
+        }
+    }
+    for(int S:{-1,1})WindowLinen(Cloth,{83,-3868,224},{.78*S,0,0},{0,1,0});
+    Frame.Rod({-5,-3868,224},{171,-3868,224},2,2,Oak);
+
     Frame.Mount(Root,Grain,Land);
     Cloth.Finish(.2f);
     Cloth.Mount(Root,Handwork,Land,true,true);

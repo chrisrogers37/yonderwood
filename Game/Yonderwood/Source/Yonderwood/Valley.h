@@ -53,7 +53,7 @@ struct Valley
     double Depth(Point P) const;
     Point HisChair()const{return Places[0]-Point(86.,0.);}
     static Point HayRack(){return {-355,-452};}
-    static Point BlanketRail(){return {-180,-452};}
+
     bool InPen(Point P) const {return P.X>-600&&P.X<815&&P.Y>-820&&P.Y<680;}
 };
 }

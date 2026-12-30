@@ -1,3 +1,5 @@
+#include "Stock.h"
+#include "Camera/CameraComponent.h"
 #include "Evening.h"
 #include "Woodwork.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -157,25 +159,6 @@ void HayTools(Clay& Wood,Clay& Straw,V Base,FRandomStream& Wear)
 
 void BarnWear(Clay& Wood,Clay& Straw,V Base,FRandomStream& Wear)
 {
-    const V Up(0,0,1),Y(0,1,0);
-    const Color Split=Dye(0x492d20),Rub=Dye(0xb37c52);
-    for(double S:{-1.,1.})for(int I=1;I<7;++I){
-        V Plank=Base+V(-346.16,S*(11.+20*I),0);
-        for(int K=0;K<13;++K){
-            V Top=Plank+V(0,Wear.FRandRange(-8.,8.),Wear.FRandRange(8,268));
-            V End=Top-Up*Wear.FRandRange(4,36);
-            End.Z=FMath::Max(Base.Z,End.Z);
-            Wood.Tri(Top,Top+Y*Wear.FRandRange(.17,.66),End,K%3?Split:Rub);
-        }
-        V Knot=Plank+V(0,Wear.FRandRange(-6,6),Wear.FRandRange(54,228));
-        Wood.Egg(Knot,{.2,1.93,4.7},Rub,10,5);
-        Wood.Egg(Knot-Up*.63,{.27,1.5,3.4},Split,10,5);
-        Wood.Tri(Knot,Knot+Y*.64,Knot-Up*17,Split);
-        for(double Z:{48.,230.}){
-            V Pin=Plank+Up*Z;
-            Wood.Rod(Pin,Pin-V(.63,0,0),1.05,.89,Dye(0x533728),8);
-        }
-    }
     // The loose chaff follows the grade. Most of it collects at the two jambs.
     for(int I=0;I<230;++I){
         double Offset=I%3?Wear.FRandRange(110,177):Wear.FRandRange(0,205);
@@ -189,9 +172,13 @@ void BarnWear(Clay& Wood,Clay& Straw,V Base,FRandomStream& Wear)
 
 void AWalker::Barn()
 {
-    // Preserve the original paddock, trail clearances and closed latch.
+    // Clear center aisle, with collision only on the walls and furnishings.
     Point Center(942,-1210);
-    Map.Block(Center,647,720);
+    for(double S:{-1.,1.}){
+        Map.Block(Center+Point(0,S*355),647,24);
+        Map.Block(Center+Point(-328,S*249),46,211);
+    }
+    Map.Block(Center+Point(320,0),24,715);
     const V Base=Valley::At(Center);
     const V Up(0,0,1), X(1,0,0), Y(0,1,0);
     FRandomStream G(Map.Seed+486);
@@ -205,7 +192,7 @@ void AWalker::Barn()
     };
     const Color Iron=Surface(Dye(0x302f29),.83f);
     const Color Shadow=Surface(Dye(0x291e17),.85f);
-    Boards.Box(Base+V(0,0,151),{633,709,431},Shadow);
+    Boards.Box(Base+V(0,0,-6),{633,709,13},Dye(0x786049));
     for(int S:{-1,1}){
         const double Sign=S;
         Rubble(Boards,G,Base+V(-324,354*Sign,-56),X,Up,Y*Sign,648,126,6);
@@ -238,7 +225,8 @@ void AWalker::Barn()
         for(int I=-14;I<=14;++I){
             double YY=24.4*I;
             double H=613-FMath::Abs(YY)*.68;
-            Boards.Box(Base+V(EndX,YY,(H+46)*.5),{G.FRandRange(9,14),23.5,H-46},Plank());
+            double Low=Sign<0&&FMath::Abs(YY)<146?287.:Sign>0?-12.:46.;
+            Boards.Box(Base+V(EndX,YY,(H+Low)*.5),{G.FRandRange(9,14),23.5,H-Low},Plank());
         }
         for(int Side:{-1,1}){
             double B=Side>0?148:-357;
@@ -278,29 +266,93 @@ void AWalker::Barn()
                 .88,.28,Dye(0xd8aa5b,G.FRandRange(.58,1.12)),4);
     }
 
-    // Twin leaves, strap hinges, treenails, slide bolt and a wrought pull ring.
-    Boards.Box(Base+V(-330,0,132),{13,299,312},Shadow);
+    const Color Timber=Dye(0x745239),WaterTint=Dye(0x537779);
+    for(double S:{-1.,1.}){
+        Beam({-346,S*152,-12},{-346,S*152,291},24,22);
+        for(int I=0;I<7;++I)Boards.Box(Base+V(-343,S*(164+I*20),138),{10,19.7,276},Plank());
+        Beam({-351,161*S,30},{-351,284*S,243},11,12);
+        for(double H:{34.,241.})Boards.Box(Base+V(-355,213*S,H),{6,119,8},Iron);
+        for(double DX:{-210.,210.})Beam({DX,327*S,0},{DX,327*S,378},22,22);
+        Beam({210*S,-342,351},{210*S,342,351},17,18);
+    }
     Beam({-346,-189,288},{-346,189,288},26,25);
-    for(int S:{-1,1}){
-        Beam({-346,S*152.,-12},{-346,S*152.,291},24,22);
-        for(int I=0;I<7;++I){
-            double H=G.FRandRange(269,276);
-            Boards.Box(Base+V(-341,S*(11.+I*20),H*.5),{10,19.4,H},Plank());
-        }
-        Beam({-350,S*126.,34},{-350,S*10.,244},12,16);
-        Beam({-350,S*11.,8},{-350,S*11.,267},11,11);
-        for(double Z:{36.,241.}){
-            Beam({-350,S*136.,Z},{-350,S*9.,Z},14,17);
-            Boards.Box(Base+V(-360,S*107.,Z),{4,104,8},Iron);
-            Boards.Rod(Base+V(-360,S*149.,Z-13),Base+V(-360,S*149.,Z+13),4,4,Iron);
-            for(int K=0;K<4;++K)Boards.Egg(Base+V(-363,S*(65.+27*K),Z),V(1.86),Iron,8,5);
+    for(int J=0;J<28;++J)Boards.Box(Base+V(203,-324+J*24.,361),{216,23.6,10},Plank());
+    for(int I=0;I<35;++I){
+        V M=Base+V(G.FRandRange(155,265),G.FRandRange(-280,280),G.FRandRange(380,415));
+        Hay.Egg(M,{48,38,27},Dye(0xa58046,G.FRandRange(.63,1.2)),8,5);
+    }
+    for(double DX:{-292.,0.,292.}){
+        for(double DY:{115.,327.})Beam({DX,DY,-5},{DX,DY,128},14,14);
+        for(double H:{30.,67.,104.})Beam({DX,115,H},{DX,327,H},9,14);
+    }
+    for(double S:{-1.,1.}){
+        Beam({S*144,115,0},{S*144,115,123},14,14);
+        for(double H:{30.,67.,104.})Beam({S*144,115,H},{S*292,115,H},9,14);
+        Map.Block(Center+Point(S*218,115),160,16);
+        for(int J=0;J<410;++J){
+            V A=Base+V(S*G.FRandRange(14,278),G.FRandRange(131,316),G.FRandRange(1,5));
+            Hay.Rod(A,A+V(G.FRandRange(-18,18),G.FRandRange(-20,20),G.FRandRange(0,6)),.9,.35,Dye(0xb79358),4);
         }
     }
-    Boards.Box(Base+V(-361,0,139),{7,82,7},Iron);
-    for(double YPos:{-28.,28.})Boards.Box(Base+V(-362,YPos,139),{11,6,21},Iron);
-    for(int I=0;I<20;++I){
-        auto Ring=[&](int K){double A=K*UE_PI/10;return Base+V(-368,21+8*FMath::Cos(A),129+8*FMath::Sin(A));};
-        Boards.Rod(Ring(I),Ring(I+1),1.3,1.3,Iron,6);
+    Map.Block(Center+Point(0,221),18,222);
+    V ShelfBase=Valley::At(BlanketShelf());
+    Map.Block(BlanketShelf(),184,64);
+    for(double S:{-1.,1.})for(double K:{-1.,1.})Boards.Box(ShelfBase+V(S*85,K*26,91),{9,9,182},Timber);
+    for(double H:{16.,72.,126.,179.})Boards.Box(ShelfBase+Up*H,{184,62,8},Timber);
+    for(double DX:{-56.,0.,56.}){
+        Hay.Egg(ShelfBase+V(DX,0,42),{24,23,23},Dye(0xa58a62));
+        Hay.Rod(ShelfBase+V(DX,0,61),ShelfBase+V(DX,0,68),5,10,Dye(0x8b7955));
+    }
+    for(double S:{-1.,1.})for(int J=0;J<3;++J)
+        Hay.Box(ShelfBase+V(55*S,0,81.+J*9),{40,39,8},Dye(J==1?0x665846:0x938266));
+    // Spring shears on the upper shelf.
+    V Loop=ShelfBase+V(-27,18,132);
+    for(int J=0;J<14;++J){
+        auto Arc=[&](int N){double A=N*UE_PI/14;return Loop+V(-7*FMath::Sin(A),7*FMath::Cos(A),0);};
+        Boards.Rod(Arc(J),Arc(J+1),1,1,Iron);
+    }
+    for(double S:{-1.,1.}){
+        Boards.Rod(Loop+Y*S*7,Loop+V(20,4*S,0),1.2,1.5,Iron);
+        V A=Loop+V(19,4*S,0);
+        Boards.Rod(A,A+V(19,-3*S,0),3,.3,Dye(0x99928a),6);
+    }
+    for(double DX:{-62.,48.,69.}){
+        V A=ShelfBase+V(DX,0,130);
+        Boards.Rod(A,A+Up*25,9,10,Timber,14);
+        Boards.Rod(A+Up*25,A+Up*28,11,11,Iron,14);
+    }
+
+    auto* FarmRoot=Land->GetOwner();
+    Clay Pail,SurfaceWater;
+    Pail.Rod({0,0,0},{0,0,30},14,18,Timber,16);
+    Pail.Rod({0,0,30},{0,0,30.3},16,16,Dye(0x271d14),16);
+    for(double H:{4.,26.})Pail.Rod({0,0,H},{0,0,H+3},15+H*.135,15.4+H*.135,Iron,16);
+    for(double S:{-1.,1.})Pail.Rod({0,18*S,25},{0,7*S,48},1.2,1.2,Iron);
+    Pail.Rod({0,-8,48},{0,8,48},2,2,Timber);
+    SurfaceWater.Rod({0,0,30.4},{0,0,30.6},16,16,WaterTint,16);
+    auto* HeldPail=Pail.Mount(FarmRoot,Lit,Eye,false);
+    HeldPail->SetRelativeLocation({60,29,-54});
+    HeldPail->SetRelativeScale3D(V(.62));
+    Parts.Add(TEXT("HeldPail"),HeldPail);
+    Parts.Add(TEXT("PailWater"),SurfaceWater.Mount(FarmRoot,Lit,HeldPail,false));
+    for(int I=0;I<2;++I){
+        const V T=Valley::At(TroughSpot(I));
+        Map.Block(TroughSpot(I),162,65);
+        Boards.Box(T+Up*12,{160,62,9},Timber);
+        for(double S:{-1.,1.}){
+            Boards.Box(T+V(76*S,0,31),{9,62,40},Timber);
+            Boards.Box(T+V(50*S,0,1),{18,72,19},Timber);
+            for(int J=0;J<3;++J)Boards.Box(T+V(0,28*S,19.+J*12),{160,7,11.9},Plank());
+            for(double K:{-1.,1.})Boards.Box(T+V(62*K,32*S,31),{6,2,38},Iron);
+        }
+        Clay Water;
+        Water.Box({0,0,0},{144,50,2},WaterTint);
+        auto* Level=Water.Mount(FarmRoot,Lit,Land);
+        Level->SetRelativeLocation(T+Up*28);
+        Parts.Add(StockPart(TEXT("TroughWater"),I),Level);
+        auto* Bucket=Pail.Mount(FarmRoot,Lit,Land);
+        Bucket->SetRelativeLocation(Valley::At(PailSpot(I)));
+        Parts.Add(StockPart(TEXT("YardPail"),I),Bucket);
     }
     FRandomStream Wear(Map.Seed+8719);
     BarnWear(Boards,Hay,Base,Wear);
