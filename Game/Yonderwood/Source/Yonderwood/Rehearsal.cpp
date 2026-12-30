@@ -1,5 +1,6 @@
 #include "Evening.h"
 #include "UnrealClient.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Camera/CameraComponent.h"
 #include "ProceduralMeshComponent.h"
 #include "Engine/World.h"
@@ -489,6 +490,22 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("audio_sources"),Sounds.Num());
     State->SetNumberField(TEXT("river_level"),RiverLevel);
     State->SetNumberField(TEXT("river_drift"),Parts.FindChecked(TEXT("RiverDriftA"))->GetRelativeLocation().X);
+    // Read the rendered components so a working clock alone cannot pass
+    // the motion and pause checks.
+    State->SetNumberField(TEXT("sun_power"),Sun->Intensity);
+    State->SetNumberField(TEXT("sky_sample"),SkySample);
+    State->SetNumberField(TEXT("lake_ripple"),Parts.FindChecked(TEXT("LakeCatspawA"))->GetRelativeLocation().X);
+    State->SetNumberField(TEXT("stream_foam"),StreamLines->GetRelativeLocation().Y);
+    State->SetNumberField(TEXT("oran_current"),Parts.FindChecked(TEXT("OranRunA"))->GetRelativeLocation().X);
+    State->SetNumberField(TEXT("canvas_roll"),Parts.FindChecked(TEXT("AppleValance"))->GetRelativeRotation().Roll);
+    auto AirPatch=[&](FName Name,const TCHAR* Key){
+        auto* Mesh=Parts.FindRef(Name).Get();
+        State->SetBoolField(Key,Mesh&&Mesh->IsVisible());
+        if(Mesh)State->SetNumberField(FString(Key)+TEXT("_x"),Mesh->GetRelativeLocation().X);
+    };
+    AirPatch(TEXT("LakeMist"),TEXT("lake_mist"));
+    AirPatch(TEXT("OranMist"),TEXT("oran_mist"));
+    AirPatch(TEXT("LakePollen"),TEXT("lake_pollen"));
     State->SetBoolField(TEXT("inside"),Day.Inside);
     State->SetBoolField(TEXT("sprinting"),Day.Sprinting);
     State->SetBoolField(TEXT("exhausted"),Day.Exhausted);

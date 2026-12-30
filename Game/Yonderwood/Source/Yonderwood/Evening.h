@@ -175,6 +175,13 @@ public:
     void PlaceArms();
     void Present(float Dt);
     void Weather();
+    void Headwaters(FRandomStream& G);
+    void ShowHeadwaters();
+    void WaterMist();
+    void ShowWaterMist();
+    void ShowValleyBreeze();
+    TArray<FLinearColor> SkyFrom,SkyTo,SkyBlend;
+    double SkySample=-100,SkyUpdate=-100,SkyHour=-100;
     void UpdateAudio(float Dt);
     void SetupAudio();
     void Interact(AHands* H,float Dt,bool Press,bool Held);

@@ -1,5 +1,6 @@
 #include "Evening.h"
 #include "Woodwork.h"
+#include "ValleyAir.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 using namespace Farm;
@@ -144,26 +145,43 @@ void AWalker::MarketBreeze()
     }
 }
 
+void AWalker::ShowValleyBreeze()
+{
+    // Vertex alpha already weights the displacement from root to tip.
+    const auto Air=ValleyAir::Sample(Day.Time);
+    const double Bend=3.8*Air.Gust+7.6*Air.Sway;
+    Wind->SetVectorParameterValue(TEXT("Breeze"),
+        Color(Bend-1.2*Air.Cross,.32*Bend+3.75*Air.Cross,-.055*Bend,0));
+}
+
 void AWalker::ShowMarketBreeze()
 {
     using namespace MarketWind;
     const double T=Day.Time;
     const V Cord=V(-236,-1369,4).GetSafeNormal();
-    // Gusts pass down the rope, each flag turning at its pins.
-    auto Gust=[](double S){
-        double Puff=.32+.68*Ease(-.6,.9,FMath::Sin(S*.88));
-        return Puff*(.26+.19*FMath::Sin(S*2.69)+.084*FMath::Cos(S*5.6));
-    };
-    for(int I=0;I<MarketFlags.Num();++I)
-        MarketFlags[I]->SetRelativeRotation(FQuat(Cord,Gust(T-I*.17)));
-    Parts.FindChecked(TEXT("AppleValance"))->SetRelativeRotation(FQuat(X,Gust(T-2.45)*.71));
+    // The last pin is furthest upwind. Let each pennant catch the front
+    // in turn, with a quicker flutter along the loose edges.
+    for(int I=0;I<MarketFlags.Num();++I){
+        const double LocalTime=T-(MarketFlags.Num()-1-I)*.115;
+        const auto Breeze=ValleyAir::Sample(LocalTime);
+        const double Flick=FMath::Sin(6.1*LocalTime+I*1.7);
+        const double Swing=.13+.46*Breeze.Gust+.21*Breeze.Sway+(.022+.075*Breeze.Gust)*Flick;
+        MarketFlags[I]->SetRelativeRotation(FQuat(Cord,Swing));
+    }
+    // The heavy scalloped canvas turns more slowly around its fixed rail.
+    const auto Canvas=ValleyAir::Sample(T-.48);
+    const double HemAngle=.045+.26*Canvas.Gust+.115*Canvas.Sway+.08*Canvas.Cross;
+    Parts.FindChecked(TEXT("AppleValance"))->SetRelativeRotation(FQuat(X,HemAngle));
+
+    const auto Air=ValleyAir::Sample(T);
     for(int I=0;I<MarketLeaves.Num();++I){
-        // A leaf lifts off the ground, tumbles and disappears in the grass.
-        double F=FMath::Fmod(T*(.069+.005*(I%5))+.618*I,1.);
+        // Keep the loop ends buried. Integrated travel slows the tumbling
+        // during a lull without reversing or skipping a leaf.
+        double F=FMath::Fmod(Air.Travel*(.069+.005*(I%5))/25.+.618*I,1.);
         const double Rise=FMath::Sin(UE_PI*F);
-        const double Hop=FMath::Abs(FMath::Sin(F*10+I));
-        Point P(-14170+I*114+212*F,-330-710*F+84*FMath::Cos(8*F+I));
-        V Location=Valley::At(P,-8+Rise*(16+Hop*(18+9*(I%4))));
+        const double Hop=FMath::Sin(F*10+I);
+        Point P(-14170+I*77+692*F,-1060+I%5*87+221*F+66*FMath::Cos(8*F+I));
+        V Location=Valley::At(P,-10+Rise*(17+Hop*Hop*(18+9*(I%4))*(.55+.95*Air.Gust)));
         MarketLeaves[I]->SetRelativeLocationAndRotation(Location,FRotator(670*F+I*52,160+F*370,360*F));
     }
 }

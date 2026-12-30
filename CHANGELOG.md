@@ -1,5 +1,11 @@
 # Playtest notes
 
+## weather-01 · Light, Water & Weather
+
+Clouds drift over the valley and soften the sunlight. One breeze moves the leaves, awnings, smoke and pollen at different speeds. Look for ripples over the lake shallows, foam in the mill stream and broken bands of willow colour along the Oran. Low mist gathers around water in the cooler hours.
+
+The two stretches of river still have separate paths. Controls, water levels and routes are unchanged. Mac checks compare twelve viewpoints in three lights and check motion through pause, resume and restart. A Windows playtest is still open.
+
 ## medieval-02 · A Medieval World
 
 Claera’s farmhouse has a steeper slate roof, a stone chimney and a timber hood over the green door. In Glenoran, look for the bakery’s framed gable, patched plaster near the stalls and fired brick at Martin’s pottery. At Fergus’s mill the stone darkens toward the water wheel. Look up for the timber joints above the hoist.

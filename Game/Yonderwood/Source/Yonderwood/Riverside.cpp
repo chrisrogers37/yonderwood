@@ -1,6 +1,7 @@
 #include "Evening.h"
 #include "Clay.h"
 #include "Glenoran.h"
+#include "ValleyAir.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 using namespace Farm;
@@ -10,25 +11,89 @@ namespace
 using namespace Glenoran;
 const FName Drift[]={TEXT("RiverDriftA"),TEXT("RiverDriftB"),TEXT("RiverDriftC")};
 
-// Pool supplies the moving highlights. Leave more green in the shallows
-// and bend the deep blue channel independently of the two banks.
-void Reach(Clay& Water)
+const FName Runs[]={TEXT("OranRunA"),TEXT("OranRunB"),TEXT("OranRunC"),TEXT("OranRunD")};
+const FName Mirrors[]={TEXT("OranMirrorA"),TEXT("OranMirrorB")};
+
+struct WillowSite {double X,Inland,Height;};
+
+// The open shelf shelters a pocket of pale water. The main thread bends
+// out past it, leaving the kingfisher's plunge free of white streaks.
+double Thalweg(double X)
 {
-    constexpr int Rows=32;
-    for(int I=0;I<=180;++I){
-        double X=-16500.+30*I;
+    return .48+.09*FMath::Sin((X+13920)*.004)+.16*Ease(530,70,FMath::Abs(X+13920));
+}
+
+// The material supplies the view-dependent sky. Paint a second, low
+// reflection into the water itself, stretching willow crowns away from
+// their trunks and displacing successive rows like broken glass.
+void Reach(Clay& Water,const TArray<WillowSite>& Trees)
+{
+    constexpr int Rows=96;
+    for(int I=0;I<=360;++I){
+        double X=-16500.+15*I;
         double NearY=Bank(X),FarY=FarBank(X);
         for(int J=0;J<=Rows;++J){
             double Y=FMath::Lerp(NearY-100,FarY+100,J/double(Rows));
             double Depth=FMath::Min(Y-NearY,FarY-Y);
             double Eddy=Wave(X*3,Y*6);
-            auto C=FMath::Lerp(Dye(0x679078),Dye(0x194354),float(Ease(0,360,Depth+52*Eddy)));
-            int K=Water.Add({X,Y,WaterZ},{0,0,1},C*float(1.+.12*Eddy));
+            double Thread=Ease(.21,.033,FMath::Abs((Y-NearY)/(FarY-NearY)-Thalweg(X)+.06*Eddy));
+            auto C=FMath::Lerp(Dye(0x88a386),Dye(0x316a70),float(Ease(10,265,Depth+54*Eddy)));
+            C=FMath::Lerp(C,Dye(0x123f54),float(Thread));
+            double Ripple=Wave(X*6,Y*82);
+            double U=X+(24+.13*Depth)*Ripple;
+            double D=Depth+22*Wave(X*9,Y*41);
+            for(const auto& Tree:Trees){
+                if((Tree.Inland<0)!=(FarY-Y<Y-NearY))continue;
+                double H=Tree.Height,DX=U-Tree.X;
+                if(FMath::Abs(DX)>.6*H)continue;
+                double Trunk=Ease(.064,.025,FMath::Abs(DX/H-.04*D/H))*Ease(.39,.15,D/H);
+                double Crown=Ease(.19,.046,Sq(DX/H)+Sq((D/H-.38)*1.28)+.044*Wave(U*12,D*31));
+                double Mask=FMath::Max(Trunk,Crown)*Ease(395,245,Depth);
+                auto Leaf=FMath::Lerp(Dye(0x112f35),Dye(0x557449),float(Ease(.18,.58,D/H+.17*Ripple)));
+                C=FMath::Lerp(C,Leaf,float(Mask*.91));
+            }
+            C=FMath::Lerp(C,Dye(0x253e37),float(.87*Ease(66,4,D)));
+            int K=Water.Add({X,Y,WaterZ},{0,0,1},C*float(1.+.17*Eddy+.12*Ripple));
             if(I&&J){
                 Water.Face(K-Rows-2,K-1,K);
                 Water.Face(K-Rows-2,K,K-Rows-1);
             }
         }
+    }
+}
+
+// A sloped, pointed lens intersects the water progressively as it rises.
+// Its tips disappear first. Keep each batch entirely submerged at wrap.
+void Flake(Clay& Mesh,V P,double Length,double Width,Color Tint)
+{
+    double Bend=FMath::Sin(.021*P.X+.048*P.Y);
+    V A(Length,Bend*Width,-.85),B(.23*Length,Width,-.35);
+    V C(-Length,.54*Bend*Width,-.85),D(-.28*Length,-Width,-.35);
+    Mesh.Tri(P,P+A,P+B,Tint); Mesh.Tri(P,P+B,P+C,Tint);
+    Mesh.Tri(P,P+C,P+D,Tint); Mesh.Tri(P,P+D,P+A,Tint);
+}
+
+void Current(Clay (&Run)[UE_ARRAY_COUNT(Runs)],Clay (&Mirror)[UE_ARRAY_COUNT(Mirrors)])
+{
+    FRandomStream G(37963);
+    for(int I=0;I<385;++I){
+        double X=G.FRandRange(-16000,-11500);
+        double T=Thalweg(X)+G.FRandRange(-.13,.13);
+        V P(X,FMath::Lerp(Bank(X),FarBank(X),T),WaterZ+G.FRandRange(-.24,.16));
+        // Allow for the entire downstream sweep, including tapered ends.
+        if((XY(P)-Point(-13848,4090)).Size()<218)continue;
+        for(int J=0;J<3;++J){
+            V Q=P+V(G.FRandRange(-29,29),G.FRandRange(-12,12),0);
+            Flake(Run[I%UE_ARRAY_COUNT(Runs)],Q,G.FRandRange(8,49),G.FRandRange(1.1,4.4),
+                  Dye(J==0?0x588b90:J==1?0x1f5662:0x337581,G.FRandRange(.72,1.19)));
+        }
+    }
+    for(int I=0;I<720;++I){
+        double X=G.FRandRange(-16100,-11500),Depth=G.FRandRange(46,305);
+        double Y=I%2?Bank(X)+Depth:FarBank(X)-Depth;
+        V P(X,Y,WaterZ+G.FRandRange(-.4,.24));
+        Flake(Mirror[(I/2)%UE_ARRAY_COUNT(Mirrors)],P,G.FRandRange(9,48),G.FRandRange(1.8,6),
+              Dye(I%3?0x244b45:0x79a394,G.FRandRange(.76,1.14)));
     }
 }
 
@@ -51,9 +116,9 @@ void Riffle(Clay& Spray,Clay (&Foam)[UE_ARRAY_COUNT(Drift)],FRandomStream& G,Poi
     }
     for(int S:{-1,1})for(int J=0;J<24;++J){
         double D=G.FRandRange(0,1);
-        V Q=Base+V(-D*R*1.7,S*(.86*R+G.FRandRange(-6,9)-D*D*.46*R),G.FRandRange(-1,.6));
-        Foam[J%UE_ARRAY_COUNT(Drift)].Egg(Q,{G.FRandRange(2,11),G.FRandRange(.8,2.7),.72},
-                      Dye(J%2?0x97c9bc:0xc1ded2),5,3);
+        V Q=Base+V(-D*R*2.15,S*(.86*R+G.FRandRange(-6,9)-D*D*.58*R),G.FRandRange(-1,.6)-.42*D);
+        Foam[J%UE_ARRAY_COUNT(Drift)].Egg(Q,{G.FRandRange(2,13)*(1.+.54*D),G.FRandRange(.8,2.7)*(1.-.37*D),.72},
+                      Dye(J%2?0x97c9bc:0xdaf1e1,1.-.54*D),5,3);
     }
 }
 
@@ -204,8 +269,9 @@ void Shingle(Clay& Stones,Clay& Leaves,FRandomStream& G)
         for(int J=0;J<34;++J){
             Point P=At(G.FRandRange(-85,85),G.FRandRange(-13,84));
             double R=G.FRandRange(1.8,11.5);
+            double Dry=Ease(1.,15.,Valley::Height(P)-WaterZ);
             Stones.Egg(Valley::At(P,-.65),{R,.68*R,.41*R},
-                       Dye(J%2?0x8a7c68:0x625f58,G.FRandRange(.56,1.26)),7,4,FRotator(0,G.FRandRange(0,180),0));
+                       Dye(J%2?0x8a7c68:0x625f58,G.FRandRange(.56,1.26)*(.39+.61*Dry)),7,4,FRotator(0,G.FRandRange(0,180),0));
         }
         if(!Far&&FMath::Abs(X+13850)<285)continue;
         int Count=G.RandRange(5,15);
@@ -224,7 +290,8 @@ void AWalker::Riverside()
     auto* Root=Land->GetOwner();
     FRandomStream G(60591);
     Clay Water,Stones,Understory,Bark,Crown,Spray,Foam[UE_ARRAY_COUNT(Drift)];
-    Reach(Water);
+    Clay Run[UE_ARRAY_COUNT(Runs)],Mirror[UE_ARRAY_COUNT(Mirrors)];
+    TArray<WillowSite> Trees;
     // Small groups leave a quiet pool in front of the open shelf.
     struct RockSite {double X,Across,Radius;};
     const RockSite Riffles[]={{-15300,.36,89},{-15160,.38,51},{-14380,.69,61},
@@ -250,6 +317,7 @@ void AWalker::Riverside()
 
     auto Tree=[&](double X,double Inland,double Height){
         Point P(X,Inland<0?FarBank(X)-Inland:Bank(X)-Inland);
+        Trees.Add(WillowSite{X,Inland,Height});
         Willow(Bark,Crown,G,P,Height,Inland<0?-.14:.12);
         Map.Block(P,.13*Height,.16*Height);
     };
@@ -259,6 +327,8 @@ void AWalker::Riverside()
     Tree(-11975,139,718); Tree(-11725,-114,647); Tree(-12064,-258,490);
     Verges(Understory,G);
     Shingle(Stones,Understory,G);
+    Reach(Water,Trees);
+    Current(Run,Mirror);
     Water.Mount(Root,Pool,Land,false);
     Stones.Mount(Root,Grain,Land);
     Bark.Mount(Root,Grain,Land);
@@ -267,11 +337,27 @@ void AWalker::Riverside()
     Spray.Mount(Root,Lit,Land,false);
     for(int I=0;I<UE_ARRAY_COUNT(Drift);++I)
         Parts.Add(Drift[I],Foam[I].Mount(Root,Lit,Land,false));
+    for(int I=0;I<UE_ARRAY_COUNT(Runs);++I)
+        Parts.Add(Runs[I],Run[I].Mount(Root,Pool,Land,false));
+    for(int I=0;I<UE_ARRAY_COUNT(Mirrors);++I)
+        Parts.Add(Mirrors[I],Mirror[I].Mount(Root,Pool,Land,false));
     ShowRiver();
 }
 
 void AWalker::ShowRiver()
 {
+    const auto Air=Farm::ValleyAir::Sample(Day.Time);
+    for(int I=0;I<UE_ARRAY_COUNT(Mirrors);++I){
+        double Phase=Air.Travel*(.029+.008*I)+3*I;
+        Parts.FindChecked(Mirrors[I])->SetRelativeLocation({
+            11*FMath::Sin(Phase),3*FMath::Cos(.68*Phase),.45+.31*Air.Gust+.19*FMath::Sin(Phase)});
+    }
+    for(int I=0;I<UE_ARRAY_COUNT(Runs);++I){
+        double T=FMath::Fmod(Day.Time*(.4+.026*I)+double(I)/UE_ARRAY_COUNT(Runs),1.);
+        double Lift=Ease(0,.24,T)*Ease(1.,.63,T);
+        Parts.FindChecked(Runs[I])->SetRelativeLocation({
+            -137*T,4*FMath::Sin(6*T+I)+3*Air.Cross,-.62+(1.34+.26*Air.Gust)*Lift});
+    }
     // Sink each sheet beneath the water before wrapping it back upstream.
     for(int I=0;I<UE_ARRAY_COUNT(Drift);++I){
         double T=FMath::Fmod(Day.Time*.47+double(I)/UE_ARRAY_COUNT(Drift),1.);

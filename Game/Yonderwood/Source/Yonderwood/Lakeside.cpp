@@ -34,6 +34,28 @@ void Lily(Clay& Pads,FRandomStream& G,V P,double Radius,bool Flower)
     Pads.Egg(P+V(0,0,4),{2.62,2.62,2.21},Surface(Dye(0xf4b039),.19f));
 }
 
+// Split the reflection of a reed clump into small arcs on its lake side.
+// The same displacement as the pads lets the lips break the water at a lull.
+void ReedRipples(Clay& M,Point P,Point In)
+{
+    Point Along(-In.Y,In.X);
+    for(int I=0;I<3;++I){
+        const double Radius=37.+I*21.;
+        const double Start=-1.2+.38*FMath::Sin(.02*P.X+I);
+        for(int J=0;J<13;++J){
+            if((J+I*3)%7==1)continue;
+            auto Lip=[&](int K,double Width){
+                const double A=Start+.165*K;
+                Point Q=P+(In*FMath::Cos(A)+Along*FMath::Sin(A))*(Radius+Width);
+                return V(Q,70.48+.33*FMath::Sin(A*4+I));
+            };
+            const double W=1.3+.61*FMath::Sin(J*.95);
+            M.Quad(Lip(J,0),Lip(J,W),Lip(J+1,W),Lip(J+1,0),
+                   Surface(Dye(I==1?0x364f40:0x80a493),.31f));
+        }
+    }
+}
+
 void Reeds(Clay& Bank,FRandomStream& G,V Root)
 {
     // Lighter edges catch the sun on long, folded blades.
@@ -84,6 +106,7 @@ void AWalker::Lakeside()
         // Leave room for the player to wade in from the farm track.
         if((P-Point(2125,5734)).Size()<168)continue;
         if(I%3!=1){
+            if(Valley::Lake(P)<15)ReedRipples(Pads,P,In);
             for(int J=0;J<3;++J){
                 Point Q=P+Along*(J-1)*35+In*G.FRandRange(-16,48);
                 Reeds(Bank,G,Valley::At(Q,-5));
@@ -98,6 +121,11 @@ void AWalker::Lakeside()
                 Lily(Pads,G,V(Q,72),G.FRandRange(9,20),J%5==0);
             }
         }
+    }
+    // Damp shingle just above the waterline, drying towards the bank.
+    for(int I=0;I<Stones.Points.Num();++I){
+        const float Wet=1.-Ease(70.,81.,Stones.Points[I].Z);
+        Stones.Colors[I]=FMath::Lerp(Stones.Colors[I],Surface(Dye(0x383e34),.5f),.68f*Wet);
     }
     auto* Root=Land->GetOwner();
     Stones.Mount(Root,Grain,Land,false);

@@ -1,5 +1,6 @@
 #include "Evening.h"
 #include "Woodwork.h"
+#include "ValleyAir.h"
 #include "MedievalExterior.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/Texture2D.h"
@@ -54,18 +55,23 @@ UMaterialInstanceDynamic* Woodsmoke(AActor* Owner)
 }
 
 // Keep the foot pinned to the flue. The bend and the wider curls travel
-// upwards at different speeds as the air carries them towards the river.
-void Plume(UProceduralMeshComponent* Mesh,V Viewer,double Time)
+// upwards at different speeds as the breeze carries them over the roofs.
+void Plume(UProceduralMeshComponent* Mesh,V Viewer,double Time,double Phase)
 {
     constexpr int Steps=22;
+    const auto Air=ValleyAir::Sample(Time);
+    const double CurlTime=Time+Phase;
     V N=(Viewer-Mesh->GetRelativeLocation()).GetSafeNormal2D();
     V Across=Z^N;
     TArray<V> Points;
     Points.Reserve(2*(Steps+1));
     for(int I=0;I<=Steps;++I){
         double T=I/double(Steps);
-        double Wave=FMath::Sin(11*T-1.6*Time),Eddy=FMath::Cos(23*T-2.3*Time);
-        V Drift=V(-57,103,0)*(T*T)+Across*(T*(24*Wave+9*Eddy));
+        // Young smoke rises nearly straight. Older smoke remembers the
+        // last few seconds of wind even after the cloth falls still.
+        const double Distance=Air.Travel-ValleyAir::Sample(Time-6.4*T).Travel;
+        double Wave=FMath::Sin(11*T-1.6*CurlTime),Eddy=FMath::Cos(23*T-2.3*CurlTime);
+        V Drift=V(1,.32,0)*(Distance*T)+V(-.32,1,0)*(T*(24*Wave+9*Eddy));
         V Mid=Z*(228*T-4)+Drift;
         V Half=Across*(16+T*(68+14*Eddy+16*Wave));
         Points.Add(Mid-Half);Points.Add(Mid+Half);
@@ -1028,7 +1034,7 @@ void AWalker::Village()
             Mesh->SetCanEverAffectNavigation(false);
             Mesh->SetCastShadow(false);
             Mesh->SetMaterial(0,Smoke);
-            Plume(Mesh,Position,3.7*I);
+            Plume(Mesh,Position,Day.Time,3.7*I);
             Mesh->RegisterComponent();
             Parts.Add(Chimneys[I],Mesh);
         }
@@ -1068,7 +1074,7 @@ void AWalker::ShowChimneys()
             auto* Smoke=CastChecked<UMaterialInstanceDynamic>(Mesh->GetMaterial(0));
             Smoke->SetVectorParameterValue(TEXT("TintColorAndOpacity"),FMath::Lerp(Dye(0x505669),Dye(0xafada6),Light));
         }
-        Plume(Mesh,Position,Day.Time+3.7*I);
+        Plume(Mesh,Position,Day.Time,3.7*I);
     }
 }
 

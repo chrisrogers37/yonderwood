@@ -13,6 +13,7 @@ from hand_walks import hands_stress
 from spoon_walk import spoon_angles
 from landscape_walk import landscape_views
 from medieval_walk import medieval_views
+from weather_walk import weather_views, weather_motion
 from road_walks import installed_road, road_walk, travel_pace
 from pasture_walks import pasture_stay, pasture_controls, installed_pasture
 

@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "ValleyAir.h"
 #include "StockLane.h"
 #include "Clay.h"
 #include "Glenoran.h"
@@ -53,89 +54,150 @@ static void DistantSpruce(Clay& Ridge,int32 Seed)
     }
 }
 
-void AWalker::Horizon(float Light)
+namespace ValleySky
+{
+// Keep the original angular resolution above the ridge. Only a handful of
+// rings are needed to close the dome underneath the terrain.
+static Clay MakeDome()
 {
     Clay Dome;
-    constexpr int S=272,Bands=104;
-    // Keep the peach light on the sunward side. The opposite ridge stays cool.
-    const V ToSun=-Sun->GetForwardVector();
-    const float Twilight=4.f*Light*(1.f-Light);
-    const Color HorizonTint=FMath::Lerp(Dye(0x485774),Dye(0xe4e4d6),Light);
-    const Color Zenith=FMath::Lerp(Dye(0x101d38),Dye(0x5386ae),Light);
-    const Color LitCloud=FMath::Lerp(Dye(0xfff9e9),Dye(0xffb377),Twilight);
-    for(int Row=0;Row<=Bands;++Row)
+    constexpr int S=272,Bands=52,Lower=4;
+    for(int Row=-Lower;Row<=Bands;++Row)
     {
-        double A=UE_PI*(Row/double(Bands)-.5);
-        double Z=FMath::Sin(A);
-        const Color Tint=FMath::Lerp(HorizonTint,Zenith,float(Ease(-.06,.62,Z)));
-        const float LowSky=1.f-float(Ease(.02,.47,Z));
+        const double A=.5*UE_PI*Row/(Row<0?Lower:Bands);
         for(int I=0;I<S;++I)
         {
-            double B=2.*UE_PI*I/S;
-            V Dir(FMath::Cos(A)*FMath::Cos(B),FMath::Cos(A)*FMath::Sin(B),Z);
-            const double Alignment=Dir|ToSun;
-            const float Warmth=Twilight*LowSky*float(.19+.68*Ease(-.4,1.,Alignment));
-            Color SkyTint=FMath::Lerp(Tint,Dye(0xffac70),Warmth);
-            if(Z>.018&&Light>0){
-                FVector2D CloudUV(Dir.X/(.31+Z),Dir.Y/(.31+Z));
-                double Haze=.5*FMath::PerlinNoise2D(CloudUV*3.8)+.25*FMath::PerlinNoise2D(CloudUV*8.2)
-                    +.135*FMath::PerlinNoise2D(CloudUV*17.4)+.064*FMath::PerlinNoise2D(CloudUV*34.);
-                const float Mix=Ease(-.045,.23,Haze)*Ease(.02,.19,Z)*Light;
-                const float Rim=Ease(.5,1.,Alignment)*(1.-Ease(.075,.23,Haze));
-                Color Vapor=FMath::Lerp(Dye(0x9aaec1),LitCloud,float(Ease(.04,.33,Haze))+.55f*Rim);
-                SkyTint=FMath::Lerp(SkyTint,Vapor,Mix*.9f);
-                const float Halo=Light*(.16f*Ease(.92,1.,Alignment)+.5f*Ease(.994,1.,Alignment));
-                SkyTint=FMath::Lerp(SkyTint,LitCloud,Halo*(1.f-.7f*Mix));
-            }
-            Dome.Add(Dir*108000,-Dir,SkyTint);
-            if(Row==0)continue;
-            int K=(Row-1)*S+I, L=(Row-1)*S+(I+1)%S;
+            const double B=2.*UE_PI*I/S;
+            const V Dir(FMath::Cos(A)*FMath::Cos(B),FMath::Cos(A)*FMath::Sin(B),FMath::Sin(A));
+            Dome.Add(Dir*108000,-Dir,Color::Black);
+            if(Row==-Lower)continue;
+            const int K=(Row+Lower-1)*S+I,L=(Row+Lower-1)*S+(I+1)%S;
             Dome.Face(K,L+S,L); Dome.Face(K,K+S,L+S);
         }
     }
+    return Dome;
+}
+
+// Cache optical depth, upper wisps and the exposed shoulder of each bank.
+// Keep the lighting out of these samples so clock changes apply instantly.
+static void Clouds(const Clay& Dome,TArray<Color>& Field,double Seconds)
+{
+    const auto Air=ValleyAir::Sample(Seconds);
+    const FVector2D Drift=FVector2D(1.,.32)*(Air.Travel/1750.);
+    Field.SetNumUninitialized(Dome.Points.Num());
+    for(int I=0;I<Field.Num();++I)
+    {
+        const V Dir=-Dome.Normals[I];
+        if(Dir.Z<=0){Field[I]=Color::Black;continue;}
+        const FVector2D Plane=FVector2D(Dir.X,Dir.Y)/(.46+Dir.Z);
+        const FVector2D P=Plane-Drift;
+        const double Broad=FMath::PerlinNoise2D(P*2.25);
+        const double Depth=.62*Broad+.28*FMath::PerlinNoise2D(P*5.1)
+            +.12*FMath::PerlinNoise2D(P*10.8)+.11*(Air.Cover-.45);
+        const double Shoulder=Broad-FMath::PerlinNoise2D((Plane*.94-Drift)*2.25);
+        const FVector2D High=Plane-Drift*.56;
+        const double Veil=FMath::PerlinNoise2D(FVector2D(High.X+.32*High.Y,High.Y-.32*High.X)*FVector2D(1.9,8.));
+        Field[I]=Color(Depth,Ease(.05,.52,Veil),Ease(-.1,.22,Shoulder),1);
+    }
+}
+}
+
+void AWalker::Horizon(float Light)
+{
+    static Clay Dome=ValleySky::MakeDome();
+    const double T=Day.Time;
+    // Anchor to whole seconds even after a restart or a long frame.
+    const double Key=FMath::FloorToDouble(T);
+    if(Key!=SkySample)
+    {
+        if(Key==SkySample+1.)Swap(SkyFrom,SkyTo);
+        else ValleySky::Clouds(Dome,SkyFrom,Key);
+        ValleySky::Clouds(Dome,SkyTo,Key+1.);
+        SkySample=Key;
+    }
+    const V ToSun=-Sun->GetForwardVector();
+    const float Twilight=4.f*Light*(1.f-Light);
+    const Color HorizonTint=FMath::Lerp(Dye(0x485774),Dye(0xdce7ed),Light);
+    const Color Zenith=FMath::Lerp(Dye(0x101d38),Dye(0x407bbc),Light);
+    const Color LitCloud=FMath::Lerp(Dye(0xfff9ee),Dye(0xffb377),Twilight);
+    const Color CloudBase=FMath::Lerp(Dye(0x98acc5),Dye(0x886e82),Twilight);
+    const Color Moonlit=Dye(0x465777);
+    const Color Peach=Dye(0xffac70);
+    const Color Tops=FMath::Lerp(Moonlit,LitCloud,Light);
+    SkyBlend.SetNumUninitialized(Dome.Points.Num());
+    for(int I=0;I<SkyBlend.Num();++I)
+    {
+        const V Dir=-Dome.Normals[I];
+        const double Z=Dir.Z,Alignment=Dir|ToSun;
+        const float Warmth=Twilight*(1.-Ease(.02,.52,Z))*(.19+.68*Ease(-.4,1.,Alignment));
+        const Color Tint=FMath::Lerp(HorizonTint,Zenith,float(Ease(-.07,.49,Z)));
+        Color SkyTint=FMath::Lerp(Tint,Peach,Warmth);
+        if(Z>.018)
+        {
+            const Color Field=FMath::Lerp(SkyFrom[I],SkyTo[I],float(T-Key));
+            const float Rise=Ease(.025,.17,Z);
+            const float Bank=Ease(-.035,.145,Field.R)*Rise;
+            const float Rim=Ease(.5,1.,Alignment)*(1.-Ease(.055,.23,Field.R));
+            const float Bright=FMath::Min(1.,.16+.49*Field.B+.23*Ease(.06,.28,Field.R)+.52*Rim);
+            const Color Vapor=FMath::Lerp(Moonlit,FMath::Lerp(CloudBase,LitCloud,Bright),Light);
+            SkyTint=FMath::Lerp(SkyTint,Tops,Field.G*Rise*(.06f+.18f*Light));
+            SkyTint=FMath::Lerp(SkyTint,Vapor,Bank*(.18f+.77f*Light));
+            const float Halo=Light*(.16*Ease(.92,1.,Alignment)+.5*Ease(.994,1.,Alignment));
+            SkyTint=FMath::Lerp(SkyTint,LitCloud,Halo*(1.f-.7f*Bank));
+        }
+        SkyBlend[I]=SkyTint;
+    }
     if(!Sky)Sky=Dome.Mount(Land->GetOwner(),Glow,Land,false);
-    else Sky->UpdateMeshSection_LinearColor(0,Dome.Points,Dome.Normals,{},Dome.Colors,{},false);
+    Sky->UpdateMeshSection_LinearColor(0,Dome.Points,Dome.Normals,{},SkyBlend,{},false);
 }
 void AWalker::Weather()
 {
     double H=Prefs.Preview<0?FMath::Fmod(Day.Hour,24.):Prefs.Preview;
     float Light=Ease(4.4,7.5,H)*(1-Ease(17.,20.3,H));
     Pool->SetScalarParameterValue(TEXT("Daylight"),Light);
-    Pool->SetScalarParameterValue(TEXT("Seconds"),Day.Time);
     Flutter(Light);
     ShowGardenLife();
-    if(FMath::Abs(LastLight-H)>.028)
+    const auto Air=ValleyAir::Sample(Day.Time);
+    const float Twilight=4.f*Light*(1.f-Light);
+    const float Warm=FMath::Min(Ease(5.,10.,H),1.-Ease(15.3,19.2,H));
+    const Color Ray=FMath::Lerp(Dye(0xff9047),Dye(0xfff4df),Warm);
+    // Let passing shade take the direct light, leaving the ambient bounce
+    // on faces and the firelit interior alone. Ease off towards sunset.
+    const float Shade=Air.Cover*Light*(.13f+.25f*Warm);
+    Sun->SetIntensity(.48+Light*(3.55+Warm*2.25)*(1.05-Shade));
+    if(FMath::Abs(LastLight-H)>.003)
     {
         LastLight=H;
         ForestLight(Light);
         Stars->SetVisibility(Light<.29);
-        float Warm=FMath::Min(Ease(5.,10.,H),1.-Ease(15.3,19.2,H));
-        FLinearColor Ray=FMath::Lerp(Dye(0xff9047),Dye(0xfff4df),Warm);
         Sun->SetLightColor(FMath::Lerp(Dye(0x90b8ff),Ray,Light));
-        Sun->SetIntensity(.48+Light*(3.55+Warm*2.25));
         // Bring in the moon gradually after sunset, without snapping the shadows.
         const double Solar=FMath::Max(7.,61*FMath::Sin((H-5.5)*UE_PI/14.));
         const double Elevation=FMath::Lerp(32.,Solar,Ease(.02,.24,Light));
         Sun->SetRelativeRotation(FRotator(-Elevation,180.+(H-12.)*25.,0));
-        Horizon(Light);
         float Bounce=.25+Light*.25;
         Lit->SetScalarParameterValue(TEXT("Bounce"),Bounce);
         Grain->SetScalarParameterValue(TEXT("Bounce"),Bounce*.77);
         Handwork->SetScalarParameterValue(TEXT("Bounce"),Bounce*.92);
-        const float Twilight=4.f*Light*(1.f-Light);
         Wind->SetScalarParameterValue(TEXT("Bounce"),Bounce*.94f+.045f*Twilight);
         Flow->SetScalarParameterValue(TEXT("Bounce"),Bounce*1.4);
+    }
+    if(!Sky||Day.Time<SkyUpdate||Day.Time-SkyUpdate>=.15||FMath::Abs(H-SkyHour)>=.005)
+    {
+        SkyUpdate=Day.Time;
+        SkyHour=H;
+        Horizon(Light);
         const Color Mist=FMath::Lerp(Dye(0x273754),Dye(0xb1c8d5),Light);
         Fog->SetFogInscatteringColor(FMath::Lerp(Mist,Dye(0xe7b89a),.26f*Twilight));
-        Fog->SetFogDensity(.027f+.011f*Twilight+.003f*(1.f-Light));
-        Fog->SetDirectionalInscatteringColor(Ray*(Light*(.065f+.16f*Twilight)));
+        Fog->SetFogDensity(.025f+.012f*Twilight+.005f*(1.f-Light)+.009f*Shade);
+        Fog->SetDirectionalInscatteringColor(Ray*(Light*(.075f+.19f*Twilight)*(1.f-Shade)));
     }
     // A fixed sky preview still needs to follow a moving observer.
     if(Sky)Sky->SetRelativeLocation({Position.X,Position.Y,0});
     double T=Day.Time;
-    Wind->SetVectorParameterValue(TEXT("Breeze"),Color(4.6*FMath::Sin(T*2.4)+2*FMath::Sin(T*3.1),2.6*FMath::Cos(T*3),.47*FMath::Sin(T*2),0));
-    Flow->SetVectorParameterValue(TEXT("Breeze"),Color(FMath::Cos(T)*1.8,1.2*FMath::Sin(T),2.1*FMath::Sin(T*1.8),0));
-    StreamLines->SetRelativeLocation({-FMath::Fmod(T*36,56.),-FMath::Fmod(T*36,56.),FMath::Sin(T*1.8)});
+    ShowValleyBreeze();
+    ShowHeadwaters();
+    ShowWaterMist();
     if(Fire)Fire->SetIntensity(4900+FMath::Sin(T*12)*390+FMath::Sin(T*6.2)*160);
 }
 void AWalker::Landscape()
@@ -213,35 +275,7 @@ void AWalker::Landscape()
     auto* LakeSurface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Farm/M_Lake.M_Lake"));
     if(!LakeSurface)UE_LOG(LogTemp,Fatal,TEXT("Missing lake material"));
     Pool=UMaterialInstanceDynamic::Create(LakeSurface,this);
-    Clay Pond,Water,Foam;
-    for(int I=0;I<=85;++I)for(int J=0;J<=133;++J)
-    {
-        Point P(880+I*46,4550+J*46);
-        double L=Valley::Lake(P);
-        auto C=FMath::Lerp(Dye(0x153647),Dye(0x527f69),float(Ease(-600,0,L)));
-        C*=G.FRandRange(.93,1.06);
-        int K=Pond.Add(V(P,70+G.FRandRange(-.36,.36)),V(0,0,1),C);
-        if(I&&J&&L<100){Pond.Face(K-135,K-1,K);Pond.Face(K-135,K,K-134);}
-    }
-    Pond.Mount(Root,Pool,Land,false);
-    for(int I=0;I<=432;++I)
-    {
-        double Y=-9650+I*40.,X=Valley::Stream(Y);
-        for(int J=0;J<5;++J)
-        {
-            Point P(X+(J-2)*94,Y);
-            auto C=Dye(J%4==0?0x64ad9d:0x347f94,G.FRandRange(.83,1.1)); C.A=G.FRand();
-            int K=Water.Add(V(P,Valley::Water(P)+G.FRandRange(-1.2,1.2)-16*(1-Ease(-130,0,Valley::Lake(P)))),V(0,0,1),C);
-            if(I&&J){Water.Face(K-6,K-5,K); Water.Face(K-6,K,K-1);}
-        }
-        if(I%2==0 && Valley::Lake({X,Y})>0){
-            V P(X+G.FRandRange(-85,85),Y,Valley::Water({X,Y})+3.1);
-            Foam.Tri(P,P+V(24,29,1.4),P+V(6,3,.5),Dye(0xb6e0de));
-        }
-    }
-    Lakeside();
-    Water.Mount(Root,Flow,Land,false);
-    StreamLines=Foam.Mount(Root,Glow,Land,false);
+    Headwaters(G);
     Grove();
     Clay Litter,Fronds;
     WornPaths::Scatter(Litter,Map);

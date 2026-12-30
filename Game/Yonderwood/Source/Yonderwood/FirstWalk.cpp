@@ -82,6 +82,7 @@ void AWalker::SetUp()
     ChamomileClearing();
     HerbWorkshop();
     PrepareHerbBunch();
+    WaterMist();
     SetupAudio();
     ResetEvening();
 }
