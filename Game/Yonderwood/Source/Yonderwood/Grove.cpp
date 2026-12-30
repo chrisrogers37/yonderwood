@@ -1,5 +1,6 @@
 #include "Evening.h"
 #include "StockLane.h"
+#include "LandscapeGrid.h"
 #include "Clay.h"
 #include "Woodwork.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -127,9 +128,68 @@ void MillPost(Clay& Wood,Clay& Paint,FRandomStream& G,V Base)
     Paint.Tri(House+Bridge*21+Up*5,House-Bridge*21+Up*5,House+Up*20,Dye(0xf36532));
 }
 
-void Pine(Clay& Wood,Clay& Needles,V Base,double H,FRandomStream& G,bool NearPath=false)
+// Only dress the walking corridor. Keep the two carved signs and their
+// approaches clear, including trees from the older forest scatter.
+bool TrailTree(const Valley& Map,Point P)
 {
-    Wood.Rod(Base-V(0,0,40),Base+V(0,0,H*.98),H*.028,3,Dye(0x68503c),NearPath?11:6);
+    if((P-Point(-6055,-614)).Size()<800 || (P-Point(-14240,-928)).Size()<800)return false;
+    return StockLane::Distance(P)<720 || Map.Path(P)<660;
+}
+
+// Flute the foot into the bank. Each rib meets its own ground height,
+// including the downhill side where a flat end cap could show through.
+void FlutedTrunk(Clay& Wood,V Base,V Top,double R,double End,Color Bark,FRandomStream& Detail)
+{
+    constexpr int Sides=12;
+    const V Up(0,0,1);
+    const double Phase=Detail.FRandRange(0,360);
+    const V Bend=FRotator(0,Phase,0).Vector()*R*.13;
+    V Foot[Sides],Waist[Sides],High[Sides],Rim[Sides];
+    for(int I=0;I<Sides;++I){
+        const V Out=FRotator(0,Phase+I*30,0).Vector();
+        const V Low=Base+Out*R*Detail.FRandRange(1.09,I%3==0?1.63:1.23);
+        Foot[I]=V(XY(Low),Valley::Bed(XY(Low))-32);
+        Waist[I]=Base+Out*R*Detail.FRandRange(.91,1.09)+Up*R*Detail.FRandRange(1.4,2.1);
+        High[I]=FMath::Lerp(Base,Top,.54)+Bend+Out*(R*.46+End*.54);
+        Rim[I]=Top+Out*End;
+    }
+    for(int I=0;I<Sides;++I){
+        const int J=(I+1)%Sides;
+        Color Strip=Bark*Detail.FRandRange(.74,1.35);
+        if(Wood.Joinery)Strip=Lumber(Strip,Up);
+        Wood.Quad(Foot[I],Foot[J],Waist[J],Waist[I],Surface(Strip*.74f,Strip.A));
+        Wood.Quad(Waist[I],Waist[J],High[J],High[I],Strip);
+        Wood.Quad(High[I],High[J],Rim[J],Rim[I],Surface(Strip*1.09f,Strip.A));
+        Wood.Tri(Top,Rim[I],Rim[J],Strip);
+    }
+}
+
+// Overlapping, folded sprays break up the edge without opening holes in
+// the old screening crowns. Only the ends move with the wind.
+void LeafSpray(Clay& Leaves,V Start,V Tip,V Wing,Color Tint)
+{
+    V Mid=FMath::Lerp(Start,Tip,.56)+V(0,0,Wing.Size()*.46);
+    int Root=Leaves.Add(Start,V(0,0,1),Surface(Tint*.63f,.08f));
+    Leaves.Add(Mid-Wing,V(0,0,1),Surface(Tint*.89f,.41f));
+    Leaves.Add(Mid,V(0,0,1),Surface(Tint*1.17f,.36f));
+    Leaves.Add(Mid+Wing,V(0,0,1),Surface(Tint,.46f));
+    Leaves.Add(Tip-Wing*.69,V(0,0,1),Surface(Tint*.93f,.83f));
+    Leaves.Add(Tip+(Tip-Start)*.21,V(0,0,1),Surface(Tint*1.12f,.95f));
+    Leaves.Add(Tip+Wing*.47,V(0,0,1),Surface(Tint,.81f));
+    Leaves.Face(Root,Root+1,Root+2);
+    Leaves.Face(Root,Root+2,Root+3);
+    Leaves.Face(Root+1,Root+4,Root+2);
+    Leaves.Face(Root+4,Root+5,Root+2);
+    Leaves.Face(Root+2,Root+5,Root+6);
+    Leaves.Face(Root+2,Root+6,Root+3);
+}
+
+void Pine(Clay& Wood,Clay& Needles,V Base,double H,FRandomStream& G,bool NearPath=false,bool Close=false)
+{
+    FRandomStream Detail(int32(Base.X*41+Base.Y*17));
+    if(Close)FlutedTrunk(Wood,Base,Base+V(0,0,H*.98),H*.028,3,Dye(0x76543c),Detail);
+    else Wood.Rod(Base-V(0,0,40),Base+V(0,0,H*.98),H*.028,3,Dye(0x68503c),NearPath?11:6);
+    const Color Bloom=Dye(Detail.FRand()<.5?0x426341:0x3a6654);
     // Preserve the layout stream independently of the extra branch detail.
     FRandomStream Twigs(int32(H*100));
     const int Count=7;
@@ -172,6 +232,16 @@ void Pine(Clay& Wood,Clay& Needles,V Base,double H,FRandomStream& G,bool NearPat
                 continue;
             }
             V Fork=Top*.32+Tip*.68+V(0,0,-H*.044);
+            if(Close && J<3 && K%3==0){
+                if(J==0)Wood.Rod(Base+V(0,0,Height+H*.12),Fork,H*.004,1.3,Dye(0x79563a),3);
+                for(int Side:{-1,1}){
+                    double L=Radius*Detail.FRandRange(.19,.34);
+                    V Start=FMath::Lerp(Fork,Tip,Detail.FRandRange(.04,.48));
+                    V End=Start+Out*L*.79+Across*(Side*L*.73)-V(0,0,L*Detail.FRandRange(.48,1.06));
+                    V Wing=(Across-Out*(Side*.72))*(L*.41);
+                    LeafSpray(Needles,Start,End,Wing,(C+Bloom)*Detail.FRandRange(.49,.78));
+                }
+            }
             V Span=Across*(Radius*.24);
             Needles.Tri(Top,Fork-Span,Fork+Span,C*.77f);
             Needles.Tri(Fork-Span,Tip,Fork+Span,C);
@@ -275,12 +345,14 @@ void MillLane(Clay& Edge,Clay& Flowers,FRandomStream& G,const TArray<Point>& Rou
     }
 }
 
-void Broadleaf(Clay& Wood,Clay& Canopy,V P,double S,FRandomStream& G,bool Oak)
+void Broadleaf(Clay& Wood,Clay& Canopy,V P,double S,FRandomStream& G,bool Oak,bool Close=false)
 {
     double K=S*(Oak?1.66:1.);
     FRandomStream Detail(int32(P.X*13+P.Y*11));
     V Fork=P+V(-21,13,250)*K;
-    Wood.Rod(P-V(0,0,35),Fork,41*K,23*K,Dye(0x63452e));
+    FRandomStream BarkDetail(int32(P.X*41+P.Y*17));
+    if(Close)FlutedTrunk(Wood,P,Fork,41*K,23*K,Dye(0x755338),BarkDetail);
+    else Wood.Rod(P-V(0,0,35),Fork,41*K,23*K,Dye(0x63452e));
     auto LeafColor=[&](){return Dye(Oak?0x758138:0x587737,G.FRandRange(.68,1.25));};
     if(Oak)for(int I=0;I<13;++I)
     {
@@ -306,6 +378,7 @@ void Broadleaf(Clay& Wood,Clay& Canopy,V P,double S,FRandomStream& G,bool Oak)
         double D=(Oak?335:153)*G.FRandRange(.6,1.15);
         V End=P+V(FMath::Cos(T)*D,FMath::Sin(T)*D,G.FRandRange(350,540))*K;
         V Mid=(End+Fork)*.5+V(0,0,-55);
+        if(Close)Mid+=V(-FMath::Sin(T),FMath::Cos(T),0)*BarkDetail.FRandRange(-34,34);
         Wood.Rod(Fork,Mid,16*K,12*K,Dye(0x5f4530),6);
         Wood.Rod(Mid,End,12*K,6*K,Dye(0x71513c),6);
         LeafFans(Canopy,End,139*K,LeafColor(),Detail,Oak?22:12);
@@ -328,11 +401,13 @@ void Broadleaf(Clay& Wood,Clay& Canopy,V P,double S,FRandomStream& G,bool Oak)
 
 // A multi-stem river alder. A solid, lobed inner crown keeps distant
 // rooftops from flickering through the lighter leaves on the outside.
-void Alder(Clay& Wood,Clay& Leaves,V Base,double H,FRandomStream& G)
+void Alder(Clay& Wood,Clay& Leaves,V Base,double H,FRandomStream& G,bool Close=false)
 {
     const V Up(0,0,1);
     V Fork=Base+Up*H*.27;
-    Wood.Rod(Base-Up*42,Fork,H*.032,H*.022,Dye(0x564632),9);
+    FRandomStream Detail(int32(Base.X*41+Base.Y*17));
+    if(Close)FlutedTrunk(Wood,Base,Fork,H*.032,H*.022,Dye(0x72523c),Detail);
+    else Wood.Rod(Base-Up*42,Fork,H*.032,H*.022,Dye(0x564632),9);
     const Color Green=Dye(G.FRand()<.5?0x4c7139:0x5b783c,G.FRandRange(.76,1.15));
     for(int I=0;I<8;++I){
         V Ray=FRotator(0,I*137.5,0).Vector();
@@ -342,6 +417,13 @@ void Alder(Clay& Wood,Clay& Leaves,V Base,double H,FRandomStream& G)
         Wood.Rod(Fork,Crown,H*.013,H*.006,Dye(0x645239),7);
         Color Shade=Green*float(.62+.39*F);
         Leaves.Egg(Crown,{R,R*.97,R*1.21},Surface(Shade,.14f),9,6);
+        if(Close)for(int J=0;J<8;++J){
+            V Out=FRotator(0,J*45+I*73+Detail.FRandRange(-14,14),0).Vector();
+            double Drop=Detail.FRandRange(.12,.78);
+            V Start=Crown+Out*(R*.68)-Up*(R*Drop);
+            V Tip=Start+Out*(R*Detail.FRandRange(.38,.67))-Up*(R*.23);
+            LeafSpray(Leaves,Start,Tip,(Up^Out)*(R*.26),Shade*Detail.FRandRange(1.19,1.77));
+        }
         for(int J=0;J<8;++J){
             V Dir=FRotator(G.FRandRange(-48,69),J*45+I*13,0).Vector();
             LeafFans(Leaves,Crown+Dir*R*.89,R*.56,Shade*1.24f,G,8);
@@ -407,8 +489,9 @@ void AWalker::Grove()
         Clay Offstage;
         auto& Trunk=Clearing?Offstage:Wood;
         auto& LeavesMesh=Clearing?Offstage:Canopy;
-        if(G.FRand()<.73)Pine(Trunk,LeavesMesh,Valley::At(P),G.FRandRange(560,1280),G,Map.Path(P)<410);
-        else Broadleaf(Trunk,LeavesMesh,Valley::At(P),G.FRandRange(.86,1.3),G,false);
+        const V Foot=LandscapeGrid::FarBankWeight(P)>0?LandscapeGrid::Soil(P).Foot:Valley::At(P);
+        if(G.FRand()<.73)Pine(Trunk,LeavesMesh,Foot,G.FRandRange(560,1280),G,Map.Path(P)<410,TrailTree(Map,P));
+        else Broadleaf(Trunk,LeavesMesh,Foot,G.FRandRange(.86,1.3),G,false,TrailTree(Map,P));
         if(Clearing)continue;
         if(P.X<8000&&FMath::Abs(P.Y)<12000)Map.Block(P,54,54);
         if(Wood.Points.Num()>124000){
@@ -437,7 +520,7 @@ void AWalker::Grove()
     };
     auto SouthPine=[&](Point P,double H,bool Clear){
         Clay Offstage;
-        Pine(Clear?Offstage:Bank,Clear?Offstage:Boughs,Valley::At(P),H,South);
+        Pine(Clear?Offstage:Bank,Clear?Offstage:Boughs,Valley::At(P),H,South,false,!Clear&&TrailTree(Map,P));
     };
     for(int I=0;I<270;++I)
     {
@@ -475,8 +558,9 @@ void AWalker::Grove()
             else Pine(Skip,Skip,Valley::At(P),H,Hills);
             return;
         }
-        if(Deciduous)Alder(Trunks,Crowns,Valley::At(P),H,Hills);
-        else Pine(Trunks,Crowns,Valley::At(P),H,Hills);
+        const bool Close=TrailTree(Map,P);
+        if(Deciduous)Alder(Trunks,Crowns,Valley::At(P),H,Hills,Close);
+        else Pine(Trunks,Crowns,Valley::At(P),H,Hills,false,Close);
         if(P.X < -6380 && P.X > -11500 && Map.Path(P)<500)
             DressTrunk(Trunks,Crowns,P,H,Deciduous);
         if(Map.CanStand(P,1))Map.Block(P,H*.052,H*.052);
@@ -546,9 +630,9 @@ void AWalker::Grove()
                              {-9220,-1100},{-9050,-1460},{-8840,-1860},
                              {-8630,-2280},{-8550,-2680},{-8650,-3110}}){
         double H=Copse.FRandRange(640,925);
-        Alder(Trunks,Crowns,Valley::At(P),H,Copse);
+        Alder(Trunks,Crowns,Valley::At(P),H,Copse,TrailTree(Map,P));
         Point Young=P+Point(P.X< -9400?60.:-60.,105);
-        Pine(Trunks,Crowns,Valley::At(Young),H*.66,Copse);
+        Pine(Trunks,Crowns,Valley::At(Young),H*.66,Copse,false,TrailTree(Map,Young));
         if(Map.CanStand(P,1))Map.Block(P,H*.06,H*.06);
         if(Map.CanStand(Young,1))Map.Block(Young,H*.04,H*.04);
     }
@@ -557,8 +641,8 @@ void AWalker::Grove()
     // The other trees sit outside the fences, staggered along the contours.
     FRandomStream Shelter(Map.Seed+852);
     auto Windbreak=[&](Point P,double H,bool Broad=false){
-        if(Broad)Alder(Trunks,Crowns,Valley::At(P),H,Shelter);
-        else Pine(Trunks,Crowns,Valley::At(P),H,Shelter);
+        if(Broad)Alder(Trunks,Crowns,Valley::At(P),H,Shelter,TrailTree(Map,P));
+        else Pine(Trunks,Crowns,Valley::At(P),H,Shelter,false,TrailTree(Map,P));
         if(Map.CanStand(P,1))Map.Block(P,H*.06,H*.06);
     };
     Windbreak({-9360,-2490},535);

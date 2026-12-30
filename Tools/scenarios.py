@@ -11,6 +11,7 @@ from living_kitchen_walks import living_kitchen, installed_kitchen
 from kitchen_choice_walk import kitchen_choices
 from hand_walks import hands_stress
 from spoon_walk import spoon_angles
+from landscape_walk import landscape_views
 from road_walks import installed_road, road_walk, travel_pace
 from pasture_walks import pasture_stay, pasture_controls, installed_pasture
 

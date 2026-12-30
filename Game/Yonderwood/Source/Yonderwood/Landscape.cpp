@@ -2,6 +2,10 @@
 #include "StockLane.h"
 #include "Clay.h"
 #include "Glenoran.h"
+#include "LandscapeGrid.h"
+#include "TerrainRidges.h"
+#include "VergeLife.h"
+#include "WornPaths.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PointLightComponent.h"
@@ -9,30 +13,79 @@
 
 using namespace Farm;
 
+// Break the two distant skylines into stands with open saddles between.
+// This scenery shares the ridge batch and never participates in collision.
+static void DistantSpruce(Clay& Ridge,int32 Seed)
+{
+    FRandomStream G(Seed+3617);
+    for(int Side:{-1,1})for(int Group=0;Group<24;++Group)
+    {
+        const double X=-17160.+Group*339.+G.FRandRange(-170,170);
+        const double Y=G.FRandRange(10900,13000);
+        const double Scale=G.FRandRange(.64,1.1);
+        const int Count=G.RandRange(4,9);
+        for(int I=0;I<Count;++I)
+        {
+            const double Offset=G.FRandRange(-410,410);
+            const Point P(X+Offset,Side*(Y+G.FRandRange(-470,470)));
+            const V Root=LandscapeGrid::Soil(P).Foot;
+            const double H=Scale*G.FRandRange(405,885);
+            const Color Green=FMath::Lerp(Dye(0x203d37),Dye(0x465c41),G.FRand());
+            Ridge.Rod(Root-V(0,0,28),Root+V(0,0,H*.5),13,7,Surface(Dye(0x48392c),.8f),4);
+            for(int Tier=0;Tier<3;++Tier){
+                const double Radius=H*(.237-.045*Tier);
+                const V Top=Root+V(9.*Tier,-7.*Tier,H*(.60+.20*Tier));
+                const double Start=G.FRandRange(0.,2.*UE_PI);
+                V First,Prev;
+                for(int J=0;J<7;++J){
+                    const double A=Start+J*(2.*UE_PI/7.);
+                    const double R=Radius*G.FRandRange(.74,1.11);
+                    const V Rim=Root+V(R*FMath::Cos(A),R*FMath::Sin(A),
+                        H*(.14+.19*Tier+G.FRandRange(-.055,.055)));
+                    const Color Tint=Surface(Green*float(.8+.15*Tier),.8f);
+                    if(!J)First=Rim;
+                    else Ridge.Tri(Prev,Rim,Top,Tint);
+                    if(J==6)Ridge.Tri(Rim,First,Top,Tint);
+                    Prev=Rim;
+                }
+            }
+        }
+    }
+}
+
 void AWalker::Horizon(float Light)
 {
     Clay Dome;
     constexpr int S=272,Bands=104;
-    const float Sunset=1-FMath::Abs(Light*2-1);
+    // Keep the peach light on the sunward side. The opposite ridge stays cool.
+    const V ToSun=-Sun->GetForwardVector();
+    const float Twilight=4.f*Light*(1.f-Light);
+    const Color HorizonTint=FMath::Lerp(Dye(0x485774),Dye(0xe4e4d6),Light);
+    const Color Zenith=FMath::Lerp(Dye(0x101d38),Dye(0x5386ae),Light);
+    const Color LitCloud=FMath::Lerp(Dye(0xfff9e9),Dye(0xffb377),Twilight);
     for(int Row=0;Row<=Bands;++Row)
     {
         double A=UE_PI*(Row/double(Bands)-.5);
         double Z=FMath::Sin(A);
-        auto Noon=FMath::Lerp(Dye(0xf7f1d3),Dye(0x347bc1),float(Ease(-.02,.51,Z)));
-        Noon=FMath::Lerp(Noon,Dye(0xff9665),float(Sunset*(1-Ease(0.,.36,Z))));
-        auto Tint=FMath::Lerp(Dye(Z>.06?0x122043:0x455b79),Noon,Light);
+        const Color Tint=FMath::Lerp(HorizonTint,Zenith,float(Ease(-.06,.62,Z)));
+        const float LowSky=1.f-float(Ease(.02,.47,Z));
         for(int I=0;I<S;++I)
         {
             double B=2.*UE_PI*I/S;
             V Dir(FMath::Cos(A)*FMath::Cos(B),FMath::Cos(A)*FMath::Sin(B),Z);
-            Color SkyTint=Tint;
-            if(Z>.018&&Light>.12){
+            const double Alignment=Dir|ToSun;
+            const float Warmth=Twilight*LowSky*float(.19+.68*Ease(-.4,1.,Alignment));
+            Color SkyTint=FMath::Lerp(Tint,Dye(0xffac70),Warmth);
+            if(Z>.018&&Light>0){
                 FVector2D CloudUV(Dir.X/(.31+Z),Dir.Y/(.31+Z));
                 double Haze=.5*FMath::PerlinNoise2D(CloudUV*3.8)+.25*FMath::PerlinNoise2D(CloudUV*8.2)
                     +.135*FMath::PerlinNoise2D(CloudUV*17.4)+.064*FMath::PerlinNoise2D(CloudUV*34.);
-                float Mix=Ease(-.055,.24,Haze)*Ease(.02,.19,Z)*Light;
-                Color Vapor=FMath::Lerp(Dye(0xb9cddd),Dye(0xfff2d7),float(Ease(.08,.30,Haze)));
-                SkyTint=FMath::Lerp(Tint,Vapor,Mix*.92f);
+                const float Mix=Ease(-.045,.23,Haze)*Ease(.02,.19,Z)*Light;
+                const float Rim=Ease(.5,1.,Alignment)*(1.-Ease(.075,.23,Haze));
+                Color Vapor=FMath::Lerp(Dye(0x9aaec1),LitCloud,float(Ease(.04,.33,Haze))+.55f*Rim);
+                SkyTint=FMath::Lerp(SkyTint,Vapor,Mix*.9f);
+                const float Halo=Light*(.16f*Ease(.92,1.,Alignment)+.5f*Ease(.994,1.,Alignment));
+                SkyTint=FMath::Lerp(SkyTint,LitCloud,Halo*(1.f-.7f*Mix));
             }
             Dome.Add(Dir*108000,-Dir,SkyTint);
             if(Row==0)continue;
@@ -42,7 +95,6 @@ void AWalker::Horizon(float Light)
     }
     if(!Sky)Sky=Dome.Mount(Land->GetOwner(),Glow,Land,false);
     else Sky->UpdateMeshSection_LinearColor(0,Dome.Points,Dome.Normals,{},Dome.Colors,{},false);
-    Sky->SetRelativeLocation({Position.X,Position.Y,0});
 }
 void AWalker::Weather()
 {
@@ -56,23 +108,30 @@ void AWalker::Weather()
     {
         LastLight=H;
         ForestLight(Light);
-        Horizon(Light);
         Stars->SetVisibility(Light<.29);
         float Warm=FMath::Min(Ease(5.,10.,H),1.-Ease(15.3,19.2,H));
         FLinearColor Ray=FMath::Lerp(Dye(0xff9047),Dye(0xfff4df),Warm);
         Sun->SetLightColor(FMath::Lerp(Dye(0x90b8ff),Ray,Light));
         Sun->SetIntensity(.48+Light*(3.55+Warm*2.25));
-        double Elevation=Light>.22?FMath::Max(7.,61*FMath::Sin((H-5.5)*UE_PI/14.)):32;
+        // Bring in the moon gradually after sunset, without snapping the shadows.
+        const double Solar=FMath::Max(7.,61*FMath::Sin((H-5.5)*UE_PI/14.));
+        const double Elevation=FMath::Lerp(32.,Solar,Ease(.02,.24,Light));
         Sun->SetRelativeRotation(FRotator(-Elevation,180.+(H-12.)*25.,0));
+        Horizon(Light);
         float Bounce=.25+Light*.25;
         Lit->SetScalarParameterValue(TEXT("Bounce"),Bounce);
         Grain->SetScalarParameterValue(TEXT("Bounce"),Bounce*.77);
         Handwork->SetScalarParameterValue(TEXT("Bounce"),Bounce*.92);
-        Wind->SetScalarParameterValue(TEXT("Bounce"),Bounce*.91);
+        const float Twilight=4.f*Light*(1.f-Light);
+        Wind->SetScalarParameterValue(TEXT("Bounce"),Bounce*.94f+.045f*Twilight);
         Flow->SetScalarParameterValue(TEXT("Bounce"),Bounce*1.4);
-        FLinearColor Mist=FMath::Lerp(Dye(0x293857),Dye(0xbed9e8),Light);
-        Fog->SetFogInscatteringColor(Mist);
+        const Color Mist=FMath::Lerp(Dye(0x273754),Dye(0xb1c8d5),Light);
+        Fog->SetFogInscatteringColor(FMath::Lerp(Mist,Dye(0xe7b89a),.26f*Twilight));
+        Fog->SetFogDensity(.027f+.011f*Twilight+.003f*(1.f-Light));
+        Fog->SetDirectionalInscatteringColor(Ray*(Light*(.065f+.16f*Twilight)));
     }
+    // A fixed sky preview still needs to follow a moving observer.
+    if(Sky)Sky->SetRelativeLocation({Position.X,Position.Y,0});
     double T=Day.Time;
     Wind->SetVectorParameterValue(TEXT("Breeze"),Color(4.6*FMath::Sin(T*2.4)+2*FMath::Sin(T*3.1),2.6*FMath::Cos(T*3),.47*FMath::Sin(T*2),0));
     Flow->SetVectorParameterValue(TEXT("Breeze"),Color(FMath::Cos(T)*1.8,1.2*FMath::Sin(T),2.1*FMath::Sin(T*1.8),0));
@@ -89,54 +148,13 @@ void AWalker::Landscape()
     Sun->SetDynamicShadowCascades(4);
     Sun->RegisterComponent();
     Fog=NewObject<UExponentialHeightFogComponent>(Root);
-    Fog->SetupAttachment(Land); Fog->SetRelativeLocation({0,0,2700});
-    Fog->SetFogDensity(.035); Fog->SetFogHeightFalloff(.072);
-    Fog->SetStartDistance(2100);Fog->SetFogMaxOpacity(.89);Fog->RegisterComponent();
+    Fog->SetupAttachment(Land); Fog->SetRelativeLocation({0,0,850});
+    Fog->SetFogHeightFalloff(.145f);
+    Fog->SetDirectionalInscatteringStartDistance(3600);
+    Fog->SetDirectionalInscatteringExponent(9.f);
+    Fog->SetStartDistance(1950); Fog->SetFogMaxOpacity(.84f); Fog->RegisterComponent();
     FRandomStream G(Map.Seed);
-    Clay Ridge,Starlight;
-    for(int J=0;J<3;++J)
-    {
-        constexpr int Count=960, Bands=19;
-        V A[Bands],B[Bands];
-        for(int I=0;I<=Count;++I)
-        {
-            const double U=2*UE_PI*I/Count;
-            const double Phase=U+J*.64;
-            double R=16100+9700*J+1300*FMath::Sin(5*Phase);
-            double Z=(J==0?1080:J==1?3050:6500)*(1+.31*FMath::Cos(9*Phase)
-                +.17*FMath::Sin(23*Phase)+.09*FMath::Sin(41*Phase)+.04*FMath::Cos(94*Phase));
-            if(J==0)Z+=FMath::Cos(U)*1000;
-            for(int K=0;K<Bands;++K)
-            {
-                double F=double(K)/(Bands-1);
-                double Spur=FMath::Sin(27*Phase+F*2)+.46*FMath::Cos(61*Phase-F*5);
-                double T=R-(1-F)*(J==0?5100:8700)+380*Spur;
-                double Height=Z*(F+.074*Spur*FMath::Sin(UE_PI*F)+.018*FMath::Cos(176*Phase+K*.56));
-                Height+=F*Wave(Phase*119000.,F*3400.)*(32+J*83);
-                // Let the near foothills roll down into the valley beyond the bridge.
-                if(J==0)Height-=1170*Sq(1-F);
-                else if(K==0)Height=-2400.;
-                B[K]=V(FMath::Cos(U)*T,FMath::Sin(U)*T,Height);
-                // Push the foot of the two nearest western slopes behind
-                // the village, keeping the high mountain silhouettes.
-                if(J<2){
-                    double West=Ease(.77,.93,-FMath::Cos(U));
-                    B[K].X-=West*(J==0?7200.:2400.*(1-F));
-                }
-                if(I>0&&K>0)
-                {
-                    V N=((B[K-1]-A[K-1])^(A[K]-A[K-1])).GetSafeNormal();
-                    float Snow=J==2?Ease(4750.,6430.,Height-Spur*420+830.*FMath::Abs(N.Z)):0;
-                    Color Rock=Dye(J==2?0x748899:J==1?0x557282:0x45675b);
-                    float Shade=.94+.071*Spur+.055*FMath::Cos(122*Phase+K*.5);
-                    auto Hue=FMath::Lerp(Rock,Dye(0xf1f2ed),Snow)*Shade;
-                    Ridge.Quad(A[K-1],B[K-1],B[K],A[K],Surface(Hue,.8f));
-                }
-            }
-            for(int K=0;K<Bands;++K)A[K]=B[K];
-        }
-    }
-    Ridge.Mount(Root,Grain,Land,false);
+    Clay Starlight;
     for(int I=0;I<1950;++I)
     {
         V P=G.VRand()*67000; P.Z=FMath::Abs(P.Z);
@@ -148,20 +166,27 @@ void AWalker::Landscape()
     Stars=Starlight.Mount(Root,Glow,Land,false);
     // One continuous surface under every route, including the stream bed.
     Clay Dirt;
-    constexpr int W=680,H=480,Cell=40,WestCells=204;
+    using LandscapeGrid::W;
+    using LandscapeGrid::H;
+    using LandscapeGrid::Cell;
+    using LandscapeGrid::WestCells;
     // Do not advance the original ground, water and foam seed on the extension.
     FRandomStream WestGround(Map.Seed+610);
     for(int I=-WestCells;I<=H;++I)for(int J=0;J<=W;++J)
     {
         double X=(I-H*.5)*Cell,Y=(J-W*.5)*Cell;
         Point P(X,Y);
-        double Z=Valley::Bed(P), Trail=FMath::Min(Map.Path(P),StockLane::Distance(P));
-        if(X>7950||FMath::Abs(Y)>11930)Z+=FMath::Max(0.,FMath::Max(X-7950.,FMath::Abs(Y)-11930.))*.58;
-        V N(Valley::Bed({X-16,Y})-Valley::Bed({X+16,Y}),Valley::Bed({X,Y-16})-Valley::Bed({X,Y+16}),32);
-        double Variation=(I<0?WestGround:G).FRandRange(.89,1.06);
-        auto Grass=FMath::Lerp(Dye(0x345928),Dye(0x89a359),float(.45+Wave(X*.53,Y*.53)*.48));
-        float Road=1-Ease(46.,99.,Trail+Wave(X*3,Y*3)*11);
-        Color Albedo=FMath::Lerp(Grass,Dye(0xae9066),Road);
+        const double Z=LandscapeGrid::GroundZ(P);
+        const double Trail=FMath::Min(Map.Path(P),StockLane::Distance(P));
+        const V N=V(LandscapeGrid::GroundZ({X-16,Y})-LandscapeGrid::GroundZ({X+16,Y}),
+                    LandscapeGrid::GroundZ({X,Y-16})-LandscapeGrid::GroundZ({X,Y+16}),32).GetSafeNormal();
+        const double Variation=(I<0?WestGround:G).FRandRange(.89,1.06);
+        // Break up the meadow in broad swathes. Bank cuts expose loam and stone.
+        const float Meadow=float(Ease(-.82,.85,Wave(X*.53,Y*.53)+.32*Wave(X*2.1,Y*2.1)));
+        Color Grass=FMath::Lerp(Dye(0x3d5936),Dye(0x99a45d),Meadow);
+        const float Bank=float(1.-Ease(.52,.93,N.Z+.055*Wave(X*4.,Y*4.)));
+        Grass=FMath::Lerp(Grass,Dye(0x807058),Bank*.82f);
+        Color Albedo=WornPaths::Tint(P,Trail,Grass,Variation);
         if(Valley::Lake(P)<100||Valley::CreekSide(P)<65)Albedo=Dye(0x978666);
         if(X> -16500&&X< -11100&&Y>3300&&Y<5200){
             // Leave a narrow, irregular band of exposed shingle on both banks.
@@ -170,12 +195,21 @@ void AWalker::Landscape()
             Albedo=FMath::Lerp(Dye(0xa09377),Albedo,float(Rim));
         }
         if(X>6150||FMath::Abs(Y)>10550)Albedo=FMath::Lerp(Albedo,Dye(0x716d64),float(Ease(0,1230,FMath::Max(X-6150.,FMath::Abs(Y)-10550.))));
-        int K=Dirt.Add(V(X,Y,Z),N.GetSafeNormal(),Surface(Albedo*Variation,.7f));
+        if(const double Far=LandscapeGrid::FarBankWeight(P);Far>0){
+            const Color Fell=FMath::Lerp(Dye(0x36523c),Dye(0x777969),
+                float(Ease(.04,.92,Wave(Y*.51,X*.54)+.19*Wave(X*2,Y*2)+Bank)));
+            Albedo=FMath::Lerp(Albedo,Fell,float(Far));
+        }
+        int K=Dirt.Add(V(X,Y,Z),N,Surface(Albedo*Variation,.7f));
         if(I==-WestCells||J==0)continue;
         int A=K-W-2;
         Dirt.Face(A,K-1,K); Dirt.Face(A,K,A+1);
     }
     Dirt.Mount(Root,Grain,Land);
+    Clay Ridge;
+    TerrainRidges::Build(Ridge,Dirt);
+    DistantSpruce(Ridge,Map.Seed);
+    Ridge.Mount(Root,Grain,Land,false);
     auto* LakeSurface=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Farm/M_Lake.M_Lake"));
     if(!LakeSurface)UE_LOG(LogTemp,Fatal,TEXT("Missing lake material"));
     Pool=UMaterialInstanceDynamic::Create(LakeSurface,this);
@@ -209,5 +243,10 @@ void AWalker::Landscape()
     Water.Mount(Root,Flow,Land,false);
     StreamLines=Foam.Mount(Root,Glow,Land,false);
     Grove();
+    Clay Litter,Fronds;
+    WornPaths::Scatter(Litter,Map);
+    VergeLife::Scatter(Litter,Fronds,Map);
+    Litter.Mount(Root,Lit,Land,false);
+    Fronds.Mount(Root,Wind,Land,false);
     Pasture();
 }

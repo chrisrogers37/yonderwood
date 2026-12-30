@@ -1,5 +1,11 @@
 # Playtest notes
 
+## landscape-02 · The Living Landscape
+
+The road from Etta’s gate to Glenoran passes through thicker shade and patches of fern, moss and wildflowers. The edges of the track collect leaves and stones. Look across the willows for wooded slopes and snow caught on the high ledges. The sky warms toward the setting sun.
+
+The route, controls, farm visits and supper are unchanged. A new Mac check compares ten views at noon, sunset and night. Windows still needs an editor playtest.
+
 ## claera-03 · The road to Claera’s farm
 
 A pair of painted fence ends marks a turn off the road to Glenoran. Follow the trees to a livestock yard, then walk back out to the well. You can see the turn on the optional sketch too. The buildings are exteriors and the cattle are scenery.
