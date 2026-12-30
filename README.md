@@ -4,11 +4,13 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## The Living Landscape
+## A Medieval World
 
-**`landscape-02` · Unreal Engine 5.9 · tested on Apple silicon**
+**`medieval-02` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
+
+You can pick out Claera’s farmhouse by the steep slate roof above the lane. Step under the little porch and look up at the braces. At the village well, compare the bakery gable with the brickwork over the potter’s kiln. On the way home, look for the high-water mark beside the mill wheel.
 
 Look across the pasture from the doorstep. Follow the broken edge of the path into the woods, where tufts of fern give way to fallen leaves. At the willows beyond the village, look up at the ridge. Try the same walk at sunset to see the layers of hills catch the light.
 
@@ -99,10 +101,10 @@ The default engine directory is `/Users/Shared/Epic Games/UE_5.9`. If yours is e
 
 ```sh
 python3 -B Tools/build.py
-open Builds/landscape-02/Mac/Yonderwood.app
+open Builds/medieval-02/Mac/Yonderwood.app
 ```
 
-For the full test suite, quit the game and run `Tools/game verify --resume`. The runner packages the game if necessary, plays scripted routes and writes results to `Evidence/landscape-02/report.json`. It can take a while. Keep the game closed during timing tests. For a new build after changing game files, choose an unused build ID in [farm.json](Game/Yonderwood/Content/Tuning/farm.json). Each ID gets its own build and test folders.
+For the full test suite, quit the game and run `Tools/game verify --resume`. The runner packages the game if necessary, plays scripted routes and writes results to `Evidence/medieval-02/report.json`. It can take a while. Keep the game closed during timing tests. For a new build after changing game files, choose an unused build ID in [farm.json](Game/Yonderwood/Content/Tuning/farm.json). Each ID gets its own build and test folders.
 
 ## Where to look in the code
 

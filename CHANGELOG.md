@@ -1,5 +1,11 @@
 # Playtest notes
 
+## medieval-02 · A Medieval World
+
+Claera’s farmhouse has a steeper slate roof, a stone chimney and a timber hood over the green door. In Glenoran, look for the bakery’s framed gable, patched plaster near the stalls and fired brick at Martin’s pottery. At Fergus’s mill the stone darkens toward the water wheel. Look up for the timber joints above the hoist.
+
+The changes are exterior details. Routes, visits and supper work as before. A new Mac check captures a dozen viewpoints at noon, sunset and night. The Windows editor still needs a playtest.
+
 ## landscape-02 · The Living Landscape
 
 The road from Etta’s gate to Glenoran passes through thicker shade and patches of fern, moss and wildflowers. The edges of the track collect leaves and stones. Look across the willows for wooded slopes and snow caught on the high ledges. The sky warms toward the setting sun.

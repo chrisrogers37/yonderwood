@@ -1,5 +1,6 @@
 #include "Evening.h"
 #include "Woodwork.h"
+#include "MedievalExterior.h"
 #include "Components/PointLightComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -27,6 +28,23 @@ struct Mill
         Hew(Walls,Rand,A,B,W,H,Dye(0x67412b,Rand.FRandRange(.77,1.12)));
     }
 
+    // Follow the actual arrises and recessed joints. The spray reaches higher
+    // on the race side, falling away to a low tide mark around the house.
+    void Watermark(int First)
+    {
+        for(int I=First;I<Walls.Points.Num();++I){
+            const V P=Walls.Points[I];
+            const double Exposure=FMath::Clamp((P.X-555.)/430.,0.,1.);
+            const double Line=37+71*Exposure+6*FMath::Sin(.049*P.X+.034*P.Y)
+                             +4*FMath::Sin(.087*P.X-.076*P.Y);
+            const float Wet=FMath::Clamp((Line+13-P.Z)/31.,0.,1.);
+            Color& C=Walls.Colors[I];
+            C.R*=1-.72f*Wet;
+            C.G*=1-.47f*Wet;
+            C.B*=1-.39f*Wet;
+        }
+    }
+
     // Overhanging slate with dark soffits, overlapping ridge caps and exposed tails.
     void Roof(V Peak,V Along,V Fall,int Tiles,int Courses)
     {
@@ -46,6 +64,21 @@ struct Mill
             Timber(A,A+Eave,23,22);
             Timber(B,B+Eave,23,22);
             Timber(A+Eave-Up*8,B+Eave-Up*8,22,16);
+            // A weathered verge with a narrow drip and pegged end joints.
+            const V Down=Step.GetSafeNormal();
+            const V Rise=(Up-Down*Down.Z).GetSafeNormal();
+            for(double End:{-1.,1.}){
+                const V Out=Along*End;
+                const V Ridge=Peak+Span*End+Out*13-Up*3;
+                const V Mid=Ridge+Eave*.5+Down*5;
+                const V Half=Eave*.5-Down*5;
+                if(Side>0)
+                    EasedBoard(Walls,Ridge-Up*4+Out*5,Up*14,(Up^Along)*16,16,Dye(0x67432c));
+                EasedBoard(Walls,Mid,Half,Rise*13,12,Dye(0x805436));
+                EasedBoard(Walls,Mid+Out*8-Rise*8,Half,Rise*2.8,6,Dye(0xab8053));
+                for(double T:{-.43,0.,.43})
+                    MedievalExterior::Peg(Walls,Mid+Eave*T+Out*6+Rise*3,Out,2.7);
+            }
             for(int J=1;J<Tiles;J+=3){
                 V Tail=A+Along*(J*24)+Eave-Up*11;
                 Timber(Tail-Step*4,Tail+Step*.5,12,14);
@@ -74,19 +107,31 @@ struct Mill
             V Bar=P+Up*(27*I)+Out*2;
             Walls.Rod(Bar-Across*54,Bar+Across*54,1.3,1.3,Iron,6);
         }
+        // The bottom of each stile takes the rain. Splice in a short
+        // length of bare oak on the exposed casements.
+        const bool Repaired=P.X>700 || (Shutters&&P.X<-500);
         for(double S:{-1.,1.}){
             V Edge=P+Up*(S*57);
             Timber(Edge-Across*67,Edge+Across*67,17,12);
+            const V Face=P+Across*S*55+Out*8;
+            if(Repaired&&S>0){
+                EasedBoard(Walls,Face+Up*15,Up*37,Across*5.5,8,Dye(0x71513a));
+                EasedBoard(Walls,Face-Up*37.4,Up*14.4,Across*5.5,8,Dye(0xab7850));
+            }else EasedBoard(Walls,Face,Up*52,Across*5.5,8,Dye(0x765137));
+            for(double H:{-44.,44.})
+                MedievalExterior::Peg(Walls,Face+Out*4+Up*H,Out,1.7);
             if(!Shutters)continue;
             for(int I=0;I<4;++I){
                 V Board=P+Across*S*(66+12*I);
-                EasedBoard(Walls,Board,Up*52,Across*5.95,6,Dye(0x657b53,Rand.FRandRange(.7,1.1)));
+                const uint32 Paint=(I==2&&S>0&&Repaired)?0x9a8051:0x657b53;
+                EasedBoard(Walls,Board,Up*52,Across*5.95,6,Dye(Paint,Rand.FRandRange(.7,1.1)));
             }
-            for(double Z:{-34.,34.}){
-                V Strap=P+Across*S*82+Up*Z+Out*4;
-                Walls.Rod(Strap-Across*24,Strap+Across*24,2,2,Iron,6);
-                Walls.Egg(Strap+Across*S*12+Out*2,V(1.6),Stone,6,4);
-            }
+            for(double Z:{-34.,34.})
+                MedievalExterior::Strap(Walls,P+Across*S*60+Up*Z+Out*3,Out,Across*S,44,7);
+        }
+        if(P.Z>300||Shutters){
+            EasedBoard(Walls,P+Up*63+Out*8,Across*71,Out*15,6,Dye(0x886545));
+            EasedBoard(Walls,P-Up*58+Out*12,Across*68,Out*9,8,Dye(0x99724d));
         }
     }
 
@@ -117,6 +162,40 @@ struct Mill
         Walls.Box(Sill-Up*2,{Half*2+37,39,10},Stone);
     }
 
+    void Granary(V Center,V Out)
+    {
+        // Bridge the crown of the uneven stone with a continuous oak sill.
+        const V Rail=Center+Out*15+Up*293;
+        EasedBoard(Walls,Rail,East*517,Up*14,16,Dye(0x73482f));
+        for(double S:{-1.,1.}){
+            for(double X:{123.,488.})
+                MedievalExterior::Peg(Walls,Rail+East*(S*X)+Out*8,Out,3);
+            // A pegged brace on either side of the upper doors.
+            const V Lean=East*(S*105)+Up*176;
+            const V Brace=Center+East*(S*123)+Up*298+Out*10;
+            EasedBoard(Walls,Brace+Lean*.5,Lean*.5,(Lean^Out).GetSafeNormal()*9,11,Dye(0x845537));
+            for(double T:{.08,.92})
+                MedievalExterior::Peg(Walls,Brace+Lean*T+Out*5.5,Out,2.8);
+            // Stone corbels flank the loading bay, clear of the lintel.
+            const V Seat=Center+East*(S*158)+Up*272;
+            Walls.Box(Seat+Out*14,{45,36,16},Stone);
+            Walls.Box(Seat+Out*11-Up*15,{32,27,17},Surface(Dye(0x928672),.5f));
+
+            // Slatted air vents in the two bays beside the hoist.
+            const V Vent=Center+East*(S*207)+Up*519;
+            Walls.Box(Vent,{86,5,45},Shadow);
+            for(double H:{-15.,-5.,5.,15.})
+                EasedBoard(Walls,Vent+Out*6+Up*H,East*42,Up*5-Out*4,4,Dye(0x91633e));
+            for(double Edge:{-1.,1.}){
+                const V Stile=Vent+East*(Edge*44)+Out*5;
+                EasedBoard(Walls,Stile,Up*27,East*4,12,Dye(0x65412d));
+                MedievalExterior::Peg(Walls,Stile+Out*6+Up*18,Out,1.8);
+            }
+            EasedBoard(Walls,Vent+Up*24+Out*6,East*51,Out*9,7,Dye(0x76472c));
+            MedievalExterior::Lime(Walls,Center+East*(S*393)+Up*339,Out,66,39,Lime,S>0?119:51);
+        }
+    }
+
     void MillHouse()
     {
         // A solid stone ground floor carries the lighter timber-framed granary.
@@ -124,6 +203,7 @@ struct Mill
         Walls.Box({500,390,395},{1000,780,190},Lime);
         for(double S:{-1.,1.}){
             const double X=500+500*S,Y=390+390*S;
+            const int First=Walls.Points.Num();
             Rubble(Walls,Rand,{X,0,-36},-Front,Up,East*S,780,336,14);
             Rubble(Walls,Rand,{0,Y,-36},East,Up,-Front*S,1000,336,14);
             // Alternate the long faces of the dressed corner blocks.
@@ -132,6 +212,9 @@ struct Mill
                 V Quoin(X-S*(Size.X*.5-17),390+T*(407-Size.Y*.5),J*24.+12);
                 Walls.Box(Quoin,Size,Surface(Dye(0xa69781,Rand.FRandRange(.78,1.1)),.5f));
             }
+            Watermark(First);
+            EasedBoard(Walls,{X+S*15,390,293},-Front*396,Up*13,15,Dye(0x68432d));
+            Granary({500,Y,0},-Front*S);
             Timber({X,-22,293},{X,802,293},27,26);
             Timber({X,-22,480},{X,802,480},26,24);
             for(double At:{8.,200.,390.,580.,772.}){
@@ -200,12 +283,33 @@ struct Mill
     {
         Walls.Box({-360,360,119},{720,600,302},Lime);
         Walls.Tri({-720,60,270},{-720,360,450},{-720,660,270},Lime);
+        const int Footing=Walls.Points.Num();
         Rubble(Walls,Rand,{-720,60,-29},-Front,Up,-East,600,100,5);
+        Watermark(Footing);
+        EasedBoard(Walls,{-734,360,71},-Front*308,Up*10,14,Dye(0x6a452d));
         Timber({-720,60,262},{-720,660,262},22,24);
         Timber({-720,360,262},{-720,360,448});
         for(double S:{-1.,1.}){
             double Y=360+S*300;
+            const int First=Walls.Points.Num();
             Rubble(Walls,Rand,{-720,Y,-29},East,Up,-Front*S,720,100,5);
+            Watermark(First);
+            const V Out=-Front*S;
+            auto Sill=[&](double A,double B){
+                EasedBoard(Walls,{(A+B)*.5,Y+S*14,71},East*((B-A)*.5),Up*10,13,Dye(0x724e35));
+            };
+            if(S<0){
+                Sill(-729,-395);
+                Sill(-285,9);
+            }else Sill(-729,9);
+            // Short knees carry the eave above the green shutters.
+            EasedBoard(Walls,{-360,Y+S*37,245},East*365,Up*6,13,Dye(0x62422d));
+            for(double X:{-710.,-430.,-251.,-14.}){
+                const V Head(X,Y,234);
+                EasedBoard(Walls,Head+Out*19,Out*25,Up*10,18,Dye(0x775237));
+                EasedBoard(Walls,Head+Out*20-Up*21,Out*17+Up*17,East*7,13,Dye(0x835839));
+                MedievalExterior::Peg(Walls,Head+Out*44,Out,2.5);
+            }
             Timber({-722,Y,70},{-8,Y,70},17,15);
             Timber({-722,Y,260},{-8,Y,260},22,24);
             Timber({-720,360,447},{-720,Y,263});

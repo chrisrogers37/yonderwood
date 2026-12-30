@@ -1,5 +1,6 @@
 #include "Evening.h"
 #include "Woodwork.h"
+#include "MedievalExterior.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -454,6 +455,99 @@ struct Street
         }
     }
 
+    // The old frame sits in the render. Bring the pegged pieces
+    // forward of it without advancing either of the street's random streams.
+    void Truss(V End,V U,V N,double Run,uint32 Paint,uint32 Wash,bool Bakery,bool Shop)
+    {
+        const Color Oak=Dye(Bakery?0x75452a:Shop?0x563829:0x693828);
+        const double Rise=Run*.76;
+        const V Head=End+Z*158;
+        const double Reach=Run-158/.76;
+        EasedBoard(Craft,Head+N*9,U*Reach,Z*9,17,Oak);
+        MedievalExterior::Peg(Craft,Head+N*17.5,N,2.8);
+        EasedBoard(Craft,End+N*16+Z*90,U*5,Z*52,9,Oak);
+        EasedBoard(Craft,End+N*13+Z*37,U*67,Z*4,27,Dye(0x865839));
+
+        for(double S:{-1.,1.}){
+            V Across=U*S;
+            // Folding leaves, bound to the projecting oak jambs.
+            V Jamb=End+Across*48+Z*90;
+            EasedBoard(Craft,Jamb+N*15,Z*60,Across*5,15,Oak);
+            for(int I=0;I<2;++I)
+                EasedBoard(Craft,Jamb+N*10+Across*(10+9*I),Z*48,Across*4.4,8,Dye(Paint,I?.92:1.32));
+            for(double H:{-31.,31.})
+                MedievalExterior::Strap(Craft,Jamb+N*14+Across*6+Z*H,N,Across,16,4);
+            MedievalExterior::Peg(Craft,Head+N*17.5+Across*76,N,2.8);
+
+            // Purlins project through the gable to carry the outer pair
+            // of rafters. A painted fillet follows the verge to its foot.
+            V Fall=Across-Z*.76;
+            V Ridge=End+Z*Rise;
+            V Verge=Fall*(Run+57);
+            V Down=-(Across*.76+Z).GetSafeNormal();
+            // Lap the two boards at the ridge with the right half proud.
+            Ridge+=N*(S*.4);
+            EasedBoard(Craft,Ridge+N*61+Verge*.5+Down*6,Verge*.5,Down*8,9,Oak);
+            EasedBoard(Craft,Ridge+N*66+Verge*.5+Down*11,Verge*.5,Down*2,3,Dye(Paint,1.55));
+            for(double At:{Reach,Run*.79}){
+                V Tenon=Ridge+Fall*At-Z*20;
+                EasedBoard(Craft,Tenon+N*29,N*30,Across*10,21,Oak);
+                EasedBoard(Craft,Tenon+N*64,N*6,Across*9,17,Dye(0x996642));
+                MedievalExterior::Peg(Craft,Tenon+N*70,N,3);
+            }
+
+            // Keep each new stud between the old rising brace and rafter.
+            const double Bay=.68*Run-76;
+            int Count=Bakery?2:1;
+            for(int I=1;I<=Count;++I){
+                double T=double(I)/(Count+1),At=76+Bay*T;
+                double Low=129*(1-T),High=Rise-.76*At;
+                EasedBoard(Craft,End+Across*At+Z*((Low+High)*.5)+N*4,
+                           Z*((High-Low)*.5),Across*5,12,Oak);
+            }
+            MedievalExterior::Lime(Craft,End+Across*118+Z*(S>0?53:36),N,47,32,
+                                   Surface(Dye(Wash),.4f),int32(Run+31*S));
+
+            // Twin raking struts over the fruit seller's loft. Shorter
+            // gables have a crown of narrow upright boards instead.
+            if(Shop){
+                V Foot=Head+Across*115+N*(10+S*.4);
+                V Span=Z*(Rise-171)-Across*115;
+                EasedBoard(Craft,Foot+Span*.5,Span*.5,(N^Span).GetSafeNormal()*7,13,Oak);
+                MedievalExterior::Peg(Craft,Foot+N*7.5,N,3);
+            }else for(int I=0;I<3;++I){
+                double At=10+20*I,H=Rise-.76*At-167;
+                EasedBoard(Craft,Head+Across*At+N*4+Z*(9+H*.5),Z*(H*.5),Across*9.8,9,
+                           Dye(Bakery?0x976036:Paint,I==1?.82:1.12));
+            }
+        }
+    }
+
+    void Eave(V Wall,V U,V N,double Span,double Eaves,uint32 Paint,bool ClothCounter)
+    {
+        V Plate=Wall+Z*Eaves;
+        // The red sailcloth is fixed high on the wall and crosses the
+        // rafter line. Stop the lower fascia either side of its bindings.
+        auto Fascia=[&](double A,double B){
+            V Mid=Plate+U*((A+B)*.5)+N*54-Z*56;
+            EasedBoard(Craft,Mid,U*((B-A)*.5),Z*10,11,Dye(0x70442f));
+            EasedBoard(Craft,Mid+N*6-Z*6,U*((B-A)*.5),Z*2,3,Dye(Paint,1.42));
+        };
+        if(ClothCounter){
+            Fascia(-Span-50,-355);
+            Fascia(97,Span+50);
+        }else Fascia(-Span-50,Span+50);
+        for(double S:{-1.,1.}){
+            V Post=Plate+U*(S*(Span-9));
+            V Foot=Post+N*6-Z*92;
+            V Brace=N*46+Z*32;
+            EasedBoard(Craft,Foot+Brace*.5,Brace*.5,U*8,15,Dye(0x825137));
+            EasedBoard(Craft,Post+N*9-Z*85,Z*26,U*10,15,Dye(0x613d2b));
+            MedievalExterior::Peg(Craft,Post+N*16.5-Z*102,N,3);
+            MedievalExterior::Peg(Craft,Post+N*59.5-Z*53,N,3.2);
+        }
+    }
+
     V House(V P,V Out,double W,double D,double Eaves,uint32 Wash,uint32 Paint,bool Gable,bool Shop)
     {
         const V Along=Gable?Y:X,Across=Gable?X:Y;
@@ -470,6 +564,7 @@ struct Street
             }
             Casement(End+Z*90,Across,Along*S,0);
             Beam(End+Z*146,Ridge,15);
+            Truss(End,Across,Along*S,Run,Paint,Wash,!Gable,Shop);
             for(bool Side:{false,true}){
                 V U=Side?Y:X,N=(Side?X:Y)*S;
                 V Wall=P+N*(Side?W:D);
@@ -487,6 +582,7 @@ struct Street
                     uint32 Glass=FacesMarket?(S>0?0xff9c64:0xffdc98):0xffbd6d;
                     Casement(Wall+U*(Span*T*.53)+Z*154,U,N,Paint,Glass,FacesMarket&&S<0&&T>0);
                 }
+                if(Side==Gable)Eave(Wall,U,N,Span,Eaves,Paint,Gable&&!Shop&&N==X);
                 if(Side||N!=Out)Beam(Wall+Z*68,Wall+Z*Eaves);
             }
         }
@@ -502,6 +598,18 @@ struct Street
         }else for(double S:{-1.,1.}){
             Casement(Front+X*(S*W*.62)+Z*153,X,Out,Paint);
             Beam(Front+X*(S*120)+Z*67,Front+X*(S*120)+Z*Eaves);
+        }
+        // The broad bays beside the fruit and flour carts show repairs
+        // low in the wall. Leave the arched stone door surrounds exposed.
+        if(Shop||!Gable)for(double S:{-1.,1.}){
+            double At=Shop?(S<0?-316:-5):152*S;
+            V Bay=Front+X*At;
+            MedievalExterior::Lime(Craft,Bay+Z*(S<0?121:163),Out,Shop?62:40,63,
+                                   Surface(Dye(Wash),.4f),int32(W+At));
+            double Post=Shop?(S<0?-270:-52):181*S;
+            V Stud=Front+X*Post+Out*3;
+            EasedBoard(Craft,Stud+Z*((Eaves+69)*.5),Z*((Eaves-69)*.5),X*7,14,Dye(0x613c26));
+            MedievalExterior::Peg(Craft,Stud+Out*7+Z*83,Out,2.7);
         }
         V Peak=P+Z*(Eaves+Run*.76);
         Roof(Peak,Along,Across,Length+50,Run+57,(Run+57)*.76,
@@ -586,6 +694,31 @@ struct Street
             Beam(Foot+Z*172,Foot-Y*(S*60)+Z*229,9);
             Beam(Foot+Z*229,Wall+Y*(S*Span)+Z*287,12);
             Craft.Box(Foot-Out*86+Z*43,{170,9,82},Dye(Paint));
+        }
+        // A continuous green drip board on the baker's lean-to. Keep
+        // the linen hem free to hang in front of its shorter oak rail.
+        bool Baker=Out.X<0;
+        V Rail=Front+Out*(Baker?26:8)+Z*(Baker?222:226);
+        EasedBoard(Craft,Rail,Y*(Span+15),Z*(Baker?9:6),10,Dye(Baker?Paint:0x79432a));
+        if(Baker)EasedBoard(Craft,Rail+Out*5-Z*5,Y*(Span+15),Z*1.8,3,Dye(0xd0a259));
+        for(double S:{-1.,1.}){
+            V Post=Front+Y*(S*Span);
+            EasedBoard(Craft,Post+Out*4+Z*197,Z*31,Y*8.5,11,Dye(0x694127));
+            double End=Baker?35:21;
+            EasedBoard(Craft,Post+Out*((End-8)*.5)+Z*224,Out*((End+8)*.5),Y*9,13,Dye(0x895737));
+            MedievalExterior::Peg(Craft,Post+Out*9.5+Z*177,Out,3.1);
+            MedievalExterior::Strap(Craft,Post+Out*9.5+Z*210,Out,-Z,24,8);
+            V Bracket=Post+Out*5+Z*176;
+            V Brace=Z*50-Y*(S*55);
+            EasedBoard(Craft,Bracket+Brace*.5,Brace*.5,(Out^Brace).GetSafeNormal()*6,7,Dye(Paint,1.36));
+            MedievalExterior::Peg(Craft,Post+Out*End+Z*224,Out,3.4);
+        }
+        if(!Baker){
+            for(double S:{-1.,1.}){
+                V Panel=Wall+Y*(129+S*67);
+                MedievalExterior::Lime(Craft,Panel+Z*(S>0?166:124),Out,76,58,
+                                       Surface(Dye(0xead1a9),.4f),int32(601+S));
+            }
         }
         for(double H:{13.,78.,229.})Beam(Front-Y*(Span+13)+Z*H,Front+Y*(Span+13)+Z*H,12);
         for(int I=-10;I<=10;++I)

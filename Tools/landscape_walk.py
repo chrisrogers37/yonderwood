@@ -18,12 +18,16 @@ VIEWS = (
 
 
 def landscape_views():
+    return matched_views(VIEWS)
+
+
+def matched_views(views):
     from scenarios import Walk
     walk = Walk().wait(.8).key('H')
     # Sky preview changes the light without skipping time or advancing the outing.
     for light, hour, delta in [('day', 12, -12), ('sunset', 19, 7), ('night', 22, 3)]:
         walk.option(3, 'Right' if delta > 0 else 'Left', abs(delta)).close().wait(.6)
-        for name, x, y, z, heading, pitch in VIEWS:
+        for name, x, y, z, heading, pitch in views:
             walk.at(x, y).look(heading, pitch).wait(.5)
             walk.shot(f'{name}_{light}', preview=hour, x=(x-.5, x+.5), y=(y-.5, y+.5),
                       z=(z-.5, z+.5), view_height=(z+170.5, z+171.5),

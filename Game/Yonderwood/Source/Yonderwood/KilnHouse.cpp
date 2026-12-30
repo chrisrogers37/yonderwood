@@ -1,5 +1,6 @@
 #include "Evening.h"
 #include "Woodwork.h"
+#include "MedievalExterior.h"
 #include "Components/PointLightComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -38,6 +39,31 @@ struct PotteryYard
             Color& C=House.Colors[I];
             C.R*=.21f; C.G*=1.84f; C.B*=3.22f;
         }
+    }
+
+    // Overlapping half-round pantiles. The lower half beds into the verge
+    // timber. Leave a raised socket on the downhill end of each tile.
+    void Coping(V Start,V End,int Count,double Radius)
+    {
+        const V Step=(End-Start)/Count,Dir=Step.GetSafeNormal();
+        for(int I=0;I<Count;++I){
+            const V A=Start+Step*I,B=A+Step;
+            const uint32 Hue=I%7==2?0x668376:I%3?0x356062:0x477670;
+            House.Rod(A-Dir,B,Radius*.91,Radius,Surface(Dye(Hue),.6f),10);
+            House.Rod(B-Dir*4,B+Dir,Radius+.7,Radius+1.4,Surface(Dye(0x294948),.6f),10);
+        }
+    }
+
+    // A thrown, lidded ridge ornament in the same slip and glaze as the ware below.
+    void Finial(V P)
+    {
+        const Color Glaze=Surface(Dye(0x276964),.8f);
+        House.Rod(P,P+Up*13,17,13,Glaze,12);
+        House.Rod(P+Up*13,P+Up*32,12,20,Glaze,12);
+        House.Rod(P+Up*32,P+Up*36,20,19,Slip,12);
+        House.Rod(P+Up*36,P+Up*49,19,9,Glaze,12);
+        House.Rod(P+Up*49,P+Up*54,11,12,Slip,12);
+        House.Rod(P+Up*54,P+Up*65,13,3,Glaze,12);
     }
 
     void Window(V Center,V Right,V Out)
@@ -99,13 +125,13 @@ struct PotteryYard
             Beam({-626,-341+S*393,266},{626,-341+S*393,266},20,20);
             for(int J=-8;J<=8;++J)
                 Beam({75.*J,-341+S*311,324},{75.*J,-341+S*406,257},13,16);
-            for(double Edge:{-620.,620.})
+            for(double Edge:{-620.,620.}){
                 Beam({Edge,-341,554},{Edge,-341+S*406,270},19,21);
+                Coping({Edge,-341,565},{Edge,-341+S*408,279},13,13);
+            }
         }
-        for(int I=-16;I<16;++I){
-            V A(I*39.,-341,561);
-            House.Rod(A,A+Across*40,14,12,Surface(Dye(0x356061),.6f),12);
-        }
+        Coping({-635,-341,563},{635,-341,563},32,17);
+        for(double X:{-615.,615.})Finial({X,-341,569});
         Rubble(House,Rand,{-595,-666,-10},Across,Up,-Front,1190,82,4);
         Rubble(House,Rand,{-595,-15,-10},Across,Up,Front,343,82,4);
         Rubble(House,Rand,{-112,-15,-10},Across,Up,Front,707,82,4);
@@ -122,13 +148,62 @@ struct PotteryYard
             for(int I=0;I<4;++I)
                 EasedBoard(House,{-182+S*(7.5+I*15),-1,109},Up*106,Across*7.4,6,
                            Dye(0x855737,Rand.FRandRange(.7,1.22)));
-            for(double Z:{44.,181.}){
-                House.Box({-182+S*42,3,Z},{47,2,6},Iron);
-                House.Box({-182+S*20,3,Z},{8,2,8},Iron,FRotator(45,0,0));
-                for(int I=0;I<4;++I)House.Egg({Jamb-S*(9+I*13),4,Z},V(1.58),Iron,7,4);
-            }
+            for(double Z:{44.,181.})
+                MedievalExterior::Strap(House,{Jamb-S*6,2,Z},Front,Across*(-S),55,13);
             House.Box({-182+S*9,3,106},{8,2,18},Iron);
             House.Egg({-182+S*9,6,106},{3,3,4},Surface(Dye(0xc59b55),.8f));
+        }
+    }
+
+    void Repairs()
+    {
+        // A firebrick lining on the kiln side, toothed into the lime next
+        // to the jamb. Keep both the old frame and its footing visible.
+        FRandomStream Wear(712);
+        for(int J=0;J<14;++J){
+            const double Z=80+J*15;
+            const double End=J<7?-269:J<10?-302:-354;
+            double X=-561;
+            while(X<End){
+                double Span=Wear.FRandRange(28,38);
+                if(X==-561 && J%2)Span=17;
+                if(End-X-Span<16)Span=End-X;
+                const double Depth=Wear.FRandRange(6,10);
+                const uint32 Hue=J>10?0x804c38:J%4?0xb46748:0x9f5031;
+                House.Box({X+Span*.5,-16+Depth*.5,Z},{Span-1.25,Depth,13.7},
+                          Surface(Dye(Hue,Wear.FRandRange(.73,1.18)),.6f));
+                X+=Span;
+            }
+        }
+        // Dressed replacement stones over the rough lower courses.
+        for(double Start:{-586.,-110.}){
+            const int Count=Start<-500?6:7;
+            for(int I=0;I<Count;++I){
+                const V P(Start+27+54*I,-6,68);
+                House.Box(P,{52.6,23,15},Surface(Dye(I==2?0xb69874:0x887864,
+                          Wear.FRandRange(.71,1.14)),.5f));
+            }
+        }
+        MedievalExterior::Lime(House,{-23,-15,122},Front,139,71,Lime,338);
+        MedievalExterior::Lime(House,{-308,-15,252},Front,60,48,Lime,339);
+        MedievalExterior::Lime(House,{-585,-163,145},-Across,133,117,Lime,340);
+        MedievalExterior::Lime(House,{585,-505,115},Across,102,65,Lime,341);
+
+        // Scalloped drip course below the exposed run of green roof.
+        // Omit the drying bay where the cross gable covers this eave.
+        for(int I=0;I<32;++I){
+            const V P(-603+24.*I,62,278);
+            const Color Glaze=Surface(Dye(I%5?0x457374:0x667d6c,Wear.FRandRange(.72,1.12)),.6f);
+            House.Box(P,{23.2,14,14},Glaze);
+            House.Rod(P-Front*7-Up*5,P+Front*8-Up*5,10,11,Glaze,10);
+        }
+
+        // Knee braces carry the eave out over the doors. The rack already
+        // has two uprights, so only the exposed bays need a bracket.
+        for(double X:{-572.,-255.,-108.,87.}){
+            Hew(House,Wear,{X,-9,208},{X,50,265},16,18,Dye(0x593525));
+            Hew(House,Wear,{X,-16,265},{X,64,265},19,19,Dye(0x71482f));
+            MedievalExterior::Peg(House,{X,64,265},Front,3.1);
         }
     }
 
@@ -144,9 +219,19 @@ struct PotteryYard
             Beam(Peak+Front*28,Peak+Front*28+Fall*10,18,20);
             Beam({383+S*66,27,298},{383+S*66,27,433},14,15);
             Beam({383+S*170,28,292},{383+S*74,28,391},13,13);
+            Coping(Peak+Front*96+Up*11,Peak+Front*96+Up*11+Fall*10,9,15);
+            // Tie the projecting verge back to the wall at both springers.
+            const double X=383+S*174;
+            EasedBoard(House,{X,57,293},Front*57,Up*13,23,Dye(0x68412b));
+            EasedBoard(House,{X,58,315},Front*41,Up*10,19,Dye(0x563420));
+            MedievalExterior::Peg(House,{X,114,293},Front,3.4);
+            House.Box({383+S*109,39,291},{90,6,12},Iron);
+            MedievalExterior::Strap(House,{383+S*66,42,291},Front,Across*S,87,14);
         }
         Beam({155,29,291},{609,29,291},22,24);
         Beam({383,96,509},{383,-268,509},23,21);
+        Coping({383,-288,516},{383,113,516},11,17);
+        Finial({383,85,524});
         Beam({383,29,419},{383,29,492},17,18);
         V P(383,26,369);
         Light.Rod(P,P+Front*3,48,48,Dye(0xffb555,1.25),32);
@@ -195,8 +280,21 @@ struct PotteryYard
                 House.Rod(A+Out*(R-1),A+Out*(R+3),1.8,1.8,Iron,6);
             }
         }
+        // Oversailing, smoke-darkened courses protect the flue. Alternate
+        // header joints and leave the mouth at its original smoke height.
+        for(int J=0;J<3;++J){
+            const V Base=Kiln+Up*(448+14*J);
+            const double R=40+6*J;
+            House.Rod(Base,Base+Up*14,R-4,R-4,Soot,24);
+            for(int I=0;I<12;++I){
+                const double Yaw=I*30.+(J%2)*15.;
+                const FRotator Turn(0,Yaw,0);
+                const Color Brick=Surface(Dye(J==2?0x644337:I%3?0x925239:0xb97249),.6f);
+                House.Box(Base+Up*7+Turn.Vector()*(R-6),{12,R*.51,12.8},Brick,Turn);
+            }
+        }
         V Top=Kiln+Up*490;
-        House.Rod(Top,Top+Up*11,44,46,Surface(Dye(0x5a4037),.5f),24);
+        House.Rod(Top,Top+Up*11,53,54,Surface(Dye(0x5a4037),.5f),24);
         House.Rod(Top+Up*11,Top+Up*12,33,33,Soot,24);
 
         // Projecting stone firebox with a ring of wedge bricks over the coals.
@@ -328,6 +426,7 @@ void AWalker::KilnHouse()
     using namespace KilnWorkshop;
     PotteryYard Yard(Map.Seed+338);
     Yard.Frame();
+    Yard.Repairs();
     Yard.Loft();
     Yard.Furnace();
     Yard.DryingRack();
