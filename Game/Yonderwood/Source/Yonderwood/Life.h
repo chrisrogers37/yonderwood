@@ -58,7 +58,10 @@ struct Life
     double ShutterStart=-10.;
     int ShutterIndex=-1;
     BucketMotion Bucket;
+    double WoolTakenAt=-1.;
+    double WoolSide=1.;
     int PailHome=-1;
+    bool PailReversed=false;
     bool PailFull=false, TroughFull[2]={false,false};
     Lunch Meal;
     Supper Dinner;

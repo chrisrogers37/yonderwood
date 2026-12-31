@@ -13,6 +13,7 @@ from hand_walks import hands_stress
 from spoon_walk import spoon_angles
 from landscape_walk import landscape_views
 from medieval_walk import medieval_views
+from contact_walks import contact_walk
 from homestead_motion import homestead_motion
 from village_walks import village_views, village_motion
 from homestead_walks import homestead_walk, homestead_details, homestead_views

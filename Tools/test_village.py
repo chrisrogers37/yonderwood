@@ -13,7 +13,8 @@ class VillageTests(unittest.TestCase):
         for key in ('paused', 'held'):
             states[key].update(well_age=.36, pail_z=-550., right_curl=1., crank_aim_error=0.)
         w.validate(states, {'checks': []})
-        for key, field, bad in (('caught', 'right_curl', .1), ('sweep', 'crank_aim_error', .2),
+        for key, field, bad in (('other_side', 'crank_wrist_bend', 50.),
+                                ('caught', 'right_curl', .1), ('sweep', 'crank_aim_error', .2),
                                 ('let_go', 'visible_arms', 1), ('held', 'well_age', .4),
                                 ('other_side', 'right_grip', 'reach'),
                                 ('bead', 'well_drops', 0), ('raised', 'water', 1),

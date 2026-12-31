@@ -7,6 +7,7 @@
 #include "Life.h"
 #include "Arms.h"
 #include "BakerBehavior.h"
+#include "BlanketFold.h"
 #include "Evening.generated.h"
 namespace Farm
 {
@@ -175,6 +176,8 @@ public:
     void CastAndProps();
     Farm::HandPose Poses[2];
     double CanPoseTime=-1.;
+    Farm::BlanketFold FoldMotion;
+    TArray<FVector> FoldPoints,FoldNormals;
     Farm::ArmMotion ArmMotionState[2];
     UPROPERTY() TArray<TObjectPtr<class UProceduralMeshComponent>> ArmMeshes;
     void MakeArms();

@@ -45,6 +45,9 @@ def run(app, out, commands, verify, seconds=120, *, fixed=True, shortcut=False, 
               "-NoScreenMessages","-NoCrashDialog","-stdout","-FullStdOutLogOutput",
               f"-abslog={workspace/'engine.log'}",f"-UserDir={workspace/'profile'}"]
         if fixed: args += ["-usefixedtimestep","-fps=30"]
+        if "mix begin" in commands.splitlines():
+            check(fixed and not shortcut, "Film sound requires fixed-step offscreen rehearsal")
+            args.append("-DeterministicAudio")
         if not shortcut and fixed: args += ["-RenderOffscreen"]
         cmd=["/usr/bin/open","-g","-n","-W",str(app),"--args",*args] if shortcut else [str(exe),*args]
         try:
@@ -53,7 +56,7 @@ def run(app, out, commands, verify, seconds=120, *, fixed=True, shortcut=False, 
         finally:
             if workspace!=out:
                 for p in workspace.iterdir():
-                    if p.is_file() and p.suffix in ('.json','.png','.log'):
+                    if p.is_file() and (p.name=='sync.wav' or p.suffix in ('.json','.png','.log')):
                         shutil.copyfile(p,out/p.name)
                 shutil.rmtree(workspace)
         if code:

@@ -1,4 +1,5 @@
 #include "Stock.h"
+#include "BlanketFold.h"
 #include "Evening.h"
 #include "Woodwork.h"
 #include "Camera/CameraComponent.h"
@@ -62,31 +63,86 @@ void Cover(Clay& M,FRandomStream& G)
         }
     }
 }
+// One closed cross section traces all three turns. Ease the corners and
+// vary the thickness along the fold, keeping its underside on the board.
+V WoolPoint(double X,double Y,double Z)
+{
+    const double Loft=Z/14.;
+    const double End=Ease(24.,30.,FMath::Abs(X));
+    const double Ripple=.65*FMath::Sin(.31*X+.1*Y)+.32*FMath::Sin(.48*X-.14*Y);
+    return {X,Y*(1.-.16*End)+Loft*(.73*FMath::Sin(X*.24+Z*.31)+.4*Ripple),
+            Z+Loft*(Ripple+.57*FMath::Cos(Y*.17))+(7.-Z)*.24*End};
+}
+
 void Folded(Clay& M)
 {
-    for(int I=0;I<3;++I)
-    {
-        V A(0,0,2.5+I*4.8);
-        M.Box(A,{56,35,4.9},WoolBand(1+6*(I%2)));
-        for(int S:{-1,1})
-        {
-            M.Rod(A+V(-28,S*17.,0),A+V(28,S*17.,0),2.4,2.4,WoolBand(3),10);
-            M.Rod(A+V(S*28.,-16,0),A+V(S*28.,16,0),2.48,2.48,WoolBand(1),10);
+    constexpr double Support=BlanketFold::SupportX;
+    constexpr double Across[]={-28.4,-26.8,-25.2,-23.6,-Support,-20.4,-18.8,-17.2,-14.,-10.,-5.,
+                                0.,5.,10.,14.,17.2,18.8,20.4,Support,23.6,25.2,26.8,28.4};
+    struct Row { double Y,Z; };
+    constexpr Row Section[]={
+        {-16,0},{-17.6,.65},{-18.3,2.2},{-17.8,3.7},{-16.1,4.5},
+        {-18.,5.15},{-18.7,6.8},{-18.,8.5},{-16.6,9.2},
+        {-18.7,10.1},{-19.5,11.7},{-18.9,13.3},{-17.2,14.},
+        {-14,14},{-8,14},{0,14},{8,14},{14,14},
+        {17.2,14},{18.8,13.3},{19.3,11.7},{18.8,10.1},{16.5,9.2},
+        {17.9,8.4},{18.5,6.9},{17.9,5.3},{16.2,4.6},
+        {17.6,3.6},{18.1,2.2},{17.5,.6},{16,0},
+        {BlanketFold::SupportY,0},{0,0},{-8,0}};
+    constexpr int Last=UE_ARRAY_COUNT(Across)-1,Count=UE_ARRAY_COUNT(Section);
+    V Points[Last+1][Count];
+    for(int I=0;I<=Last;++I)for(int J=0;J<Count;++J)
+        Points[I][J]=WoolPoint(Across[I],Section[J].Y,Section[J].Z);
+
+    // Share normals across the colour changes. The stripes turn over the
+    // upper lip, then disappear into the shadow between the layers.
+    auto Normal=[&](int I,int J){
+        const V A=Points[FMath::Min(I+1,Last)][J]-Points[FMath::Max(I-1,0)][J];
+        const V B=Points[I][(J+1)%Count]-Points[I][(J+Count-1)%Count];
+        return (A^B).GetSafeNormal();
+    };
+    for(int J=0;J<Count;++J){
+        const int Next=(J+1)%Count;
+        const Row RowStart=Section[J];
+        const bool Stripe=RowStart.Z>=9.2&&Section[Next].Z>=9.2;
+        const double Height=.5*(RowStart.Z+Section[Next].Z);
+        const double Seam=FMath::Min(FMath::Abs(Height-4.6),FMath::Abs(Height-9.2));
+        for(int I=0;I<Last;++I){
+            const int Band=FMath::Min(I,Last-1-I);
+            const double Shade=(.53+.47*Ease(0.,1.7,Seam))*(1.+.037*FMath::Sin(7.*I+J));
+            const Color Tint=WoolBand(Stripe&&Band<7?Band:Height>9.?1:3)*Shade;
+            int K=M.Add(Points[I][J],Normal(I,J),Tint);
+            M.Add(Points[I+1][J],Normal(I+1,J),Tint);
+            M.Add(Points[I+1][Next],Normal(I+1,Next),Tint);
+            M.Add(Points[I][Next],Normal(I,Next),Tint);
+            M.Face(K,K+1,K+2);
+            M.Face(K,K+2,K+3);
         }
+        M.Tri({Across[0],0,7},Points[0][J],Points[0][Next],WoolBand(3));
+        M.Tri({Across[Last],0,7},Points[Last][Next],Points[Last][J],WoolBand(3));
     }
-    for(int I=-8;I<=8;++I)
-    {
-        double X=I*1.69;
-        double Y=16.+.6*FMath::Sin(3.*X);
-        M.Rod({X-.4,Y,14.57},{X+.64,Y-1.03,14.96},.24,.27,Dye(0xffdb91),5);
-        M.Rod({X,18,14},{X*.99,20.7,8.+FMath::Sin(X)*1.7},.5,.32,WoolBand(I%2?2:0),5);
+    for(int I=-8;I<=8;++I){
+        const double X=I*1.69;
+        M.Rod(WoolPoint(X-.4,14.,14.1),WoolPoint(X+.64,13.,14.1),.24,.27,Dye(0xffdb91),5);
+        M.Rod(WoolPoint(X,18.8,13.3),{X*.99,21.,8.+FMath::Sin(X)*1.7},.5,.32,WoolBand(I%2?2:0),5);
     }
-    for(int S:{-1,1})for(int I=0;I<7;++I)
-    {
-        V P(S*(27.6-1.6*I),0,14.74);
-        M.Box(P,{1.63,36,.45},WoolBand(I));
-        M.Box(P+V(0,19.3,-7.2),{1.63,.65,13.4},WoolBand(I));
+}
+
+// Read the immutable shelf vertices so repeated lifts cannot accumulate
+// displacement. Inverse-transpose the normals for the same vertical bend.
+void DrapeFold(UProceduralMeshComponent* Carry,UProceduralMeshComponent* Shelf,
+               const BlanketFold& Motion,TArray<V>& Points,TArray<V>& Normals)
+{
+    const auto& Rest=Shelf->GetProcMeshSection(0)->ProcVertexBuffer;
+    Points.SetNumUninitialized(Rest.Num());
+    Normals.SetNumUninitialized(Rest.Num());
+    for(int I=0;I<Rest.Num();++I){
+        const V P=Rest[I].Position,N=Rest[I].Normal;
+        const auto Bend=Motion.Drape(P.X,P.Y);
+        Points[I]={P.X,P.Y,P.Z-Bend.Drop};
+        Normals[I]=V(N.X+N.Z*Bend.Dx,N.Y+N.Z*Bend.Dy,N.Z).GetSafeNormal();
     }
+    Carry->UpdateMeshSection(0,Points,Normals,{},{},{});
 }
 }
 
@@ -142,7 +198,7 @@ void AWalker::DressPaddock()
     Parts[TEXT("Fold")]->SetWorldLocation(B);
     Parts.Add(TEXT("Cover"),Rug.Mount(Root,Lit,Parts.FindChecked(TEXT("Sheep"))));
     Parts.Add(TEXT("CarryWool"),Fold.Mount(Root,Lit,Eye,false));
-    Parts[TEXT("CarryWool")]->SetRelativeScale3D(V(.46));
+    Parts[TEXT("CarryWool")]->SetRelativeScale3D(V(BlanketFold::Scale));
     Parts.Add(TEXT("CarryHay"),Handful.Mount(Root,Lit,Eye,false));
 }
 
@@ -153,21 +209,44 @@ void AWalker::PoseSheep(float Dt)
     auto& Ewe=D.Ewe;
     const double T=D.Time;
     Piece(TEXT("RackHay"))->SetVisibility(!Ewe.Fed&&Ewe.Holding!=Supply::Hay);
-    Piece(TEXT("Fold"))->SetVisibility(!Ewe.Warm&&Ewe.Holding!=Supply::Blanket);
+    auto* Shelf=CastChecked<UProceduralMeshComponent>(Piece(TEXT("Fold")));
+    const bool Taking=Ewe.Holding==Supply::Blanket&&D.Time-D.WoolTakenAt<.85&&D.Touch>0.;
+    const bool Parked=Taking&&D.Touch>=.47;
+    Shelf->SetVisibility(!Ewe.Warm&&(Ewe.Holding!=Supply::Blanket||Parked));
     auto* Covering=Piece(TEXT("Cover"));
     Covering->SetVisibility(Ewe.Warm);
     const double Drape=Ease(0.,.45,D.Tuck);
     Covering->SetRelativeLocation({0.,0.,Drape*8.});
     Covering->SetRelativeScale3D({1.-.12*Drape,1.-.23*Drape,1.});
     Piece(TEXT("CarryHay"))->SetVisibility(Ewe.Holding==Supply::Hay&&D.Touch<=0);
-    Piece(TEXT("CarryWool"))->SetVisibility(Ewe.Holding==Supply::Blanket&&D.Touch<.47&&D.Inspect<=0);
     const double Hand=D.Moving?FMath::Sin(D.Travel*.058)*.9:0;
     Piece(TEXT("CarryHay"))->SetRelativeLocationAndRotation({49,21,-17.5+Hand},FRotator(-26,18,0));
-    const double Draw=Ease(.47,0.,D.Touch);
-    const double Sway=D.Moving?FMath::Sin(D.Travel*.058-.6):0.;
-    Piece(TEXT("CarryWool"))->SetRelativeLocationAndRotation(
-        {64.-11.*Draw,8.-8.*Draw+.6*Sway,-27.+11.*Draw+Hand*.62},
-        FRotator(-6.+4.*Draw,-77.-11.*Draw,2.*Sway));
+    auto* Wool=CastChecked<UProceduralMeshComponent>(Piece(TEXT("CarryWool")));
+    const bool Holding=Ewe.Holding==Supply::Blanket&&D.Touch<.47&&D.Inspect<=0;
+    Wool->SetVisibility(Holding);
+    if(!Holding&&!Parked)FoldMotion={};
+    else{
+        if(FoldMotion.Advance(Dt,D.Touch,D.Travel,D.Moving))
+            DrapeFold(Wool,Shelf,FoldMotion,FoldPoints,FoldNormals);
+        const double Draw=FoldMotion.Draw,Sway=FoldMotion.Sway;
+        const FVector Rest(53.,.6*Sway,-16.+.56*FoldMotion.Bob);
+        const FQuat Facing=FRotator(-2.,2.+90.*D.WoolSide,2.*Sway).Quaternion();
+        const FVector Size(BlanketFold::Scale);
+        FTransform Carry(Facing,Rest,Size);
+        if(Taking){
+            // Keep the real shelf visible until both palms arrive. Project
+            // every point of the same fold along its sightline, so the
+            // change to the shorter view arms preserves the whole outline.
+            const auto From=Shelf->GetComponentTransform().GetRelativeTransform(Eye->GetComponentTransform());
+            const FVector Source=From.GetLocation();
+            const double Weight=Ease(.28,.72,Source.GetSafeNormal().X);
+            const double Ratio=FMath::Min(1.,70./FMath::Max(1.,Source.X));
+            const FTransform Start(From.GetRotation(),Source*Ratio,From.GetScale3D()*Ratio);
+            Carry.Blend(FTransform(Facing,Rest,Size),Start,Weight*(1.-Draw));
+            Carry.AddToTranslation(FVector(0.,0.,Weight*9.*Draw*(1.-Draw)));
+        }
+        Wool->SetRelativeTransform(Carry);
+    }
 
     const double StrokeTime=2.8-D.Petting;
     const double Response=D.Withdrawing?Ease(0.,SheepStroke::Withdraw,D.StrokeLeft):1.;

@@ -482,6 +482,17 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         return;
     }
     if(D.Loft.Active())return;
+    auto LowerPail=[&](){
+        D.Bucket.Return(D.Time,D.PailFull,D.PailHome);
+        D.Looking=Aim::None;
+        D.PailHome=-1;
+        D.PailFull=false;
+        D.Hint.Reset(); D.HintTime=0.;
+    };
+    if(D.Bucket.ReturnQueued){
+        if(!D.Bucket.Active(D.Time))LowerPail();
+        return;
+    }
     if(D.Bucket.Busy(D.Time))return;
     // A live pour owns one destination even if the player looks away.
     // Completing it here also lets restart or dawn discard an unfinished trip.
@@ -810,6 +821,11 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
                 break;
             }
             D.Ewe.Take(Item);
+            if(D.Ewe.Holding==Supply::Blanket){
+                D.WoolTakenAt=D.Time;
+                // Keep the same end in each hand, even when looking around.
+                D.WoolSide=Eye->GetRightVector().X<0.?-1.:1.;
+            }
             Touch();
             if(D.Ewe.Holding!=Supply::None)Tell(Item==Supply::Hay?TEXT("A handful of sweet hay for her."):TEXT("Just the thing to tuck around her."));
             break;
@@ -889,13 +905,12 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         case Aim::Pail:
             if(D.Ewe.Holding!=Supply::None||HeldID>=0){Tell(TEXT("I need a free hand."));break;}
             if(CarryingPail){
-                D.Bucket.Return(D.Time,D.PailFull,D.PailHome);
-                D.Looking=Aim::None;
-                D.PailHome=-1;
-                D.PailFull=false;
-                D.Hint.Reset(); D.HintTime=0.;
+                if(!D.Bucket.QueueWhileLifting(D.Time))LowerPail();
             }else{
                 D.Inspect=D.Touch=0;
+                // Pick the nearer end of the symmetric bail once. A small
+                // turn mid-lift must never switch the interpolation arc.
+                D.PailReversed=FMath::Abs(FRotator::NormalizeAxis(Heading-8.))>90.;
                 D.Bucket.Pickup(D.Time);
                 D.PailHome=D.Row;
                 Tell(TEXT("I can fill this at the garden well."));
