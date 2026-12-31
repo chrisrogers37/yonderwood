@@ -111,22 +111,27 @@ void Iris(Clay& Green,FRandomStream& G,Point P,double H,bool Gold)
 
 // Follow the same willow bases as Riverside. The roots branch out from
 // the existing flared trunks, run over the exposed lip and bury their tips.
-void Roots(Clay& Wood,FRandomStream& G,Point Tree,double Reach,double Side)
+void Roots(Clay& Wood,FRandomStream& G,Point Tree,double Reach,double Inland)
 {
     const V Center=Valley::At(Tree);
+    const double Side=Inland>0?1.:-1.;
     for(int I=-2;I<=2;++I){
         V Along=FRotator(0,90*Side+I*32,0).Vector(),Across=Vertical^Along;
+        // A long central root seeks the water, smaller ones curl along the bank.
+        double Length=I==0?FMath::Min(1.45*Reach,FMath::Abs(Inland)+27):Reach*(1.-.08*I*I);
         V A=Center+Vertical*(Reach*.45);
         double R=Reach*.112;
         for(int J=1;J<=5;++J){
             double T=.2*J;
-            V D=Along*(Reach*T)+Across*G.FRandRange(-13,13);
+            V D=Along*(Length*T)+Across*(G.FRandRange(-13,13)+I*Length*.08*FMath::Sin(UE_PI*T));
             V B=Valley::At(Tree+XY(D),Reach*.14*Sq(1.-T)+(J==5?-7:0));
             double End=Reach*(.13-.115*T);
-            Wood.Rod(A,B,R,End,Dye(I%2?0x614631:0x4d392a),6);
+            double Dry=Ease(1.,18.,B.Z-WaterZ);
+            Color Bark=Lumber(Dye(I%2?0x684e35:0x57402b,.46+.54*Dry),B-A);
+            Wood.Rod(A,B,R,End,Bark,6);
             if(J==3){
                 Point Fork=XY(B+Along*(Reach*.26)+Across*(Reach*.24));
-                Wood.Rod(B,Valley::At(Fork,-5),R*.64,1.4,Dye(0x574033),5);
+                Wood.Rod(B,Valley::At(Fork,-5),R*.64,1.4,Lumber(Dye(0x574033),Across+Along),5);
             }
             A=B; R=End;
         }
@@ -146,7 +151,7 @@ void CutBanks(Clay& Rock,Clay& Green,FRandomStream& G)
         }
     }
     // On the village side, set the outcrops beyond the short walls and
-    // leave open ground behind both carved birds on the way to the bank.
+    // leave open ground behind the landmarks on the way to the bank.
     for(Point P:{Point(-14390,1190),Point(-14860,1850),Point(-14781,2270),
                  Point(-12930,1210),Point(-13274,1762),Point(-13473,2110),
                  Point(-13237,2544),Point(-13030,3050),Point(-14754,3060)}){
@@ -168,14 +173,43 @@ void CutBanks(Clay& Rock,Clay& Green,FRandomStream& G)
     }
 }
 
+// Low, scalloped deposits of gravel. Sink both ends into the bed and
+// darken the lip where it meets the pool. Keep a gap for the reed boat.
+void GravelBar(Clay& Rock,double X,double Radius,double Depth)
+{
+    V Last[4];
+    for(int I=-9;I<=9;++I){
+        const double T=I/9.,U=X+Radius*T;
+        double Swell=(1.-T*T)*(.83+.17*FMath::Sin(.081*U)+.084*FMath::Sin(.19*U));
+        double Lip=Depth*Swell;
+        auto At=[&](double Offset,double Rise){
+            return Valley::At({U,Bank(U)+Offset},Rise);
+        };
+        V Row[]={At(-63,-4),At(-29,7*Swell-3),V(U,Bank(U)+Lip,WaterZ+6*Swell-3),At(Lip+9,-5)};
+        if(I>-9){
+            double Gain=.89+.15*FMath::Sin(.14*U);
+            for(int J=0;J<3;++J){
+                Color Silt=Surface(Dye(J==0?0x96815f:J==1?0x736049:0x473932,Gain),.7f);
+                Rock.Quad(Last[J],Row[J],Row[J+1],Last[J+1],Silt);
+            }
+        }
+        for(int J=0;J<4;++J)Last[J]=Row[J];
+    }
+}
+
 void Waterline(Clay& Rock,Clay& Green,FRandomStream& G)
 {
+    GravelBar(Rock,-14543,163,37);
+    GravelBar(Rock,-14065,114,23);
+    GravelBar(Rock,-13712,112,19);
+    GravelBar(Rock,-13428,144,31);
+    GravelBar(Rock,-13186,92,26);
     struct WillowSite {double X,Inland,Spread;};
     const WillowSite Trees[]={{-15820,106,166},{-14545,257,202},{-13234,217,193},
         {-14335,-167,185},{-14117,-303,146},{-13271,-142,167},{-13041,-214,196}};
     for(auto [X,Inland,Spread]:Trees){
         Point Tree(X,(Inland>0?Bank(X):FarBank(X))-Inland);
-        Roots(Rock,G,Tree,Spread,Inland>0?1:-1);
+        Roots(Rock,G,Tree,Spread,Inland);
         for(int I=-1;I<=1;++I){
             Point P=Tree+Point(I*114,Inland*.53);
             Outcrop(Rock,G,P,G.FRandRange(57,101),G.FRandRange(13,33),G.FRandRange(-23,23));

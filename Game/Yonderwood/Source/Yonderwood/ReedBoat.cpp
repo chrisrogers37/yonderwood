@@ -53,28 +53,23 @@ void Raft(Clay& M)
     M.Rod({-21,-10,7},{-21,10,7},1.42,1.36,Dye(0x96522d));
 }
 
-// A pocket-sized echo of the kingfisher on the well, looking downstream.
-void Passenger(Clay& M)
+// A few turns of spare line tucked around the aft thwart.
+void SpareLine(Clay& M)
 {
-    const Color Blue=Dye(0x175c84),Teal=Dye(0x24acc1),Ink=Dye(0x182433);
-    const Color Ivory=Dye(0xffefcc),Copper=Dye(0xf49031);
-    for(double S:{-1.,1.}){
-        M.Rod({-20,2*S,8},{-24,2*S,7},.9,.58,Copper);
-        M.Rod({-20,2*S,7},{-20,2*S,11},.73,.86,Copper);
+    V Prev=V::ZeroVector;
+    for(int I=0;I<=36;++I){
+        double T=I/36.,A=6*UE_PI*T;
+        V Next(-21+(5.6-3*T)*FMath::Cos(A),(7.-3*T)*FMath::Sin(A),8.79+.13*FMath::Sin(2*A));
+        if(I)M.Rod(Prev,Next,.52,.52,Cord,5);
+        Prev=Next;
     }
-    M.Egg({-16,0,11},{6,2.6,1.22},Blue,10,6,FRotator(-18,0,0));
-    M.Egg({-20,0,14},{5.4,4.5,6.2},Blue);
-    M.Egg({-22,0,14},{4.62,4.24,5.81},Copper);
-    M.Egg({-23,0,18},{3.63,4.4,2.65},Ivory);
-    M.Egg({-23,0,21},{5.33,4.98,4.33},Teal);
-    M.Rod({-26,0,21},{-37,0,20},1.83,.13,Ink,6);
-    for(double S:{-1.,1.}){
-        M.Egg({-19,3.7*S,14},{5.3,1.55,3.35},Blue,10,5,FRotator(-30,0,0));
-        M.Egg({-19,5*S,14},{3.8,.6,1.17},Teal,9,5,FRotator(-30,0,0));
-        M.Egg({-23,4.46*S,21},{4.21,.84,1.77},Ink);
-        M.Egg({-25,4.86*S,21},{1.29,.59,1.36},Copper);
-        M.Egg({-25,5.12*S,21},{.96,.55,1.04},Ink);
-        M.Egg({-25.37,5.65*S,21.32},V(.26),Ivory,6,4);
+    for(double Side:{-1.,1.}){
+        V Top(-21,Side*5.6,9.48);
+        M.Rod(Top-V(0,2.3,0),Top+V(0,2.3,0),.48,.48,Binding,5);
+        for(double Offset:{-2.3,2.3}){
+            V End=Top+V(0,Offset,0);
+            M.Rod(End,End-V(0,0,2.6),.48,.48,Binding,5);
+        }
     }
 }
 
@@ -115,8 +110,18 @@ void Sail(Clay& M,Clay& Cloth)
 
 void Mooring(Clay& M)
 {
-    M.Rod(Peg-V(0,0,24),Peg+V(0,0,5),4.25,3.7,Dye(0x73442a),10);
+    // Three stones bed the stake in the shallows clear of the paid-out line.
+    M.Egg(Peg+V(-5,-7,-14),{8.5,5,4.7},Dye(0x5c5344),8,4,FRotator(0,24,0));
+    M.Egg(Peg+V(7,-4,-14),{6,8,5.3},Dye(0x74624c),8,4,FRotator(0,-21,0));
+    M.Egg(Peg+V(1,6,-15),{5,4,4},Dye(0x47443a),8,4);
+    V Wet=Peg-V(0,0,9);
+    M.Rod(Peg-V(0,0,24),Wet,4.25,4.03,Dye(0x422d20),10);
+    M.Rod(Wet,Peg+V(0,0,5),4.03,3.7,Dye(0x73442a),10);
     M.Rod(Peg+V(0,0,5),Peg+V(0,0,5.5),3.7,3.2,Dye(0xd3a15a),10);
+    V End=Peg+V(0,0,5.5);
+    M.Rod(End-V(0,0,.22),End+V(0,0,.09),2.48,2.48,Dye(0x976739),10);
+    M.Rod(End+V(.24,.12,-.22),End+V(.24,.12,.18),1.97,1.97,Dye(0xc39558),10);
+    M.Rod(End+V(-3,0,.04),End+V(.6,-.5,.21),.22,.06,Dye(0x513723),5);
     for(int I=0;I<7;++I){
         V P=Peg-V(0,0,1.12*I);
         M.Rod(P,P+V(0,0,1),4.34,4.58,I%2?Cord:Dye(0xd99648),12);
@@ -165,7 +170,7 @@ void AWalker::ReedBoat()
     auto* Root=Land->GetOwner();
     Clay Hull,Cloth,Stake,Wake,Thread;
     Raft(Hull);
-    Passenger(Hull);
+    SpareLine(Hull);
     Sail(Hull,Cloth);
     auto* Boat=Hull.Mount(Root,Lit,Land);
     Parts.Add(HullName,Boat);

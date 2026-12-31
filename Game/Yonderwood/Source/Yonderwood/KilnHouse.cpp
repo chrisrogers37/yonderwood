@@ -171,7 +171,7 @@ struct PotteryYard
                 const double Depth=Wear.FRandRange(6,10);
                 const uint32 Hue=J>10?0x804c38:J%4?0xb46748:0x9f5031;
                 House.Box({X+Span*.5,-16+Depth*.5,Z},{Span-1.25,Depth,13.7},
-                          Surface(Dye(Hue,Wear.FRandRange(.73,1.18)),.6f));
+                          Surface(Dye(Hue,Wear.FRandRange(.73,1.18)),.4f));
                 X+=Span;
             }
         }
@@ -254,7 +254,7 @@ struct PotteryYard
             V A=Kiln+Up*(J*15-5),B=A+Up*15;
             double R=Radii[J],T=Radii[J+1];
             int N=FMath::Max(10,FMath::RoundToInt(R*.22));
-            House.Rod(A,B,R-3,T-3,Surface(Dye(0x594135),.5f),N*2);
+            House.Rod(A,B,R-3,T-3,Surface(Dye(0x594135),.4f),N*2);
             for(int I=0;I<N;++I){
                 double Angle=2*UE_PI*(I+.5*(J%2))/N;
                 double Half=UE_PI/N-.6/R;
@@ -263,7 +263,13 @@ struct PotteryYard
                 double Wear=Rand.FRandRange(-.6,1.3);
                 V P=A+L*(R+Wear)+Up*.5,Q=A+M*(R+Wear)+Up*.5;
                 V U=B+L*(T+Wear)-Up*.5,W=B+M*(T+Wear)-Up*.5;
-                auto Brick=Surface(Dye(J>27?0x684533:J%6?0xae5e3e:0x9b5434,Rand.FRandRange(.64,1.21)),.6f);
+                // Smoke leaving the firebox fans out up the shoulder. Keep
+                // the hot brick dry even where the roof tiles gather moss.
+                const double Drift=Angle-UE_PI*.5+.018*(J-8);
+                const double Plume=Ease(.79,.99,FMath::Cos(Drift))*Ease(5,8,J)*Ease(19,8,J);
+                const double Flue=Ease(22,31,J)*(.74+.16*FMath::Sin(3*Angle));
+                Color Fired=Dye(J%6?0xae5e3e:0x9b5434,Rand.FRandRange(.64,1.21));
+                Color Brick=Surface(FMath::Lerp(Fired,Soot,float(.81*Plume+Flue)),.4f);
                 House.Quad(P,Q,W,U,Brick);
                 House.Quad(P,U,U-L*7,P-L*7,Brick);
                 House.Quad(Q,Q-M*7,W-M*7,W,Brick);
@@ -289,32 +295,44 @@ struct PotteryYard
             for(int I=0;I<12;++I){
                 const double Yaw=I*30.+(J%2)*15.;
                 const FRotator Turn(0,Yaw,0);
-                const Color Brick=Surface(Dye(J==2?0x644337:I%3?0x925239:0xb97249),.6f);
+                const Color Brick=Surface(Dye(J==2?0x503934:I%3?0x854934:0xa46242),.4f);
                 House.Box(Base+Up*7+Turn.Vector()*(R-6),{12,R*.51,12.8},Brick,Turn);
             }
         }
         V Top=Kiln+Up*490;
-        House.Rod(Top,Top+Up*11,53,54,Surface(Dye(0x5a4037),.5f),24);
+        House.Rod(Top,Top+Up*11,53,54,Surface(Dye(0x483730),.4f),24);
         House.Rod(Top+Up*11,Top+Up*12,33,33,Soot,24);
 
         // Projecting stone firebox with a ring of wedge bricks over the coals.
         const V Mouth=Kiln+Front*151+Up*62;
-        House.Box(Mouth-V(0,27,9),{128,54,116},Surface(Dye(0x694437),.5f));
+        House.Box(Mouth-V(0,27,9),{128,54,116},Surface(Dye(0x694437),.4f));
         House.Box(Mouth+V(0,1,-20),{75,3,47},Soot);
         House.Rod(Mouth,Mouth+Front*3,37,37,Soot,24);
         for(double S:{-1.,1.})for(int I=0;I<3;++I)
-            House.Box(Mouth+V(S*50,0,-10-I*20.),{24,23,19},Surface(Dye(0x8e624e,Rand.FRandRange(.72,1.2)),.5f));
+            House.Box(Mouth+V(S*50,0,-10-I*20.),{24,23,19},Surface(Dye(0x8e624e,Rand.FRandRange(.72,1.2)),.4f));
         for(int I=0;I<11;++I){
             double A=(I+.5)*UE_PI/11;
             V Normal(FMath::Cos(A),0,FMath::Sin(A));
             V Tangent(-Normal.Z,0,Normal.X);
             V U=Mouth+Normal*37+Front*11,W=Mouth+Normal*62+Front*11;
-            Color Brick=Surface(Dye(I==5?0xd39b62:0xb3754e,Rand.FRandRange(.68,1.08)),.6f);
-            House.Quad(U-Tangent*5,U+Tangent*5,W+Tangent*8.5,W-Tangent*8.5,Brick);
-            House.Quad(U-Tangent*5,U-Front*24-Tangent*5,U-Front*24+Tangent*5,U+Tangent*5,Brick);
+            Color Brick=Surface(Dye(I==5?0xd39b62:0xb3754e,Rand.FRandRange(.68,1.08)),.4f);
+            // Uneven scorched arris under each wedge, deepest over the grate.
+            const double Burn=3.+7.*Normal.Z+(I%3);
+            const V Edge=U+Normal*Burn;
+            const V Half=Tangent*(5.+.14*Burn);
+            const Color Scorch=Surface(FMath::Lerp(Brick,Soot,.83f),.4f);
+            House.Quad(U-Tangent*5,U+Tangent*5,Edge+Half,Edge-Half,Scorch);
+            House.Quad(Edge-Half,Edge+Half,W+Tangent*8.5,W-Tangent*8.5,Brick);
+            House.Quad(U-Tangent*5,U-Front*24-Tangent*5,U-Front*24+Tangent*5,U+Tangent*5,Soot);
             House.Quad(W-Tangent*8.5,W+Tangent*8.5,W+Tangent*8.5-Front*24,W-Tangent*8.5-Front*24,Brick);
         }
-        House.Box(Mouth+V(0,4,-51),{143,42,17},Surface(Dye(0x644e45),.5f));
+        House.Box(Mouth+V(0,4,-51),{143,42,17},Surface(Dye(0x644e45),.4f));
+        // Ash gets pulled forwards under the rake. Leave the coals exposed.
+        for(int I=-3;I<=3;++I){
+            V P=Mouth+V(9.*I,5,-42.35);
+            House.Tri(P-Across*3,P+Across*3,P+Front*(14+I%4)+Across*2,
+                      Surface(Dye(I%2?0xb29c85:0x8d7866),.4f));
+        }
         for(int I=0;I<48;++I){
             V P=Mouth+V(Rand.FRandRange(-30,30),Rand.FRandRange(6,12),Rand.FRandRange(-39,-25));
             if(I%3)Light.Egg(P,{5,3,3},Dye(I%4?0xff6824:0xffac38,2.7),7,4);
@@ -337,8 +355,10 @@ struct PotteryYard
 
     // Turn the wall, lip and inner surface as one profile. A trailing line
     // of pale slip undulates around the shoulder of each glazed pitcher.
-    void Ware(V P,double R,double H,uint32 Hue,bool Pitcher)
+    enum class Form { Pitcher, Bowl, DryingBowl };
+    void Ware(V P,double R,double H,uint32 Hue,Form Shape)
     {
+        const bool Pitcher=Shape==Form::Pitcher,Raw=Shape==Form::DryingBowl;
         const Point Jug[]={{.54,0},{.6,.05},{.58,.1},{.9,.25},{1,.45},{.98,.52},
                            {.95,.59},{.83,.68},{.44,.8},{.4,.92},{.49,.97},{.49,1},
                            {.34,1},{.29,.91},{.35,.79},{.6,.68}};
@@ -346,16 +366,22 @@ struct PotteryYard
                             {.89,1},{.87,.93},{.73,.59},{.46,.3}};
         const Point* Profile=Pitcher?Jug:Bowl;
         int N=Pitcher?UE_ARRAY_COUNT(Jug):UE_ARRAY_COUNT(Bowl);
-        Color Glaze=Surface(Dye(Hue),.8f);
+        const Color Glaze=Surface(Dye(Hue),Raw?.4f:.8f);
+        const double Phase=P.X*.12;
         auto At=[&](int K,int I){
             double A=2*UE_PI*I/32;
-            double Lift=Pitcher&&(K==5||K==6)?.023*FMath::Sin(6*A):0;
-            return P+V(FMath::Cos(A)*R*Profile[K].X,FMath::Sin(A)*R*Profile[K].X,H*(Profile[K].Y+Lift));
+            double Lift=Pitcher&&(K==5||K==6)?.023*FMath::Sin(6*A+Phase):0;
+            const double Radius=R*Profile[K].X*(1.+.012*FMath::Cos(3*A+Phase));
+            return P+V(FMath::Cos(A)*Radius,FMath::Sin(A)*Radius,H*(Profile[K].Y+Lift));
         };
         for(int K=1;K<N;++K){
-            bool Band=Pitcher?(K==6||K==11):K==5;
-            for(int I=0;I<32;++I)
-                House.Quad(At(K-1,I),At(K-1,I+1),At(K,I+1),At(K,I),Band?Slip:Glaze);
+            const bool Band=Pitcher?(K==6||K==11):K==5&&!Raw;
+            // Leave the foot bare where it rested on the kiln shelf.
+            const Color Body=K<=2?Surface(Dye(0x995538),.4f):Band?Slip:Glaze;
+            for(int I=0;I<32;++I){
+                const float Heat=1.f+.14f*FMath::Sin(float(2*UE_PI*I/32+Phase));
+                House.Quad(At(K-1,I),At(K-1,I+1),At(K,I+1),At(K,I),Surface(Body*Heat,Body.A));
+            }
         }
         for(int I=0;I<32;++I)
             House.Tri(P+Up*(H*Profile[N-1].Y),At(N-1,I),At(N-1,I+1),Pitcher?Soot:Glaze);
@@ -376,39 +402,62 @@ struct PotteryYard
         }
     }
 
+    // Nail glaze trials to the lintel over their matching jugs. The bare
+    // strip at the top shows the colour of the body after firing.
+    void TestTile(V Nail,uint32 Hue,double Dip)
+    {
+        House.Box(Nail-Up*10,{14,3,29},Surface(Dye(0xb7623e),.4f));
+        House.Rod(Nail-Front*6,Nail+Front*2.5,1.3,1.5,Iron,7);
+        const V Edge=Nail+Front*1.6-Up*Dip,Bottom=Nail+Front*1.6-Up*24;
+        const V Half=Across*6.9;
+        const V Left=Bottom-Half+Up,Right=Bottom+Half+Up*3;
+        House.Quad(Edge-Half,Edge+Half-Up*2,Right,Left,Surface(Dye(Hue),.8f));
+        House.Quad(Left,Right,Bottom+Half,Bottom-Half,Surface(Dye(Hue,.54f),.8f));
+    }
+
     void DryingRack()
     {
         // Open-backed shelves under the loft. A few newly thrown, unglazed
         // bowls wait together on the lowest board.
         constexpr uint32 Teal=0x327a78,Honey=0xd18b35,Blue=0x3d566f,Red=0xbb6541;
         Beam({292,87,276},{577,87,276},17,20);
+        TestTile({369,98,276},Teal,4);
+        TestTile({434,98,276},Blue,7);
+        TestTile({501,98,276},Honey,5);
         for(double X:{315.,557.}){
             Beam({X,87,-4},{X,87,270},14,16);
             Beam({X,87,211},{X,7,287},12,13);
             Beam({X,87,266},{X,-6,266},16,17);
         }
+        // A lighter splint pins the split upright to the replacement shelf.
+        EasedBoard(House,{315,96,74},Up*43,Across*6,5,Dye(0xae8051));
+        for(double Z:{39.,82.,109.})
+            MedievalExterior::Peg(House,{315,98.5,Z},Front,1.65);
         for(double Z:{38.,104.,169.}){
             for(int J=0;J<3;++J)
-                EasedBoard(House,{436,17+J*24.,Z-3},Across*142,Front*11.9,6,Dye(0x855d3e));
+                EasedBoard(House,{436,17+J*24.,Z-3},Across*142,Front*11.9,6,
+                           Dye(Z==104&&J==2?0xb18456:0x855d3e));
             for(double X:{315.,557.}){
                 Beam({X,83,Z-11},{X,-4,Z-11},11,10);
                 House.Rod({X,94,Z-11},{X,97,Z-11},2.1,1.8,Iron);
             }
         }
         for(int I=0;I<5;++I){
-            Ware({347+I*44.,45,38},18,16,Red,false);
-            Ware({347+I*44.,45,45},18,16,Red,false);
+            const V Foot(347+I*44.,42+I%3*3.,38);
+            const double Radius=18+(I%3-1)*1.25;
+            Ware(Foot,Radius,16,Red,Form::DryingBowl);
+            if(I!=3)Ware(Foot+Up*7,Radius,16,I%2?0xc47c55:0xac5d3b,Form::DryingBowl);
         }
-        Ware({354,44,104},20,49,Honey,true);
-        Ware({412,51,104},17,38,Teal,true);
-        Ware({470,48,104},24,22,Blue,false);
-        Ware({521,48,104},15,31,Honey,true);
-        Ware({364,54,169},26,65,Teal,true);
-        Ware({436,46,169},20,42,Blue,true);
-        Ware({501,45,169},24,52,Honey,true);
-        Ware({350,143,0},40,87,Teal,true);
-        Ware({452,153,0},31,68,Honey,true);
-        Ware({530,129,0},23,32,Red,false);
+        Ware({354,44,104},20,49,Honey,Form::Pitcher);
+        Ware({412,51,104},17,38,Teal,Form::Pitcher);
+        Ware({470,48,104},24,22,Blue,Form::Bowl);
+        Ware({521,48,104},15,31,Honey,Form::Pitcher);
+        Ware({364,54,169},26,65,Teal,Form::Pitcher);
+        Ware({436,46,169},20,42,Blue,Form::Pitcher);
+        Ware({501,45,169},24,52,Honey,Form::Pitcher);
+        Ware({350,143,0},40,87,Teal,Form::Pitcher);
+        Ware({452,153,0},31,68,Honey,Form::Pitcher);
+        Ware({530,129,0},23,32,Red,Form::Bowl);
         // A crock of long dipping brushes, with copper ferrules.
         for(int I=0;I<9;++I){
             V A(530,129,15),B=A+V(Rand.FRandRange(-28,28),Rand.FRandRange(-21,21),Rand.FRandRange(44,74));

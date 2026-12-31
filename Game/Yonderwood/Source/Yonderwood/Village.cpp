@@ -1,5 +1,6 @@
 #include "Evening.h"
 #include "Woodwork.h"
+#include "VillageSound.h"
 #include "ValleyAir.h"
 #include "MedievalExterior.h"
 #include "Components/PointLightComponent.h"
@@ -20,7 +21,7 @@ const Color Brass=Surface(Dye(0xca964c),.8f);
 const Color Hemp=Surface(Dye(0xc3975c),.8f);
 const Color Worn=Surface(Dye(0x827567),.8f);
 const V Curb(120,-74,0);
-constexpr double DrumHeight=159, CoilRadius=11.5, BailHeight=50;
+constexpr double DrumHeight=159, CoilRadius=Farm::Windlass::Radius, BailHeight=50;
 const FName Drips[]={TEXT("WellDropA"),TEXT("WellDropB"),TEXT("WellDropC"),TEXT("WellDropD")};
 const FName Chimneys[]={TEXT("BreadSmoke"),TEXT("LinenSmoke")};
 
@@ -93,15 +94,21 @@ void Plume(UProceduralMeshComponent* Mesh,V Viewer,double Time,double Phase)
 void Windlass(Clay& M)
 {
     M.Joinery=true;
-    M.Rod(-X*113,X*113,10,10,Dye(0x86522c),20);
+    M.Rod(-X*113,X*113,10,10,Dye(0x774829),20);
     for(double S:{-1.,1.}){
         V End=X*S;
+        // Bright lips where the collars rub, and a single oak key that
+        // turns with the shaft. Leave the bearings and rope lead clear.
+        M.Rod(End*65,End*69,11,11.2,Dye(0xb47e48),20);
         for(double D:{69.,79.,104.})
             M.Rod(End*D,End*(D+3),11.2,11.2,Iron,20);
+        M.Rod(End*72,End*73,11.2,10.4,Worn,20);
+        EasedBoard(M,End*60+Y*10.1,End*6,Z*2.4,3.4,Dye(0xc49056));
+        MedievalExterior::Peg(M,End*60+Y*11.8,Y,1.6);
         for(int I=0;I<8;++I){
             V Out=FRotator(0,0,45*I).RotateVector(Z);
             M.Egg(End*70.5+Out*11,V(1),Worn,6,4);
-            M.Rod(End*16+Out*9.9,End*53+Out*9.9,.12,.45,Dark,5);
+            M.Rod(End*(S<0?33:6)+Out*9.9,End*(46+I*2)+Out*9.9,.12,.35,Dark,5);
         }
     }
     // Hemp in the worn centre channel. A darker strand follows the twist.
@@ -120,8 +127,11 @@ void Windlass(Clay& M)
     M.Rod(Hub,Pin,4.5,3,Iron);
     M.Rod(Hub+X*4-Z*6,Pin+X*2.8+Z*4,.6,.4,Worn);
     M.Rod(Pin-X*4,Pin+X*6,5.3,5,Iron,12);
-    M.Rod(Pin+X*6,Pin+X*24,3.9,3.6,Dye(0x9e5a29),14);
-    M.Rod(Pin+X*10,Pin+X*21,3.96,3.83,Dye(0xc58a4c),14);
+    // Turned grip, rubbed pale between the two shoulders.
+    M.Rod(Pin+X*6,Pin+X*8,4.1,4,Brass,14);
+    M.Rod(Pin+X*8,Pin+X*11,4,3.65,Dye(0x96532b),14);
+    M.Rod(Pin+X*11,Pin+X*20,3.65,3.78,Dye(0xd29c5e),14);
+    M.Rod(Pin+X*20,Pin+X*23,3.78,4.2,Dye(0x995b30),14);
     M.Rod(Pin+X*23,Pin+X*26,4.6,4,Brass,14);
     M.Rod(Pin+X*26,Pin+X*27,2,1.8,Iron,6);
 }
@@ -358,10 +368,15 @@ struct Street
             FVector2D UV(D+Wall.X+.6*Wall.Y,H+Wall.Z);
             double Patch=FMath::PerlinNoise2D(UV*.015);
             double Washout=FMath::PerlinNoise2D(UV*FVector2D(.048,.018));
-            double Damp=Pointed?0:1.-Ease(72,133+38*Patch,H);
-            double Tone=1.+.26*Patch+.12*Washout-.35*Damp-.22*(1.-Ease(0,48,Edge));
+            // Cool mineral stains creep up from the stone plinth. Rain
+            // runs in narrow channels below the wall plate.
+            double Run=FMath::PerlinNoise2D(UV*FVector2D(.031,.003));
+            double Damp=Pointed?0:1.-Ease(72,148+43*Patch+28*Run,H);
+            double Rain=Pointed?0:Ease(Height-112,Height,H)*FMath::Max(0.,.42+Run);
+            double Tone=1.+.3*Patch+.14*Washout-.22*(1.-Ease(0,48,Edge))-.36*Rain;
+            Color Lime=FMath::Lerp(Dye(Wash,Tone),Dye(0x846e50,Tone),float(.65*Damp));
             V P=Wall+U*D+Z*H+N*(.65*Patch+.24*Washout);
-            int K=Craft.Add(P,N,Surface(Dye(Wash,Tone),.4f));
+            int K=Craft.Add(P,N,Surface(Lime,.4f));
             if(!I||!J)continue;
             Craft.Face(K-Cols-2,K-Cols-1,K);
             if(!Pointed||J<Rows)Craft.Face(K-Cols-2,K,K-1);
@@ -620,7 +635,7 @@ struct Street
         V Peak=P+Z*(Eaves+Run*.76);
         Roof(Peak,Along,Across,Length+50,Run+57,(Run+57)*.76,
              Shop?Color(.74,1.54,1.75):Gable?Color(.34,1.29,3.13):Color(.4,1.61,3.46),Paint);
-        // Leave a clear skyline behind the kingfisher on the well.
+        // Leave a clear skyline behind the well sign.
         V Stack=Gable?Peak+Along*(Length*(Shop?-.56:.5))+Across*67:Peak-X*(Length*.70)-Y*96-Z*33;
         Craft.Box(Stack-Z*39,{78,72,240},Ashlar);
         for(double H:{23.,65.,81.})Craft.Box(Stack+Z*H,{88,82,10},Surface(Dye(0x897868),.5f));
@@ -727,9 +742,24 @@ struct Street
             }
         }
         for(double H:{13.,78.,229.})Beam(Front-Y*(Span+13)+Z*H,Front+Y*(Span+13)+Z*H,12);
-        for(int I=-10;I<=10;++I)
-            EasedBoard(Craft,Front+Y*(Span*I/11.)+Z*46,Z*33,Y*(Span/22.-.16),5,
-                       Dye(Paint,G.FRandRange(.74,1.16)));
+        // Feet have rubbed through the paint at the centre of each stall.
+        // A replacement board still shows bare wood.
+        for(int I=-10;I<=10;++I){
+            V Mid=Front+Y*(Span*I/11.)+Z*46;
+            double Rub=1.-Ease(0,7,FMath::Abs(I));
+            Color Stain=Dye(Paint,G.FRandRange(.74,1.16));
+            if(I==(Baker?-6:7))Stain=Dye(0x976333);
+            int First=Craft.Colors.Num();
+            EasedBoard(Craft,Mid,Z*33,Y*(Span/22.-.16),5,Stain);
+            for(int K=First;K<Craft.Colors.Num();++K){
+                Color& C=Craft.Colors[K];
+                if(Craft.Points[K].Z<Mid.Z)C=Surface(FMath::Lerp(C,Dye(0x85593b),float(.82*Rub)),C.A);
+            }
+        }
+        V Lip=Front+Out*11+Z*84.7;
+        EasedBoard(Craft,Lip,Y*(Span-7),Z*4,5,Dye(0x8d5936));
+        EasedBoard(Craft,Lip+Out*2+Z*2,Y*(Span*.58),Z*1.3,2,Dye(0xc19157));
+        for(double S:{-1.,1.})MedievalExterior::Peg(Craft,Lip+Y*((Span-13)*S)+Out*2.5,Out,2);
         for(int I=0;I<7;++I){
             const Color Board=Dye(0xa17446,G.FRandRange(.8,1.15));
             // The baker stands behind a shallower top. Keep the same random
@@ -823,21 +853,43 @@ struct Street
 
     void Well(V Base)
     {
-        // Individual radial blocks with an open curb and a dark water surface.
+        // Recessed mortar fills the gaps between the radial blocks without
+        // capping the open shaft. The inner wall stays dark below the coping.
         Craft.Rod(Base,Base+Z*7,78,78,Surface(Dye(0x223438),.8f),32);
+        const Color Mortar=Surface(Dye(0x51493c),.5f);
+        for(int I=0;I<16;++I){
+            const V U=FRotator(0,22.5*I,0).Vector(),W=FRotator(0,22.5*(I+1),0).Vector();
+            V L=Base+U*94,R=Base+W*94,Top=Z*87;
+            Craft.Quad(L,R,R+Top,L+Top,Mortar);
+            Craft.Quad(L+Top,R+Top,Base+W*75+Top,Base+U*75+Top,Mortar);
+        }
         for(int J=0;J<5;++J)for(int I=0;I<16;++I){
             double A=(I+.5*(J%2))*UE_PI/8;
             V U(FMath::Cos(A-.191),FMath::Sin(A-.191),0);
             V W(FMath::Cos(A+.191),FMath::Sin(A+.191),0);
             double R=J==4?107:G.FRandRange(97,102);
-            V P=Base+Z*(19*J-3),Rise=Z*18.7;
+            V P=Base+Z*(19*J-3);
             V L=P+U*R,B=P+W*R,C=P+W*71,D=P+U*71;
-            Color Stone=Surface(Dye(J==4?0xb29f84:0x897c67,G.FRandRange(.66,1.22)),.5f);
-            Craft.Quad(L,B,B+Rise,L+Rise,Stone);
-            Craft.Quad(C,D,D+Rise,C+Rise,Stone);
-            Craft.Quad(D,L,L+Rise,D+Rise,Stone);
-            Craft.Quad(B,C,C+Rise,B+Rise,Stone);
-            Craft.Quad(L+Rise,B+Rise,C+Rise,D+Rise,Stone);
+            // Lower, rounder edges on the two faces used to rest a pail.
+            double Wear=J==4?Ease(.59,1.,FMath::Abs(FMath::Sin(A))):0;
+            double Bevel=1.1+.42*FMath::Sin(I*17+J*3.)+2.4*Wear;
+            V Rise=Z*(18.7-1.3*Wear);
+            Color Stone=Surface(Dye(J==4?0xbca88c:J<2?0x786f5c:0x958976,G.FRandRange(.66,1.22)),.5f);
+            const V Rim[]={L,B,C,D};
+            V Face[4];
+            for(int K=0;K<4;++K){
+                V Along=(Rim[(K+1)%4]-Rim[K]).GetSafeNormal();
+                V Back=(Rim[(K+3)%4]-Rim[K]).GetSafeNormal();
+                Face[K]=Rim[K]+Rise+(Along+Back)*Bevel;
+            }
+            for(int K=0;K<4;++K){
+                int Next=(K+1)%4;
+                V Low=Rim[K],High=Rim[Next],Wall=Rise-Z*Bevel;
+                float Shade=K==0?1.f:K==2?.47f:.72f;
+                Craft.Quad(Low,High,High+Wall,Low+Wall,Surface(Stone*Shade,.5f));
+                Craft.Quad(Low+Wall,High+Wall,Face[Next],Face[K],Surface(Stone*(Shade+.14f),.5f));
+            }
+            Craft.Quad(Face[0],Face[1],Face[2],Face[3],Surface(Stone*float(1.+.22*Wear),.5f));
         }
         for(int I=-3;I<=3;++I)
             Block(Base+Y*(I*30),2*FMath::Sqrt(Sq(106)-Sq(30.*I)),30);
@@ -847,6 +899,14 @@ struct Street
             V Post=Base+X*(S*92);
             Beam(Post+Z*86,Post+Z*316,17);
             Beam(Post+Z*263,Post-X*(S*50)+Z*315,11);
+            // Forged shoes keep the wet stone off the end grain.
+            Craft.Box(Post+Z*93,{23,23,5},Iron);
+            Craft.Box(Post+Z*110,{20,20,32},Surface(Dye(0x504137),.8f));
+            for(double T:{-1.,1.}){
+                V Foot=Post+Y*(T*10)+Z*98;
+                MedievalExterior::Strap(Craft,Foot,Y*T,Z,28,11);
+                MedievalExterior::Peg(Craft,Post+Y*(T*9)+Z*268,Y*T,3);
+            }
             V Hub=Post+Z*DrumHeight;
             Craft.Box(Hub,{21,23,47},Iron);
             Craft.Rod(Hub-X*11,Hub+X*11,13.7,13.7,Iron,20);
@@ -907,9 +967,16 @@ struct Street
     void Flag(V A,V B,V C,V D,uint32 Tint)
     {
         V Centre=(A+B+C+D)*.25;
+        // Pale, flattened crowns follow the foot traffic around the well.
+        // The stones nearest the curb are darker where buckets spill.
+        V Offset=Centre-Curb;
+        double Distance=Offset.Size2D();
+        double Spill=(1.-Ease(124,188,Distance))*Ease(30,108,FMath::Abs(Offset.Y));
+        double Tread=1.-Ease(25,106,FMath::Abs(Distance-207));
         Color Face=Surface(Dye(Tint,G.FRandRange(.8,1.14)),.5f);
+        Face=Surface(FMath::Lerp(Face,Dye(0x625849),float(.76*Spill)),.5f);
         Color Edge=Surface(Face*.69f,.5f);
-        V Lift=Z*G.FRandRange(1.9,3.1);
+        V Lift=Z*(G.FRandRange(1.9,3.1)-.52*Tread);
         V Corners[]={A,B,C,D};
         V Rim[8];
         for(int K=0;K<4;++K){
@@ -920,9 +987,13 @@ struct Street
             }
         }
         Craft.Quad(A+Z*.65,B+Z*.65,C+Z*.65,D+Z*.65,Surface(Dye(0x615748),.5f));
+        V Crown=Centre+Lift+Z*(.65-.5*Tread);
+        Color Polish=Surface(Face*float(1.+.42*Tread),.5f);
         for(int K=0;K<8;++K){
             V L=Rim[K],R=Rim[(K+1)%8];
-            Craft.Tri(Centre+Lift+Z*.65,L,R,Face);
+            int Tip=Craft.Colors.Num();
+            Craft.Tri(Crown,L,R,Face);
+            Craft.Colors[Tip]=Polish;
             Craft.Quad(L,L-Lift,R-Lift,R,Edge);
         }
     }
@@ -1041,7 +1112,7 @@ void AWalker::Village()
     }
 
     Clay Crank,Pail,Line,Drop,Splash;
-    Windlass(Crank);
+    VillageStreet::Windlass(Crank);
     Bucket(Pail);
     Line.Rod(V::ZeroVector,-Z,1.63,1.63,Hemp,10);
     const V Axis=Green+Curb+Z*DrumHeight;
@@ -1082,9 +1153,9 @@ void AWalker::ShowWell()
 {
     using namespace VillageStreet;
     const double Age=Day.Road.WellAge;
-    const double Lift=Ease(.2,1.55,Age)-Ease(2.45,3.65,Age);
+    const double Lift=Farm::Windlass::Lift(Age);
     // The lead falls off the near tangent. Each turn takes up one circumference.
-    constexpr double TravelPerDraw=2.5*UE_PI*CoilRadius;
+    constexpr double TravelPerDraw=Farm::Windlass::Travel;
     const V PoolPoint=Green+Curb+Y*CoilRadius+Z*7;
     const V Bottom=PoolPoint+Z*(TravelPerDraw*Lift);
     Parts.FindChecked(TEXT("TownCrank"))->SetRelativeRotation(FRotator(0,0,-450*Lift));
@@ -1093,10 +1164,11 @@ void AWalker::ShowWell()
     Parts.FindChecked(TEXT("TownPail"))->SetRelativeLocationAndRotation(Bottom,FRotator(0,Twist,0));
 
     // A few beads break away from the wet lip and fall independently of the pail.
+    static_assert(UE_ARRAY_COUNT(Drips)==Farm::Windlass::Beads);
     for(int I=0;I<UE_ARRAY_COUNT(Drips);++I){
         auto Drop=Parts.FindChecked(Drips[I]);
-        double Start=1.15+.31*I,T=Age-Start;
-        double Height=TravelPerDraw*Ease(.2,1.55,Start)+27-490*T*T;
+        const double T=Age-Farm::Windlass::DropStart(I);
+        const double Height=Farm::Windlass::DropHeight(I,Age);
         bool Falling=T>=0&&Height>0;
         Drop->SetVisibility(Falling);
         if(Falling){
@@ -1104,9 +1176,9 @@ void AWalker::ShowWell()
             Drop->SetRelativeLocation(PoolPoint+Out*(21.6+11*T)+Z*Height);
         }
     }
-    double Since=Age-3.65;
+    const double Since=Age-Farm::Windlass::Splash;
     auto Splash=Parts.FindChecked(TEXT("WellSplash"));
-    bool Visible=Age>=3.65&&Age<4.3;
+    const bool Visible=Since>=0.&&Age<4.3;
     Splash->SetVisibility(Visible);
     if(Visible){
         double Width=1+Since*1.5;

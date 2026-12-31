@@ -13,6 +13,24 @@ const Color Green=Surface(Dye(0x25645e),.8f);
 constexpr double Arm=37,Drop=34,Width=118,Depth=64;
 const FName BeamKey(TEXT("OrchardBeam")),ApplesKey(TEXT("ApplePan")),WeightKey(TEXT("WeightPan"));
 
+// The two smaller weights rest on the far side from the player's reach.
+// A polished edge and a ring in the wood show where each one goes.
+void SpareWeight(Clay& M,V Foot,double R)
+{
+    const Color Patina=Surface(Dye(0x695036),.8f);
+    V P=Foot+Z*.06;
+    for(int I=0;I<18;++I){
+        V U=FRotator(0,20.*I,0).Vector(),W=FRotator(0,20.*I+20,0).Vector();
+        M.Quad(P+U*R,P+U*(R+.6),P+W*(R+.6),P+W*R,
+               Lumber(Dye(I%5?0x704324:0x976437),X));
+    }
+    V Shoulder=Foot+Z*R;
+    M.Rod(Foot,Shoulder,R,.78*R,Patina,12);
+    M.Rod(Shoulder,Shoulder+Z*.6,.78*R,.72*R,Brass,12);
+    M.Rod(Shoulder+Z*.6,Shoulder+Z*2,.26*R,.35*R,Bronze,8);
+    M.Rod(Shoulder+Z*2,Shoulder+Z*3,.45*R,.37*R,Rubbed,10);
+}
+
 void Counter(Clay& M,FRandomStream& G)
 {
     // Local zero is the top of a pan at rest. Match the neighbouring trestle.
@@ -32,6 +50,9 @@ void Counter(Clay& M,FRandomStream& G)
     EasedBoard(M,{0,0,-91},X*53,Z*5,7,Dye(0x895330));
     for(int I=0;I<4;++I)
         EasedBoard(M,{0,16.*I-24,-33},X*(Width/2),Y*7.9,6,Dye(0xad7446,G.FRandRange(.78,1.16)));
+
+    SpareWeight(M,{-39,23,-30},5.2);
+    SpareWeight(M,{-28,24,-30},3.8);
 
     // Knife slips on the cutting end and a tally nicked through the paint.
     for(int I=0;I<13;++I){
@@ -95,17 +116,13 @@ void Beam(Clay& M)
     M.Egg(Y*2.7,{2.4,1,2.4},Rubbed,12,6);
     M.Rod(Y*1.4,Y*1.4-Z*15,1.06,.12,Rubbed);
 
-    // The well's kingfisher in miniature nods towards the fruit as it dips.
-    M.Egg({-.9,0,8},{4.2,2.25,2.95},Dye(0x166285),12,7,FRotator(42,0,0));
-    M.Egg({.3,.15,7.5},{2.45,2.26,2.7},Dye(0xe99539));
-    M.Egg({1,0,11.3},{2.8,2.5,2.36},Dye(0x239eab));
-    M.Rod({3,0,11.2},{8,0,10.5},.86,.07,Iron);
-    M.Rod({-2,0,7},{-7,0,5},1.1,.58,Dye(0x166285));
-    for(double S:{-1.,1.}){
-        M.Egg({-1.8,2*S,8},{3.2,.63,1.4},Dye(0x20738b),10,5,FRotator(30,0,0));
-        M.Egg({1.85,2.24*S,11.4},V(.6),Iron);
-        M.Egg({2.06,2.7*S,11.58},V(.18),Rubbed,6,4);
-    }
+    // A forged lifting ring turns with the balance. Wear is brightest
+    // at the crown where a hook would carry it.
+    M.Rod(Z*4,Z*6,2.6,2,Bronze,12);
+    M.Rod(Z*5.7,Z*6.5,2.4,2.2,Brass,12);
+    auto Ring=[](int I){return Z*10+FRotator(22.5*I,0,0).Vector()*4.25;};
+    for(int I=0;I<16;++I)
+        M.Rod(Ring(I),Ring(I+1),.85,.85,I>=2&&I<6?Rubbed:Brass,7);
 }
 
 void Pan(Clay& M)
@@ -141,22 +158,26 @@ void Pan(Clay& M)
     }
 }
 
-void Fruit(Clay& M,V P,uint32 Skin,double Turn)
+void Fruit(Clay& M,V P,uint32 Skin,double Turn,double Radius,double Height)
 {
     // Round shoulders with a hollow at the stalk. Streak the skin in
     // different directions so the apples don't look turned on a lathe.
     int First=M.Points.Num();
-    M.Egg(P,{4.85,4.85,4.6},Dye(Skin),20,12);
+    M.Egg(P,{Radius,Radius,Height},Dye(Skin),20,12);
     for(int I=First;I<M.Points.Num();++I){
         V& Vertex=M.Points[I];
         V D=Vertex-P;
-        double A=FMath::Atan2(D.Y,D.X)+Turn,H=D.Z/4.6;
+        double A=FMath::Atan2(D.Y,D.X)+Turn,H=D.Z/Height;
         double WidthFactor=1+.13*H+.028*FMath::Cos(A*5);
         Vertex=P+V(D.X*WidthFactor,D.Y*WidthFactor,D.Z-1.3*Ease(.84,1,H));
-        M.Colors[I]=Dye(Skin,.88+.19*H+.18*FMath::Cos(A)+.06*FMath::Cos(8*A));
+        // One cheek ripens first. Fade the streaks before they meet at the poles.
+        double Band=1-H*H;
+        float Blush=float(Band*Ease(.23,.96,FMath::Cos(A)+.13*FMath::Cos(8*A)));
+        Color Peel=FMath::Lerp(Dye(Skin),Dye(0xb3311d),Blush*.72f);
+        M.Colors[I]=Surface(Peel*float(.88+.19*H+.06*Band*FMath::Cos(8*A)),1.f);
     }
     V Stem=P+Z*6.1+X*FMath::Cos(Turn);
-    M.Rod(P+Z*3,Stem,.39,.24,Dye(0x553422),6);
+    M.Rod(P+Z*2.65,Stem,.39,.24,Dye(0x553422),6);
 }
 
 void Weight(Clay& M)
@@ -186,10 +207,10 @@ void AWalker::FruitScales()
     Beam(Lever);
     Pan(Apples);
     Pan(Mass);
-    Fruit(Apples,{-5,3,-.39},0xc73c24,1.);
-    Fruit(Apples,{5,3,-.39},0xe8a739,3.);
-    Fruit(Apples,{0,-5.75,-.39},0x99ad42,5.);
-    Fruit(Apples,{0,0,6.8},0xd33a23,2.);
+    Fruit(Apples,{-5,3,-.39},0xda6234,1.,4.65,4.7);
+    Fruit(Apples,{5,3,-.39},0xe8a739,3.,5.05,4.55);
+    Fruit(Apples,{0,-5.75,-.39},0x99ad42,5.,4.8,4.65);
+    Fruit(Apples,{0,0,6.8},0xd33a23,2.,4.58,5.);
     Apples.Egg({-2.46,-.53,13.48},{2.45,1.13,.33},Dye(0x799331),9,4,FRotator(-20,15,0));
     Weight(Mass);
     Parts.Add(BeamKey,Lever.Mount(Root,Lit,Land))->SetRelativeLocation(ScaleSpot()+Z*Drop);

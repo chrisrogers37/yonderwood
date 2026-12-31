@@ -79,16 +79,28 @@ void AWalker::Present(float Dt)
             }
         }else if(D.StrokeLeft>0){
             StrokeSheep(Paused?0.:Dt);
+        }else if(D.Touch>0.&&D.Road.Last==Aim::Well&&D.Road.Gesture<.95){
+            // Approach from the player's side of the drum. Follow the
+            // rotating pin until the fingers open, then let the wheel run.
+            const double Age=D.Road.Gesture;
+            const auto& Shaft=Piece(TEXT("TownCrank"))->GetComponentTransform();
+            const FVector Pin=Shaft.TransformPosition({129.,0.,-37.});
+            const FVector Local=Cam.InverseTransformPosition(Pin);
+            if(Local.X>12.&&Age<.8){
+                // Preserve the line of sight at the edge of interaction range.
+                const FVector Contact=Local.GetClampedToMaxSize(67.);
+                const double Side=D.Road.FromPositiveY?-90.:90.;
+                const FQuat Wrist=Cam.GetRotation().Inverse()*FRotator(0.,Side,-90.).Quaternion();
+                const double Reach=Ease(0.,.2,Age)*(1.-Ease(.53,.8,Age));
+                const double Curl=Ease(.11,.24,Age)*(1.-Ease(.46,.65,Age));
+                const FVector At=Contact-Wrist.RotateVector({3.65,-3.1,0.});
+                Right={Grip::Handle,FMath::Lerp(FVector(36.,26.,-45.),At,Reach),
+                       Wrist.Rotator(),Curl,.56*Curl};
+            }
         }else if(Touch>.02||D.Reach>.07){
             bool Picking=Touch<=.02;
             double Progress=Picking?D.Reach:Touch;
             FVector Target=Picking?Valley::At(Map.Berry,88.):D.TouchPoint;
-            if(!Picking && D.Road.Last==Aim::Well && D.Road.Gesture<.86){
-                // Follow the actual moving grip in screen space from either
-                // side. Let go before the pin passes the top of the drum.
-                auto* Crank=Piece(TEXT("TownCrank"));
-                Target=Crank->GetComponentTransform().TransformPosition(FVector(129,0,-37));
-            }
             FVector Contact=Cam.InverseTransformPosition(Target).GetClampedToMaxSize(72.);
             // A quick turn mid-reach tucks the hand down rather than
             // swinging the sleeve across the camera.
@@ -122,10 +134,6 @@ void AWalker::Present(float Dt)
                     case Aim::Rustle: End+=FVector(0.,-3.,4.-9.*Pull);break;
                     case Aim::Chimes: End+=FVector(0.,11.-23.*Ease(.18,.51,Age),-4.);break;
                     case Aim::Scales: End+=FVector(-1.,1.,2.-9.*Pull);break;
-                    case Aim::Well:
-                        End+=FVector(-2.,-3.,-2.3);
-                        Progress=Ease(0.,.30,Age)*(1.-Ease(.53,.80,Age));
-                        break;
                     case Aim::Boat:
                         End+=FVector(11.*Ease(.1,.35,Age),-5.,-4.4);
                         Progress=FMath::Sin(UE_PI*Ease(0.,.58,Age));

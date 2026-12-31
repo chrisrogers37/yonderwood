@@ -14,11 +14,11 @@ struct Pendant
     uint32 Glaze;
 };
 const Pendant Bells[]={
-    {TEXT("RoadChimeOuter"),-44,5,0x217f83},
-    {TEXT("RoadChimeOchre"),-22,-2,0xdf8c31},
-    {TEXT("RoadChime"),0,-9,0x147878},
-    {TEXT("RoadChimeRed"),22,-3,0xbd5431},
-    {TEXT("RoadChimeTip"),44,3,0x279495}
+    {TEXT("RoadChimeOuter"),-44,5,0x52745d},
+    {TEXT("RoadChimeOchre"),-22,-2,0xd18b38},
+    {TEXT("RoadChime"),0,-9,0x246f70},
+    {TEXT("RoadChimeRed"),22,-3,0xab4d34},
+    {TEXT("RoadChimeTip"),44,3,0x6f844e}
 };
 
 V Bough(double X){return {X,0,54+.064*X};}
@@ -57,6 +57,15 @@ void ChimeStand(Clay& M,V Origin,Point Foot)
     Limb(Bough(-95),Bough(59),5.9,3.6);
     Limb(Bough(57),V(70,3,65),3.6,2.1);
     Limb(Knee+V(0,0,18),V(-90,-4,-21),4.3,3.2);
+    // Two turns of binding at each end of a split hazel splint. Stay
+    // below the fork and on the road face of the pole, clear of the bells.
+    const V Splint=Knee+V(0,-7.4,11);
+    const V Along=(Fork-Knee).GetSafeNormal();
+    M.Rod(Splint,Splint+Along*39,2.9,2.3,Lumber(Heart,Along),6);
+    for(double Height:{15.,16.5,42.,43.5}){
+        V P=Knee+Along*Height-V(0,1.5,0);
+        M.Rod(P,P+Along*1.35,9.25,9.1,Flax,14);
+    }
     for(int I=0;I<4;++I){
         double X=-78+I*1.8;
         M.Rod(Bough(X),Bough(X+1.7),6.6,6.6,Flax,14);
@@ -97,13 +106,13 @@ void ChimeStand(Clay& M,V Origin,Point Foot)
 // A wandering rim and a patch missed by the dip leave the red body showing.
 void SlipBell(Clay& M,int Index,double Length)
 {
-    const Color Teal=Dye(Bells[Index].Glaze),Red=Dye(0xb76439),Cream=Dye(0xffdc98);
-    const Color Ink=Dye(0x143c46),Cord=Dye(0xb1844f);
+    const Color Glaze=Dye(Bells[Index].Glaze),Red=Dye(0xb76439),Cream=Dye(0xf1cf95);
+    const Color Ink=Dye(0x263c38),Cord=Dye(0xa87d48);
     const V Lip=-ChimeUp*Length;
     struct Ring { double R,H; Color C; };
     const Ring Profile[]={
-        {0,19,Teal},{3,19,Teal},{5.9,17.6,Ink},{7.4,15.4,Teal},
-        {7.8,13.8,Cream},{7.8,6.3,Teal},{8.2,5.4,Cream},{8.9,3.1,Teal},
+        {0,19,Glaze},{3,19,Glaze},{5.9,17.6,Ink},{7.4,15.4,Glaze},
+        {7.8,13.8,Cream},{7.8,6.3,Glaze},{8.2,5.4,Cream},{8.9,3.1,Glaze},
         {9.65,2.1,Ink},{9.63,1,Cream},{9.25,0,Red},{8.48,.1,Red},
         {6.74,5.6,Red*.64f},{6.29,14,Red*.4f},{0,17,Red*.27f}
     };
@@ -117,7 +126,10 @@ void SlipBell(Clay& M,int Index,double Length)
         for(int K=1;K<UE_ARRAY_COUNT(Profile);++K){
             Ring A=Profile[K-1],B=Profile[K];
             V P=Rim(I,A),Q=Rim(I+1,A),R=Rim(I+1,B),S=Rim(I,B);
-            Color C=B.C*float(1+.055*FMath::Sin(.74*I+Index));
+            // A darker pool of glaze sits just above the turned lip.
+            const double Angle=I*UE_PI/16;
+            const double Run=K==8?.31*Ease(.15,1,FMath::Sin(3*Angle+Index)):0.;
+            Color C=B.C*float(1+.15*FMath::Sin(Angle+Index)-Run);
             if(A.R==0)M.Tri(P,S,R,C);
             else if(B.R==0)M.Tri(P,S,Q,C);
             else if(I==21+Index&&K==9){M.Tri(P,S,R,Red);M.Tri(P,R,Q,C);}
@@ -139,12 +151,12 @@ void SlipBell(Clay& M,int Index,double Length)
     M.Egg(Lip+ChimeUp*24,{1.65,1.65,1.5},Cream);
     M.Egg(Lip-ChimeUp*2,{3.1,3.1,3.85},Red,12,7);
     if(Index!=2){
-        M.Egg(Lip-ChimeUp*8,{1.8,1.8,3},Teal);
+        M.Egg(Lip-ChimeUp*8,{1.8,1.8,3},Glaze);
         return;
     }
     // One tiny fish hangs in place of a bead.
     const V Fish=Lip-ChimeUp*11;
-    M.Egg(Fish,{7,2.1,3.6},Teal,16,8);
+    M.Egg(Fish,{7,2.1,3.6},Glaze,16,8);
     M.Rod(Fish+V(-5,0,0),Fish+V(-10,0,0),.88,3.7,Ink,4);
     for(double Sign:{-1.,1.}){
         V Eye=Fish+V(4,Sign*1.71,.61);

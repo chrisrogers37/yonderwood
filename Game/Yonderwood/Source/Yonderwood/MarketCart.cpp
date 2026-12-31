@@ -22,12 +22,17 @@ void Wheel(Clay& M,double Side)
         V A=Hub+U*35,B=Hub+W*35,C=Hub+U*42,D=Hub+W*42;
         V Edge=Y*3.6;
         M.Quad(A-Edge,B-Edge,B+Edge,A+Edge,Ash);
-        M.Quad(C-Edge,C+Edge,D+Edge,D-Edge,Iron);
+        // Dried road mud catches on the tyre, leaving a rubbed track down the centre.
+        Color Mud=Surface(Dye(I%5?0x67513b:0x826341),.8f);
+        V Band=Y*1.95;
+        M.Quad(C-Edge,C-Band,D-Band,D-Edge,Mud);
+        M.Quad(C-Band,C+Band,D+Band,D-Band,Iron);
+        M.Quad(C+Band,C+Edge,D+Edge,D+Band,Mud);
         V L=A+U*5.6,R=B+W*5.6;
         M.Quad(A-Edge,L-Edge,R-Edge,B-Edge,Ash);
-        M.Quad(L-Edge,C-Edge,D-Edge,R-Edge,Iron);
+        M.Quad(L-Edge,C-Edge,D-Edge,R-Edge,I%4?Iron:Mud);
         M.Quad(A+Edge,B+Edge,R+Edge,L+Edge,Ash);
-        M.Quad(L+Edge,R+Edge,D+Edge,C+Edge,Iron);
+        M.Quad(L+Edge,R+Edge,D+Edge,C+Edge,I%4?Iron:Mud);
         if(I%3)continue;
         M.Rod(Hub+U*7,Hub+U*36,2.6,1.75,Oak);
         M.Rod(Hub+U*10,Hub+U*13,2.8,2.6,Green);
@@ -67,6 +72,17 @@ void Body(Clay& M)
             EasedBoard(M,{0,38*S,H},X*72,Z*5.5,4,Paint);
             EasedBoard(M,{70*S,0,H},Y*36,Z*5.5,4,Paint);
         }
+        // Loading the board and sheaf has scraped the paint back to oak.
+        // Keep the flour print clear on the near rail.
+        auto Scuff=[&](double At,double Length,double Depth){
+            V A(At,40.12*S,88.8),Along=X*S;
+            Color Raw=Lumber(Dye(0xc08b55),X);
+            M.Tri(A, A+Along*Length, A+Along*4-Z*Depth,Raw);
+            M.Tri(A-Z*3.2,A+Along*7-Z*2.9,A+Along*2-Z*3.7,Raw);
+        };
+        Scuff(-48,11,2.3);
+        Scuff(-34,13,1.2);
+        Scuff(51,9,1.8);
         for(double T:{-1.,1.}){
             V Post(64*T,43*S,73);
             EasedBoard(M,Post,Z*22,X*3.8,6,Oak);
@@ -77,7 +93,7 @@ void Body(Clay& M)
     }
 }
 
-void Sack(Clay& M,V Base,double Height,double Lean)
+void Sack(Clay& M,V Base,double Height,double Lean,uint32 Canvas,bool Mended=false)
 {
     // The mill's madder stripes follow the folds, even where a sack slumps.
     struct Ring {double H,R;};
@@ -95,10 +111,16 @@ void Sack(Clay& M,V Base,double Height,double Lean)
             Row[I]=Centre+V(20*R*FMath::Cos(A),17*R*FMath::Sin(A),2*Fold*Ease(.92,1,H));
         }
         bool Stripe=J==4||J==6||J==8;
-        Color Cloth=Dye(Stripe?0xaa4835:0xe7cfa1,J>13?.52:1.);
+        Color Cloth=Dye(Stripe?0x9b4535:Canvas,J>13?.52:.68+.32*Ease(.08,.63,H));
         if(J)for(int I=0;I<Count;++I){
             int K=(I+1)%Count;
-            M.Quad(Previous[I],Previous[K],Row[K],Row[I],Cloth);
+            // A scrap of unbleached linen sewn across a tear in the stripes.
+            bool Patch=Mended&&I>=22&&I<25&&J>=4&&J<=8;
+            M.Quad(Previous[I],Previous[K],Row[K],Row[I],Patch?Dye(0xb79869):Cloth);
+            if(!Patch||I==23)continue;
+            int Edge=I==22?I:K;
+            V Seam=(Previous[Edge]+Row[Edge])*.5-Y*.08;
+            M.Rod(Seam-X*.75,Seam+X*.75+Z*.35,.16,.14,Dye(0x603c29),5);
         }
         for(int I=0;I<Count;++I)Previous[I]=Row[I];
     }
@@ -140,6 +162,16 @@ void BakingBoard(Clay& Wood,Clay& Food)
     V Loaf(55,13,97);
     Color Crust=Dye(0xd68136),Score=Dye(0xffce84),Currant=Dye(0x3c2117);
     Food.Egg(Loaf,{9,20,7},Crust,16,9);
+    for(int I=First;I<Food.Points.Num();++I){
+        V D=Food.Points[I]-Loaf;
+        float Toast=float(Ease(0,7,D.Z)+.32*Ease(12,20,FMath::Abs(D.Y)));
+        Food.Colors[I]=FMath::Lerp(Dye(0xe9a352),Dye(0x913b17),FMath::Min(Toast,1.f));
+    }
+    // A few crust crumbs on the empty corner of the board.
+    for(int I=0;I<9;++I){
+        V P(64.+I%3,3.+(I*5)%14,92.76);
+        Food.Egg(P,{.42+.16*(I%3),.37,.32},I%3?Score:Crust,5,3);
+    }
     for(int I=-1;I<=1;++I)
         Food.Egg(Loaf+Y*(I*9)+Z*(6.5-I*I),{6,1.6,1.3},Score,9,5,FRotator(0,-21,0));
 
@@ -165,10 +197,10 @@ void AWalker::MarketCart()
     Clay Wood,Load;
     Body(Wood);
     Sheaf(Load);
-    Sack(Load,{-20,17,60},82,-5);
-    Sack(Load,{21,17,60},72,4);
-    Sack(Load,{-20,-17,60},61,5);
-    Sack(Load,{21,-17,60},68,-2);
+    Sack(Load,{-20,17,60},82,-5,0xc2a67b);
+    Sack(Load,{21,17,60},72,4,0xe1cd9f);
+    Sack(Load,{-20,-17,60},61,5,0xe6d5b5,true);
+    Sack(Load,{21,-17,60},68,-2,0xd5b587);
     Load.Finish(.1f);
     BakingBoard(Wood,Load);
     auto* LandOwner=Land->GetOwner();

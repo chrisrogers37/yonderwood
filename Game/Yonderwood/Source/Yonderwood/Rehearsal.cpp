@@ -351,6 +351,15 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
                 const FVector Bar(-355.-Side*18.,-2627.+4.75*G.Rung,41.+28.*G.Rung);
                 const FVector Pad=Part->GetComponentTransform().TransformPosition({3.65,-3.1*Side,0.});
                 State->SetNumberField(I?TEXT("right_rung_error"):TEXT("left_rung_error"),FVector::Distance(Bar,Pad));
+            }else if(Shown==Farm::Grip::Handle&&I==1&&Day.Road.Last==Farm::Aim::Well
+                     &&Day.Road.Gesture<.8&&Day.Touch>0.){
+                const auto& Shaft=Parts.FindChecked(TEXT("TownCrank"))->GetComponentTransform();
+                const auto& Cam=Eye->GetComponentTransform();
+                const FVector Pin=Cam.InverseTransformPosition(Shaft.TransformPosition({129.,0.,-37.}));
+                const FVector Pad=Part->GetRelativeTransform().TransformPosition({3.65,-3.1,0.});
+                // Compare rays. The view-model hand is closer than the world prop.
+                State->SetNumberField(TEXT("crank_aim_error"),
+                    FVector::Distance(Pin.GetSafeNormal(),Pad.GetSafeNormal()));
             }else if(Shown==Farm::Grip::Handle){
                 const auto* Pail=Parts.FindChecked(TEXT("HeldPail")).Get();
                 const FVector Rod=Pail->IsVisible()?Pail->GetRelativeTransform().TransformPosition({0,0,48}):
@@ -385,6 +394,10 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("chime_pitch"),Parts.FindChecked(TEXT("RoadChime"))->GetRelativeRotation().Pitch);
     State->SetNumberField(TEXT("scale_age"),Day.Road.ScaleAge);
     State->SetNumberField(TEXT("pan_z"),Parts.FindChecked(TEXT("ApplePan"))->GetComponentLocation().Z);
+    int FallingBeads=0;
+    for(const auto* Name:{TEXT("WellDropA"),TEXT("WellDropB"),TEXT("WellDropC"),TEXT("WellDropD")})
+        if(Parts.FindChecked(FName(Name))->IsVisible())++FallingBeads;
+    State->SetNumberField(TEXT("well_drops"),FallingBeads);
     State->SetNumberField(TEXT("well_age"),Day.Road.WellAge);
     State->SetNumberField(TEXT("pail_z"),Parts.FindChecked(TEXT("TownPail"))->GetComponentLocation().Z);
     State->SetBoolField(TEXT("well_splash"),Parts.FindChecked(TEXT("WellSplash"))->IsVisible());

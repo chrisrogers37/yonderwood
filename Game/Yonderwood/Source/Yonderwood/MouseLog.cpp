@@ -11,7 +11,7 @@ const V LogUp(0,0,1),LogFront(0,1,0);
 // X runs down the slope. Angle starts at the crown and increases toward the road.
 void HollowTimber(Clay& M,V Spot)
 {
-    const Color Bark=Dye(0x644431),Wood=Dye(0xb47a46),Dark=Dye(0x301d18);
+    const Color Bark=Dye(0x584436),Wood=Dye(0xa5794d),Dark=Dye(0x301d18);
     const double Slope=(Valley::Height(XY(Spot)+Point(94,0))-Valley::Height(XY(Spot)-Point(94,0)))/188;
     auto Axis=[&](double X){return V(X,0,Slope*X-40);};
     auto Shell=[&](double X,double Degrees,double R=40.){
@@ -43,13 +43,19 @@ void HollowTimber(Clay& M,V Spot)
                 M.Quad(Shell(S*94,L,Inner),Shell(S*94,R,Inner),Shell(S*94,R,Outer),Shell(S*94,L,Outer),Hue);
             };
             Band(36,40,Bark);
-            Band(34,36,Dye(0xdda46b));
+            Band(34,36,Dye(0xd5a972));
             Band(28,34,Wood);
             Band(27,28,Dye(0x77432a));
             Band(19,27,Wood*.74f);
             V P=Shell(S*94,L,19),Q=Shell(S*94,R,19),Depth(S*25,0,0);
             M.Quad(P,P-Depth,Q-Depth,Q,Dark);
             M.Tri(Axis(S*69),Q-Depth,P-Depth,Dye(0x1f1411));
+            // Drying cracks taper out from the hollow into the end grain.
+            if((I+(S<0?3:0))%7==1){
+                const V Offset(S*.28,0,0);
+                const V Tip=Shell(S*94,L,31+I%5)+Offset;
+                M.Tri(P+Offset,FMath::Lerp(P,Q,.43)+Offset,Tip,Dark);
+            }
         }
     }
 
@@ -80,7 +86,9 @@ void HollowTimber(Clay& M,V Spot)
         for(int I=0;I<36;++I){
             V P=Shell(Patch.X+G.FRandRange(-21,21),Patch.Y+G.FRandRange(-14,14));
             double R=G.FRandRange(3,8);
-            M.Egg(P,{R*1.4,R,R*.79},Surface(Dye(I%3?0x728237:0x515f2e,G.FRandRange(.61f,1.29f)),.5f),8,5);
+            // Low, damp cushions with a paler edge on the exposed crown.
+            const uint32 Moss=Patch.Y>48?0x48532b:I%3?0x687437:0x889052;
+            M.Egg(P,{R*1.4,R,R*.56},Surface(Dye(Moss,G.FRandRange(.61f,1.29f)),.5f),7,4);
         }
     }
     for(double S:{-1.,1.})for(int I=0;I<20;++I){
@@ -96,7 +104,8 @@ void HollowTimber(Clay& M,V Spot)
         V P=Shell(-80+I*10,52+I*13,42);
         double R=7+I%2*3;
         M.Egg(P,{R,R,2.1},Dye(0xf6d998),12,5);
-        M.Egg(P+LogUp*1.1,{R*.93,R*.94,2.6},Dye(I%2?0xb74f23:0xd37529),12,6);
+        M.Egg(P+LogUp*1.1,{R*.93,R*.94,2.6},Dye(I%2?0x984726:0xb46731),12,6);
+        M.Egg(P+LogUp*2.6,{R*.64,R*.68,1.5},Dye(0x70351e),10,4);
     }
     for(Point Nut:{Point(-22,8),Point(24,16),Point(32,7),Point(31,20)}){
         V P=Shell(Nut.X,Nut.Y,43);

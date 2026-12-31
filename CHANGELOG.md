@@ -1,5 +1,13 @@
 # Playtest notes
 
+## living-village-01 · The Living Village
+
+At the square, try the well from either side. Tip the apple scales, look for test tiles beside Martin’s kiln and follow the skiff sign to the water. Launch the reed boat and watch the thread draw it home.
+
+Scuffed stalls, patched linen and glaze samples tell you who works in Glenoran. The well handle turns in Cade’s hand. Each drop sounds as it hits the pool. A skiff sign and a coil of rope lead to the willows, where the live kingfisher dives.
+
+Windows needs a playtest. The near-side wrist can look sharply bent. Try the new signs from a distance and listen for the drops. The shops remain exteriors.
+
 ## living-homestead-02 · The Living Homestead
 
 Climb the ladder beside the blue bowls. Try the shutters, climb down and take the barn bucket to the garden well. Pour into either trough. Once the sheep settles, lift the blanket from the shelf.
