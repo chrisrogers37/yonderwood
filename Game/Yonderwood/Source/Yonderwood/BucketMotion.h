@@ -3,10 +3,11 @@
 
 namespace Farm
 {
-// Visual follow-through only. Inventory and troughs change at the instant
-// of use, even when the animation is interrupted by a new action or dawn.
+// Presentation follows the outing clock, including when a frame repeats
+// during pause. The outing owns the final change to the trough.
 struct BucketMotion
 {
+    static constexpr double FlowStart=.33, FlowEnd=.79, Flight=.12;
     enum class Action { None, Lift, Draw, Tip, Lower };
     Action Kind=Action::None;
     double Start=0.;
@@ -31,6 +32,18 @@ struct BucketMotion
     bool Active(double Now)const{return Now>=Start&&Now<Start+Duration();}
     bool Busy(double Now)const{return Home>=0&&Active(Now);}
 
+    static double Smooth(double Age,double From,double To)
+    {
+        const double T=std::clamp((Age-From)/(To-From),0.,1.);
+        return T*T*(3.-2.*T);
+    }
+
+    // The same volume leaves the lip one flight time before it lands.
+    double Fill(double Now)const
+    {
+        return Kind==Action::Tip?Smooth(Now-Start-Flight,FlowStart,FlowEnd):0.;
+    }
+
     // The camera stays free during a pour. Fade the stream
     // when the player backs away or lowers the lip below the trough.
     static double Reach(double Run,double Fall)
@@ -42,16 +55,16 @@ struct BucketMotion
     {
         double Lower=0., Dip=0., Lift=0., Tip=0., Stream=0.;
         double Water=0., Curl=1., Settle=0.;
+        double Support=0., Head=0., Tail=0.;
+        double HandleHeight()const{return 20.*Lift-35.*Lower;}
     };
     Frame At(double Now,bool Full)const
     {
         Frame F;
         F.Water=Full?1.:0.;
         if(!Active(Now))return F;
-        auto Ease=[Age=Now-Start](double From,double To){
-            double T=std::clamp((Age-From)/(To-From),0.,1.);
-            return T*T*(3.-2.*T);
-        };
+        const double Age=Now-Start;
+        auto Ease=[Age](double From,double To){return Smooth(Age,From,To);};
         switch(Kind){
         case Action::Lift:
             F.Lower=1.-Ease(.05,.46);
@@ -64,12 +77,19 @@ struct BucketMotion
             F.Settle=Ease(.54,.78)*(1.-Ease(.78,Duration()));
             break;
         case Action::Tip:
-            F.Lift=Ease(0.,.31)*(1.-Ease(.84,1.16));
+            // Get the free palm under the base before rotating the pins.
+            // Keep both hands there until the pail is almost upright.
+            F.Support=Ease(0.,.17)*(1.-Ease(1.07,1.22));
+            F.Lift=Ease(.05,.31)*(1.-Ease(FlowEnd+Flight,1.20));
             F.Tip=Ease(.17,.68)*(1.-Ease(.80,1.12));
-            F.Stream=Ease(.33,.43)*(1.-Ease(.70,.82));
-            F.Water=1.-Ease(.33,.80);
-            F.Lower=Ease(.93,Duration());
-            F.Curl=1.-Ease(1.11,Duration());
+            F.Head=std::clamp((Age-FlowStart)/Flight,0.,1.);
+            F.Tail=std::clamp((Age-FlowEnd)/Flight,0.,1.);
+            F.Stream=Ease(FlowStart,.43)*(1.-Ease(FlowEnd,FlowEnd+Flight));
+            F.Water=1.-Ease(FlowStart,FlowEnd);
+            // Start down as the lip clears. Spread the descent over the
+            // rest of the gesture so the empty bucket settles gently.
+            F.Lower=Ease(FlowEnd,Duration());
+            F.Curl=1.-Ease(1.14,Duration());
             break;
         case Action::Lower:
             F.Water=Loaded?1.:0.;

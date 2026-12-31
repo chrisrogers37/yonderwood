@@ -154,12 +154,20 @@ void AWalker::PoseSheep(float Dt)
     const double T=D.Time;
     Piece(TEXT("RackHay"))->SetVisibility(!Ewe.Fed&&Ewe.Holding!=Supply::Hay);
     Piece(TEXT("Fold"))->SetVisibility(!Ewe.Warm&&Ewe.Holding!=Supply::Blanket);
-    Piece(TEXT("Cover"))->SetVisibility(Ewe.Warm);
+    auto* Covering=Piece(TEXT("Cover"));
+    Covering->SetVisibility(Ewe.Warm);
+    const double Drape=Ease(0.,.45,D.Tuck);
+    Covering->SetRelativeLocation({0.,0.,Drape*8.});
+    Covering->SetRelativeScale3D({1.-.12*Drape,1.-.23*Drape,1.});
     Piece(TEXT("CarryHay"))->SetVisibility(Ewe.Holding==Supply::Hay&&D.Touch<=0);
-    Piece(TEXT("CarryWool"))->SetVisibility(Ewe.Holding==Supply::Blanket&&D.Touch<=0);
+    Piece(TEXT("CarryWool"))->SetVisibility(Ewe.Holding==Supply::Blanket&&D.Touch<.47&&D.Inspect<=0);
     const double Hand=D.Moving?FMath::Sin(D.Travel*.058)*.9:0;
     Piece(TEXT("CarryHay"))->SetRelativeLocationAndRotation({49,21,-17.5+Hand},FRotator(-26,18,0));
-    Piece(TEXT("CarryWool"))->SetRelativeLocationAndRotation({54,14,-17.+Hand},FRotator(0,-68,0));
+    const double Draw=Ease(.47,0.,D.Touch);
+    const double Sway=D.Moving?FMath::Sin(D.Travel*.058-.6):0.;
+    Piece(TEXT("CarryWool"))->SetRelativeLocationAndRotation(
+        {64.-11.*Draw,8.-8.*Draw+.6*Sway,-27.+11.*Draw+Hand*.62},
+        FRotator(-6.+4.*Draw,-77.-11.*Draw,2.*Sway));
 
     const double StrokeTime=2.8-D.Petting;
     const double Response=D.Withdrawing?Ease(0.,SheepStroke::Withdraw,D.StrokeLeft):1.;

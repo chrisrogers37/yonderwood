@@ -5,6 +5,13 @@
 #include "Materials/MaterialInstanceDynamic.h"
 using namespace Farm;
 
+namespace Farm
+{
+    // Shared with the drying shelves in HerbWorkshop.cpp.
+    void StoredHerbs(Clay& M,V Hook,V Front,int Bundle,double Scale);
+    void FoldedLinen(Clay& M,V Bottom,Color Linen,Color Stripe);
+}
+
 namespace
 {
 // The inner edge pulls towards the jamb at the tie. Let the cloth
@@ -429,7 +436,18 @@ void AWalker::Cottage()
     const V Up(0,0,1), East(1,0,0), Out(0,1,0);
     const Color Charcoal=Surface(Dye(0x312723),.5f);
     const Color CastIron=Surface(Dye(0x292624),.84f);
-    Solid({-12,-3392,306},{171,77,612},Charcoal);
+    // The wide hearth ends below the loft sill. Step the flue toward the
+    // east cheek, leaving the window and both shutter leaves clear.
+    Solid({-12,-3392,188},{171,77,376},Charcoal);
+    FRandomStream Flue(Map.Seed+1977);
+    for(int Course=0;Course<4;++Course){
+        const double Width=145.-Course*20.;
+        Frame.Box({69.-Width*.5,-3392,382.+Course*12.},{Width,77,12.2},
+                  Surface(Dye(Course%2?0x615046:0x746150),.5f));
+    }
+    Frame.Box({24,-3392,493},{84,77,140},Charcoal);
+    Rubble(Frame,Flue,{-18,-3354,424},East,Up,Out,84,138,9);
+    Rubble(Frame,Flue,{-18,-3430,424},Out,Up,-East,76,138,9);
     Rubble(Frame,Hearth,{-104,-3354,195},East,Up,Out,184,182,9);
     for(int Side:{-1,1}){
         double X=-6+Side*82.;
@@ -566,9 +584,8 @@ void AWalker::Cottage()
             V P(174+Pantry.FRandRange(-3,3),-2984+I*30,69.5+J*44);
             if(J==2&&I>0){
                 for(int K=0;K<3;++K){
-                    V Fold=P+V(.4*K,-4,3+K*6);
-                    Frame.Box(Fold,{27,29,5.9},Surface(K==1?Blue:Linen,.8f));
-                    Frame.Rod(Fold+V(-13,-14.5,0),Fold+V(-13,14.5,0),3,3,Surface(K==1?Blue:Linen,.8f));
+                    V Fold=P+V(.4*K-2.1,-4.+.5*K,5.94*K);
+                    FoldedLinen(Cloth,Fold,K==1?Blue:Linen,K==1?Linen:Blue);
                 }
                 continue;
             }
@@ -611,7 +628,9 @@ void AWalker::Cottage()
     Frame.Box({-211,-2574,229},{182,54,8},Wood());
     for(int J=0;J<5;++J){
         V P(-275+J*32,-2590,226);
-        Frame.Rod(P,P-V(0,0,35),2,8,Dye(J%2?0x69763b:0x536033));
+        Frame.Rod(P+Up,P-Up*2,.68,.93,CastIron,6);
+        // Match the old 37 cm of clearance for lifting a blue bowl.
+        StoredHerbs(Cloth,P-Up,-Out,J+9,.63);
     }
     // Table and chairs. Leave the aisle to the north seat open.
     const V Top(-60,-2750,Map.TableZ);
@@ -715,17 +734,13 @@ void AWalker::Cottage()
         Loose->SetVisibility(false);
         Parts.Add(Name,Loose);
     }
-    // The mixed bundles over the window stay still.
-    auto Bundle=[&](V P,int I){
-        Frame.Rod(P,P-V(0,0,10),.8,.8,Oak);
-        for(int J=0;J<17;++J){
-            V Tip=P+V(G.FRandRange(-10,10),G.FRandRange(-10,10),G.FRandRange(-51,-24));
-            Frame.Rod(P-V(0,0,9),Tip,.6,.2,Dye(0x737434),5);
-            Frame.Egg(Tip,{2.5,2.4,7},Dye(I%2?0x82699a:0x6d813b,G.FRandRange(.75,1.32)),6,4,FRotator(0,J*19,G.FRandRange(-25,25)));
-        }
-        Frame.Rod(P-V(0,0,13),P-V(0,0,9),3,3,Linen);
-    };
-    for(int J=0;J<4;++J)Bundle({-275.+J*38,-3376,250},J+1);
+    // The second drying rail rests on two brackets off the curtain pole.
+    Frame.Rod({-285,-3376,250},{-151,-3376,250},1.7,1.9,Oak,9);
+    for(double X:{-281.,-155.})
+        Frame.Rod({X,-3402,254},{X,-3376,250},1.2,1.2,CastIron,7);
+    for(int J=0;J<4;++J)StoredHerbs(Cloth,{-275.+J*38,-3376,250},Out,J+4,1.);
+    // Preserve the former five draws per stalk for the flowers and mantel.
+    for(int I=0;I<4*17*5;++I)G.FRand();
     // Glazed jug of field flowers and a few fallen petals on the mantel.
     auto Jug=[&](V P,Color Glaze){
         Frame.Egg(P+V(0,0,12),{10,10,14},Glaze,12,8);
@@ -963,7 +978,15 @@ void AWalker::Cottage()
         Plank({Hatch?20.:-81.,DY,339},{Hatch?484.:686.,19.95,10});
     }
     for(double DX:{-388.,-322.})Frame.Rod({DX,-2630,22},{DX,-2573,368},4,4,Oak);
-    for(int J=0;J<12;++J)Frame.Rod({-388,-2627.+J*4.75,41.+J*28},{-322,-2627.+J*4.75,41.+J*28},3,3,Cedar);
+    // The ends remain thick at the mortises. Two worn handholds
+    // have the same diameter as the grip around the pail handle.
+    for(int J=0;J<12;++J){
+        const V Centre(-355,-2627.+J*4.75,41.+J*28);
+        constexpr double Offset[]={-33.,-27.,-24.,-12.,-9.,9.,12.,24.,27.,33.};
+        constexpr double Radius[]={3.,3.,1.5,1.5,2.5,2.5,1.5,1.5,3.,3.};
+        for(int I=1;I<10;++I)Frame.Rod(Centre+East*Offset[I-1],Centre+East*Offset[I],
+            Radius[I-1],Radius[I],Radius[I]+Radius[I-1]<3.5?Dye(0xb07b46):Cedar);
+    }
     Map.Block({-355,-2598},69,65);
     QuiltBed({-234,-3076,344},Blue);
     // Cade's map, ink, shelf of journals and shaving bowl.
@@ -1164,6 +1187,13 @@ void AWalker::Cottage()
                 Shutter.Box({-S*Span*.5,3,H},{Span-2,3,7},Oak);
                 Shutter.Box({-S*Span*.31,5,H},{Span*.62,2,3},Iron);
             }
+            // A rubbed iron pull sits on the inside face of each shutter.
+            V Pull(-S*(Span-7.),4.,-5.);
+            for(double H:{-6.,6.}){
+                Shutter.Rod(Pull+V(0,0,H),Pull+V(0,5,H),1.5,1.,Iron,8);
+                Shutter.Egg(Pull+V(0,0,H),V(2.6,1.,2.6),Iron,8,4);
+            }
+            Shutter.Rod(Pull+V(0,5,-6),Pull+V(0,5,6),1.1,1.1,Dye(0x8b6b44),10);
             auto* Panel=Shutter.Mount(Root,Grain,Land);
             Panel->SetRelativeLocation(Win.Center+FRotator(0,Win.Yaw,0).RotateVector({Span*S,-24,0}));
             Panel->SetRelativeRotation(FRotator(0,Win.Yaw+90.*S,0));

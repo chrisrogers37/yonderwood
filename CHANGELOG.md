@@ -1,5 +1,13 @@
 # Playtest notes
 
+## living-homestead-02 · The Living Homestead
+
+Climb the ladder beside the blue bowls. Try the shutters, climb down and take the barn bucket to the garden well. Pour into either trough. Once the sheep settles, lift the blanket from the shelf.
+
+Cade takes the ladder hand over hand. The shutter leaves move with his reach. The trough rises as the stream lands, and the return cue waits until the bucket is back. Listen for boots on timber and straw. Look for drying bundles, a worn threshold and the herb bench.
+
+Windows still needs a playtest. Pickup and return are assisted, the shutter reach is approximate and the blanket folds are stiff. Please judge the sound balance in play.
+
 ## homestead-02 · The Joined Homestead
 
 Explore the cottage bedrooms, loft and patio. The barn, garden well and woodland herbs from the Windows branch now share the same walk as the latest lighting, river and sheep changes.

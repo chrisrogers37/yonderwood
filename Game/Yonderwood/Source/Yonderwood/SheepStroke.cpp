@@ -9,6 +9,7 @@ namespace
 {
 using V=FVector;
 constexpr double PalmDepth=1.7;
+constexpr double BlanketYield=.65;
 
 // After a turn, return the hand from its last screen position. Following
 // the original world target would swing the whole forearm across the view.
@@ -79,9 +80,18 @@ void AWalker::PressWool(FName Piece,const FTransform& Palm)
     // on a second pass, through a pause, and when the player turns away.
     const FTransform InHand=Mesh->GetComponentTransform().GetRelativeTransform(Palm);
     const FVector Up=InHand.InverseTransformVector(FVector::UpVector);
+    const double Sink=Piece==TEXT("Cover")?
+        BlanketYield*SheepStroke::At(SheepStroke::Duration-Day.StrokeLeft).Press:0.;
     for(int I=0;I<WoolRest.Num();++I){
         const FVector Point=InHand.TransformPosition(WoolRest[I]);
-        WoolPressed[I]=WoolRest[I]-Up*SheepStroke::Compression(Point.X,Point.Y,Point.Z);
+        double Depth=SheepStroke::Compression(Point.X,Point.Y,Point.Z);
+        if(Sink>0.){
+            // The weave pulls neighbouring folds down with the palm.
+            // Fade through the depth too, leaving the hanging hem alone.
+            const double Radius=Sq((Point.X-3.)/22.)+Sq(Point.Y/16.)+Sq(Point.Z/12.);
+            Depth=FMath::Max(Depth,Sink*(1.-Ease(0.,1.,Radius)));
+        }
+        WoolPressed[I]=WoolRest[I]-Up*Depth;
     }
     Mesh->UpdateMeshSection(0,WoolPressed,{},{},{},{});
 }
@@ -174,7 +184,7 @@ void AWalker::StrokeSheep(double Dt)
         D.WoolOffset=FMath::FInterpTo(D.WoolOffset,Correction,Dt,18.);
         Contact+=Normal*D.WoolOffset;
     }
-    Contact-=Normal*((Covered?.12:.42)*Motion.Press);
+    Contact-=Normal*((Covered?BlanketYield:.42)*Motion.Press);
     D.StrokePatch=Contact;
     D.StrokeNormal=Normal;
     D.StrokeTravel=Along;

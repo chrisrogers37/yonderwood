@@ -345,6 +345,12 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
                 State->SetNumberField(TEXT("hand_back"),ToEye|Part->GetRightVector());
                 State->SetNumberField(TEXT("finger_gap"),Farm::StirSurfaceError(*Part,Spoon->GetComponentTransform()));
                 State->SetNumberField(TEXT("spoon_error"),FVector::Distance(GripPoint,Fingers));
+            }else if(Shown==Farm::Grip::Handle&&Day.Loft.Active()){
+                const auto G=Day.Loft.Hand(Day.Time,I);
+                const double Side=I?1.:-1.;
+                const FVector Bar(-355.-Side*18.,-2627.+4.75*G.Rung,41.+28.*G.Rung);
+                const FVector Pad=Part->GetComponentTransform().TransformPosition({3.65,-3.1*Side,0.});
+                State->SetNumberField(I?TEXT("right_rung_error"):TEXT("left_rung_error"),FVector::Distance(Bar,Pad));
             }else if(Shown==Farm::Grip::Handle){
                 const auto* Pail=Parts.FindChecked(TEXT("HeldPail")).Get();
                 const FVector Rod=Pail->IsVisible()?Pail->GetRelativeTransform().TransformPosition({0,0,48}):
@@ -370,6 +376,9 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("eye_y"),EyeWorld.Y);
     State->SetNumberField(TEXT("eye_z"),EyeWorld.Z);
     State->SetNumberField(TEXT("object_audio"),CottageVoiceLeft);
+    State->SetNumberField(TEXT("home_sound"),int(Day.Foley.Playing));
+    State->SetNumberField(TEXT("home_sound_left"),Day.Foley.Left);
+    State->SetBoolField(TEXT("timber"),Day.Foley.Timber);
     State->SetNumberField(TEXT("mouse_age"),Day.Road.MouseAge);
     State->SetBoolField(TEXT("mouse_out"),Parts.FindChecked(TEXT("RoadMouse"))->IsVisible());
     State->SetNumberField(TEXT("chime_age"),Day.Road.ChimeAge);
@@ -390,6 +399,12 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetBoolField(TEXT("spray"),Parts.FindChecked(TEXT("BridgeSpray"))->IsVisible());
     State->SetBoolField(TEXT("ripple"),Parts.FindChecked(TEXT("BridgeRippleA"))->IsVisible() ||
         Parts.FindChecked(TEXT("BridgeRippleB"))->IsVisible() || Parts.FindChecked(TEXT("BridgeRippleC"))->IsVisible());
+    State->SetBoolField(TEXT("climbing"),Day.Loft.Active());
+    State->SetNumberField(TEXT("ladder_phase"),Day.Loft.Active()?Day.Loft.Path(Day.Time):-1.);
+    State->SetBoolField(TEXT("shutter_reach"),Day.ShutterIndex>=0&&Day.Time-Day.ShutterStart<.91&&
+        ArmMeshes[int(Farm::Grip::Reach)]->IsVisible()&&
+        ArmMeshes[int(Farm::Grip::Count)+int(Farm::Grip::Reach)]->IsVisible());
+    State->SetNumberField(TEXT("bucket_fill"),Day.Bucket.Fill(Day.Time));
     State->SetNumberField(TEXT("pail"),Day.PailHome);
     State->SetBoolField(TEXT("pail_full"),Day.PailFull);
     State->SetBoolField(TEXT("barn_full"),Day.TroughFull[0]);

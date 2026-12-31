@@ -141,6 +141,50 @@ void AWalker::StreetLife(float Dt)
     }
     ShowForestLife(Dt);
 }
+void AWalker::BeginLadder(bool Up)
+{
+    LadderOrigin=Position;
+    LadderHeading=Heading;
+    LadderTilt=Tilt;
+    LadderStance=Eye->GetRelativeLocation().Z;
+    Day.Inspect=Day.ParcelLift=0.;
+    Day.Preview=Pocket::None;
+    Day.Loft.Begin(Day.Time,Up);
+    Day.Moving=Day.Sprinting=false;
+    Day.Looking=Aim::None;
+    Day.HintTime=0.;
+    Day.Hint.Reset();
+    Day.SheepInput.Cancel();
+    Day.ShutterIndex=-1;
+}
+
+void AWalker::FollowLadder()
+{
+    const auto& Ride=Day.Loft;
+    const auto F=Ride.Sample(Day.Time);
+    // Enter the hatch between the ladder and the joist. Rise to full
+    // height only as the head crosses from the eaves towards the ridge.
+    const FVector Base=Ride.Up?LadderOrigin:Valley::At({-338,-2765});
+    const FVector Top=Ride.Up?FVector(-104,-2748,344):LadderOrigin;
+    const FVector Foot=FMath::Lerp(Base,FVector(-355,-2662,22),F.Approach);
+    Position=FMath::Lerp(Foot,Top,F.Across);
+    // Feet clear the last rung first. Keep the head low until the
+    // player has room to straighten under the roof.
+    Position.Z=22.+(322.-66.)*Ease(.15,.61,Ride.Path(Day.Time))+66.*F.Across;
+    const double Stand=Life::StandingEyeHeight;
+    const double Enter=Ride.Up?F.Approach:F.Across;
+    const double Blend=Ride.Up?1.-Enter:Enter;
+    const double EyeZ=22.+Stand+322.*F.Height+Blend*(LadderStance-Stand);
+    // The middle of the climb faces the rails. Turn towards the rug
+    // before stepping off, and unwind the same turn on the way down.
+    const double Facing=90.+FRotator::NormalizeAxis(LadderHeading-90.)*Blend;
+    Heading=Facing-(Ride.Up?178.*F.Turn:0.);
+    Tilt=FMath::Lerp(-9.-10.*F.Turn,LadderTilt,Blend);
+    Day.Stance=LoftMotion::ClearEye(Position.X,EyeZ)-Position.Z;
+    Eye->SetRelativeLocation({0.,0.,Day.Stance});
+    if(Ride.Finished(Day.Time))Day.Loft={};
+}
+
 void AWalker::Play(float Dt,AHands* H)
 {
     if(Day.KitchenOpen){KitchenInput(H);return;}
@@ -157,7 +201,7 @@ void AWalker::Play(float Dt,AHands* H)
         Prefs.HUD=!Prefs.HUD;
         if(Day.Choice!=Aim::None&&!H->Drag)H->ClearPointer();
     }
-    if(Action(H,TEXT("Inspect"),true)&&Prefs.HUD&&Day.Choice==Aim::None&&
+    if(!Day.Loft.Active()&&Action(H,TEXT("Inspect"),true)&&Prefs.HUD&&Day.Choice==Aim::None&&
         Day.PailHome<0&&!Day.Bucket.Busy(Day.Time)&&!Day.Meal.InHands()&&!Day.Dinner.Seated&&Day.Dinner.Blend<=0&&!Day.Home.Resting()&&
         Day.Doing==Aim::None&&!Day.Gesture.Busy()&&Day.Pour<=0&&Day.Jump<=0){
         Day.Inspect=Day.ParcelLift=Day.CookTime=0;
@@ -174,9 +218,11 @@ void AWalker::Play(float Dt,AHands* H)
             const auto& Win=LoftWindow::Windows[W];
             auto* LeftPanel=Parts.FindChecked(LoftWindow::Leaf(W,-1)).Get();
             double HingeAngle=FMath::Abs(FRotator::NormalizeAxis(LeftPanel->GetRelativeRotation().Yaw-Win.Yaw));
+            // Give the hand time to find the catch before the leaves move.
             double Goal=Day.ClosedShutters.Contains(W)?0.:90.;
+            if(Day.ShutterIndex==W&&Day.Time-Day.ShutterStart<.13)Goal=HingeAngle;
             if(HingeAngle!=Goal){
-                HingeAngle=FMath::FInterpConstantTo(HingeAngle,Goal,double(Dt),125.);
+                HingeAngle=FMath::FInterpConstantTo(HingeAngle,Goal,double(Dt),152.);
                 for(int S:{-1,1})Parts.FindChecked(LoftWindow::Leaf(W,S))->SetRelativeRotation(FRotator(0,Win.Yaw+S*HingeAngle,0));
             }
             if(W==0 && Position.Z>330){
@@ -187,14 +233,21 @@ void AWalker::Play(float Dt,AHands* H)
         }
     }
     Day.AdvanceTo(Day.Hour+Dt*Day.ClockRate(Prefs.Rate)/3600.);
-    Heading+=H->Delta.X*Prefs.Sensitivity;
-    Tilt=FMath::Clamp(Tilt+H->Delta.Y*Prefs.Sensitivity*(Prefs.Invert?-1:1),-82.,82.);
+    const bool Climbing=Day.Loft.Active();
     UpdateDoor(Dt);
-    MovePlayer(Dt,H);
+    if(Climbing){
+        H->ClearPointer();
+        FollowLadder();
+    }
+    else{
+        Heading+=H->Delta.X*Prefs.Sensitivity;
+        Tilt=FMath::Clamp(Tilt+H->Delta.Y*Prefs.Sensitivity*(Prefs.Invert?-1:1),-82.,82.);
+        MovePlayer(Dt,H);
+    }
     StreetLife(Dt);
     Day.Inspect=FMath::Max(0.,Day.Inspect-Dt);
     if(!Day.Inspect)Day.Preview=Pocket::None;
-    Interact(H,Dt,Action(H,TEXT("Use"),true),Action(H,TEXT("Use")));
+    Interact(H,Dt,!Climbing&&Action(H,TEXT("Use"),true),!Climbing&&Action(H,TEXT("Use")));
     // Keep the return independent of the spoon. A step or a glance away
     // cancels cooking immediately, but the player still eases back down.
     const bool LeanIn=Day.CookTime>.46;
@@ -324,6 +377,7 @@ void AWalker::MovePlayer(float Dt,AHands* H)
     }
     Day.Notice=P.X< -14800&&FMath::Abs(P.Y+610)<380;
     double Bob=Day.Moving?FMath::Sin(Day.Travel*.065)*1.28:0;
+    if(Upstairs)Day.Stance=LoftMotion::ClearEye(P.X,Position.Z+Day.Stance)-Position.Z;
     Eye->SetRelativeLocation(FVector(0,0,Day.Stance+Bob));
 }
 void AWalker::AdvanceHands(double Dt,const FVector& Head,const FVector& View)
@@ -427,18 +481,34 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         }
         return;
     }
+    if(D.Loft.Active())return;
     if(D.Bucket.Busy(D.Time))return;
+    // A live pour owns one destination even if the player looks away.
+    // Completing it here also lets restart or dawn discard an unfinished trip.
+    if(D.Bucket.Home>=0){
+        if(D.Bucket.Kind==BucketMotion::Action::Tip){
+            D.TroughFull[D.Bucket.Trough]=true;
+            Tell(TEXT("Fresh water. The bucket is back in its place."));
+        }else if(D.Bucket.Kind==BucketMotion::Action::Lower){
+            Tell(TEXT("Bucket returned."));
+        }
+        D.Bucket={};
+    }
     const bool CarryingPail=D.PailHome>=0;
     if(CarryingPail && (Action(H,TEXT("Inspect"),true)||Action(H,TEXT("Lunch"),true)))
         Tell(TEXT("I'll put the bucket back first."));
     auto HandleWindow=[&](int Start,int End){
-        if(CarryingPail||!D.Inside||D.Gesture.Busy()||D.Doing!=Aim::None)return false;
+        if(CarryingPail||!D.Inside||D.Gesture.Busy()||D.Find(1)>=0||D.Meal.InHands()||D.Doing!=Aim::None)return false;
         for(int W=Start;W<End;++W){
             const auto& Win=LoftWindow::Windows[W];
             const FVector Ray=Win.Center-Head;
             if(Ray.Size()>195 || (Ray.GetSafeNormal()|(HasPointer?Pointer:View))<.94)continue;
             if((Ray|FRotator(0,Win.Yaw,0).RotateVector(FVector(0,1,0)))>=0)continue;
-            if(Press||H->Click){
+            if((Press||H->Click)&&D.Time-D.ShutterStart>=.74){
+                D.Inspect=D.ParcelLift=0.;
+                D.Preview=Pocket::None;
+                D.ShutterIndex=W;
+                D.ShutterStart=D.Time;
                 if(!D.ClosedShutters.Remove(W))D.ClosedShutters.Add(W);
             }
             D.Hint=Binding(TEXT("Use"))+(D.ClosedShutters.Contains(W)?
@@ -454,10 +524,7 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         if(P.Y>-2860){
             D.Looking=Aim::LeaveLoft;
             D.Target=FVector(-265,-2650,395);
-            if(Press||H->Click){
-                Position=Valley::At({-338,-2765});
-                Heading=-90; Tilt=-8; D.Looking=Aim::None;
-            }
+            if(Press||H->Click)BeginLadder(false);
         }
         return;
     }
@@ -649,10 +716,8 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         switch(D.Looking)
         {
         case Aim::ClimbLoft:
-            if(D.Jump<=0){
-                Position=FVector(-126,-2720,344); Heading=-90; Tilt=-12;
-                D.Looking=Aim::None;
-            }
+            if(HeldID>=0||D.Meal.InHands())Tell(TEXT("I need both hands for the ladder."));
+            else if(D.Jump<=0&&D.Touch<=0)BeginLadder(true);
             break;
         case Aim::Marigold:
         case Aim::Yarrow:{
@@ -824,9 +889,10 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
             if(D.Ewe.Holding!=Supply::None||HeldID>=0){Tell(TEXT("I need a free hand."));break;}
             if(CarryingPail){
                 D.Bucket.Return(D.Time,D.PailFull,D.PailHome);
+                D.Looking=Aim::None;
                 D.PailHome=-1;
                 D.PailFull=false;
-                Tell(TEXT("Bucket returned."));
+                D.Hint.Reset(); D.HintTime=0.;
             }else{
                 D.Inspect=D.Touch=0;
                 D.Bucket.Pickup(D.Time);
@@ -844,10 +910,10 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
             else if(!D.PailFull)Tell(TEXT("I can top this up with a bucket from the well."));
             else{
                 D.Bucket.Pour(D.Time,D.Row,D.PailHome);
-                D.TroughFull[D.Row]=true;
+                D.Looking=Aim::None;
+                D.Hint.Reset(); D.HintTime=0.;
                 D.PailFull=false;
                 D.PailHome=-1;
-                Tell(TEXT("Fresh water. The bucket is back in its place."));
             }
             break;
         case Aim::Occupied: Tell(TEXT("There's already a bowl here."));break;

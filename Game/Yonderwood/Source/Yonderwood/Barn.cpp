@@ -2,6 +2,8 @@
 #include "Camera/CameraComponent.h"
 #include "Evening.h"
 #include "Woodwork.h"
+#include "YardWear.h"
+#include "LandscapeGrid.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 using namespace Farm;
@@ -157,6 +159,87 @@ void HayTools(Clay& Wood,Clay& Straw,V Base,FRandomStream& Wear)
     }
 }
 
+// Evidence of the short turn around the herb shed. Follow the existing
+// walk, thinning the compacted soil out into the verge at both edges.
+void BarnTrack(Clay& Earth,FRandomStream& G)
+{
+    struct Station { Point Center,HalfWidth; };
+    const Station Turns[]={
+        {{-541,-1927},{0,23}},{{-289,-1920},{0,52}},{{-64,-1906},{-6,43}},
+        {{80,-1856},{-48,51}},{{145,-1764},{-51,12}},{{148,-1510},{-39,2}},
+        {{165,-1348},{-52,16}},{{222,-1256},{-48,47}},{{318,-1217},{-8,55}},
+        {{480,-1210},{2,76}},{{584,-1210},{0,108}}
+    };
+    const Color Dry=Dye(0xa88b62),Damp=Dye(0x735740),Grass=Dye(0x788048);
+    int Last=-1;
+    for(int I=1;I<int(UE_ARRAY_COUNT(Turns));++I){
+        const Station A=Turns[I-1],B=Turns[I];
+        const int Count=FMath::CeilToInt((B.Center-A.Center).Size()/25.);
+        for(int K=I==1?0:1;K<=Count;++K){
+            const double T=double(K)/Count;
+            Point Center=FMath::Lerp(A.Center,B.Center,T);
+            Point Side=FMath::Lerp(A.HalfWidth,B.HalfWidth,T);
+            int Row=Earth.Points.Num();
+            for(int J=-4;J<=4;++J){
+                const bool Rim=FMath::Abs(J)==4;
+                double Shift=J*.25+G.FRandRange(-.09,.09);
+                Point P=Center+Side*Shift;
+                auto Soil=LandscapeGrid::Soil(P);
+                const double Wet=Ease(-.3,.68,Wave(5*P.X,6*P.Y)+.35*Wave(16*P.X,11*P.Y));
+                Color Tint=FMath::Lerp(Dry,Damp,float(Wet));
+                if(Rim)Tint=Grass;
+                else if(FMath::Abs(J)==3)Tint=FMath::Lerp(Tint,Grass,.43f);
+                // Feather the join to the existing trail by the garden.
+                if(I==1)Tint=FMath::Lerp(Dye(0xae9066),Tint,float(Ease(0,.47,T)));
+                int N=Earth.Add(Soil.Foot+V(0,0,Rim||K==0?-.09:.25),Soil.Normal,
+                                Surface(Tint*G.FRandRange(.83,1.13),.7f));
+                if(Last>=0 && J>-4){
+                    const int Prev=Last+J+4;
+                    Earth.Face(Prev-1,N-1,N);
+                    Earth.Face(Prev-1,N,Prev);
+                }
+            }
+            Last=Row;
+        }
+    }
+}
+
+// A damp fan of trampled soil under the lip of the barn trough.
+void TroughMud(Clay& Earth,V Center)
+{
+    V Up(0,0,1);
+    int Mid=Earth.Add(Center,Up,Surface(Dye(0x48372b),.7f));
+    for(int I=0;I<30;++I){
+        double A=2*UE_PI*I/30.;
+        V Edge=V(95*FMath::Cos(A),38*FMath::Sin(A),0)*(1.+.13*FMath::Sin(5*A)+.11*FMath::Cos(9*A));
+        Earth.Add(Center+Edge-Up*.38,Up,Surface(Dye(0x806445),.7f));
+    }
+    for(int I=0;I<30;++I)
+        Earth.Face(Mid,Mid+1+I,Mid+1+(I+1)%30);
+}
+
+// Two pointed toes press into the dark centre of a raised muddy rim.
+void Hoof(Clay& Earth,V At,double Angle)
+{
+    V Front(FMath::Cos(Angle),FMath::Sin(Angle),0),Side(-Front.Y,Front.X,0),Up(0,0,1);
+    for(double S:{-1.,1.}){
+        V P=At+Side*(S*1.75);
+        int Center=Earth.Add(P,Up,Surface(Dye(0x382b20),.7f));
+        for(int I=0;I<9;++I){
+            double A=2*UE_PI*I/9,X=FMath::Cos(A);
+            V Toe=Front*(X*4.3)+Side*(FMath::Sin(A)*(1.26-.39*X)-S*.39*X);
+            Earth.Add(P+Toe+Up*.24,Up,Surface(Dye(0x583f2d),.7f));
+            Earth.Add(P+Toe*1.42-Up*.22,Up,Surface(Dye(0x8d714f),.7f));
+        }
+        for(int I=0;I<9;++I){
+            int A=Center+1+2*I,B=Center+1+2*((I+1)%9);
+            Earth.Face(Center,A,B);
+            Earth.Face(A,A+1,B+1);
+            Earth.Face(A,B+1,B);
+        }
+    }
+}
+
 void BarnWear(Clay& Wood,Clay& Straw,V Base,FRandomStream& Wear)
 {
     // The loose chaff follows the grade. Most of it collects at the two jambs.
@@ -192,7 +275,7 @@ void AWalker::Barn()
     };
     const Color Iron=Surface(Dye(0x302f29),.83f);
     const Color Shadow=Surface(Dye(0x291e17),.85f);
-    Boards.Box(Base+V(0,0,-6),{633,709,13},Dye(0x786049));
+    Boards.Box(Base+V(0,0,-6),{633,709,13},Surface(Dye(0x786049),.7f));
     for(int S:{-1,1}){
         const double Sign=S;
         Rubble(Boards,G,Base+V(-324,354*Sign,-56),X,Up,Y*Sign,648,126,6);
@@ -373,7 +456,11 @@ void AWalker::Barn()
         for(double S:{-1.,1.}){
             Boards.Box(T+V(76*S,0,31),{9,62,40},Timber);
             Boards.Box(T+V(50*S,0,1),{18,72,19},Timber);
-            for(int J=0;J<3;++J)Boards.Box(T+V(0,28*S,19.+J*12),{160,7,11.9},Plank());
+            // Water-darkened lower staves give way to a rubbed ash rim.
+            for(int J=0;J<3;++J){
+                Color Tint=FMath::Lerp(Plank(),Dye(J==2?0xae8656:0x503a28),J==1?.2f:.53f);
+                EasedBoard(Boards,T+V(0,28*S,19.+J*12),X*80,Up*5.95,7,Tint);
+            }
             for(double K:{-1.,1.})Boards.Box(T+V(62*K,32*S,31),{6,2,38},Iron);
         }
         Clay Water;
@@ -389,6 +476,24 @@ void AWalker::Barn()
     FRandomStream Wear(Map.Seed+8719);
     BarnWear(Boards,Hay,Base,Wear);
     HayTools(Boards,Hay,Base,Wear);
+    BarnTrack(Boards,Wear);
+    TroughMud(Boards,Valley::At(TroughSpot(0))+V(-7,34,.82));
+    YardWear::Sill(Boards,Base+V(-339,0,1.72),151,23);
+    for(double S:{-1.,1.}){
+        YardWear::Chaff(Hay,Wear,Base+V(-416,S*64,.26),31,27,45);
+        YardWear::Chaff(Hay,Wear,Base+V(-347,S*99,1.49),9,35,26);
+        YardWear::Chaff(Hay,Wear,Base+V(-260,S*97,.5),45,26,81);
+    }
+    YardWear::Chaff(Hay,Wear,Base+V(-117,84,.5),103,21,117);
+    YardWear::Chaff(Hay,Wear,Base+V(-96,-146,.5),84,22,53);
+    YardWear::Chaff(Hay,Wear,Base+V(-188,4,.5),106,51,49);
+    for(int I=0;I<9;++I){
+        double Y0=(I%2?12.:-9.)+Wear.FRandRange(-4,4)-19*FMath::Sin(.47*I);
+        V Print=Base+V(-608.+I*29+Wear.FRandRange(-4,4),Y0,.41);
+        Hoof(Boards,Print,Wear.FRandRange(-.2,.23)-.25*FMath::Cos(.47*I));
+    }
+    for(int I=0;I<4;++I)
+        Hoof(Boards,Base+V(-283.+I*28,I%2?6.:-15.,.63),Wear.FRandRange(-.36,-.06));
 
     // The hand target sits directly below the eye of the short lever.
     V Pivot=BellSpot()-BellArm+Up*BellDrop;

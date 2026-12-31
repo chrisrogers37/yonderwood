@@ -13,6 +13,7 @@ from hand_walks import hands_stress
 from spoon_walk import spoon_angles
 from landscape_walk import landscape_views
 from medieval_walk import medieval_views
+from homestead_motion import homestead_motion
 from homestead_walks import homestead_walk, homestead_details, homestead_views
 from weather_walk import weather_views, weather_motion
 from road_walks import installed_road, road_walk, travel_pace
@@ -410,7 +411,7 @@ def care():
     w.key().wait(1).mark('swapped',supply='hay',carry_wool=False,carry_hay=True,rack_hay=False,folded=True)
     w.key().wait(1).mark('rack_reset',**NEW_PEN)
     blanket_shelf(w).mark('shelf_again',target=16)
-    w.do('pointer',.5,.5).key('LeftMouseButton').wait(1.15).shot('quilt',**grips(right='cloth'),supply='blanket',folded=False,carry_wool=True)
+    w.do('pointer',.5,.5).key('LeftMouseButton').wait(1.15).shot('quilt',**grips(left='cloth',right='cloth'),supply='blanket',folded=False,carry_wool=True)
     back_to_ewe(w).wait(1.15).shot('ready',target=8,supply='blanket',carry_wool=True)
     w.do('pointer',.5,.5).key('LeftMouseButton').key().wait(3).key('H')
     w.shot('snug',pats=0,fed=False,warm=True,covered=True,rest=(.99,1),folded=False,supply='none',hud=False)
@@ -465,6 +466,9 @@ def supplies():
     w.key('B').mark('occupied',supply='hay',carry_hay=True,pours=2,**ALL,**UNEATEN)
     w.aim(EWE).key().wait(1.1).mark('fed_first',fed=True,warm=False,pours=2,**ALL)
     blanket_shelf(w).mark('fold',target=16).key().wait(1.1)
+    w.key('Q').key('Enter').wait(.22).mark('inspect_over_cloth',fruit_basket=True,
+        supply='blanket',carry_wool=False,left_grip='basket')
+    w.wait(4.4).mark('cloth_resumed',fruit_basket=False,carry_wool=True,**grips('cloth','cloth'))
     back_to_ewe(w).mark('deliver',target=8,supply='blanket',**ALL).key().wait(3)
     w.mark('together',fed=True,warm=True,covered=True,pours=2,**ALL)
     w.key('H').go(-422,-225).go(-357,-96).down('C').wait(.62).aim(EWE)
