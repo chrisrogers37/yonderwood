@@ -152,7 +152,7 @@ void AWalker::Present(float Dt)
             auto Handle=Can->GetRelativeTransform();
             const auto Hold=HandleGrip::Upright(Handle.TransformPosition({-4.,19.,12.}),
                                                  Handle.GetUnitAxis(EAxis::Z));
-            Right=OnHandle(Hold,1.,.65*D.CanWater+.25*D.CanDip);
+            Right=OnHandle(Hold,1.,.65*D.CanWater+.25*D.CanDip,HandleFingers::Profile::Upright);
         }
     }
     ShowLunch(Bobbing);
@@ -202,7 +202,7 @@ void AWalker::ShowHouseHands()
             // with mirrored fingers around the same horizontal axis.
             const auto Axis=View.InverseTransformVectorNoScale(FVector::ForwardVector);
             const auto Hold=HandleGrip::Solve(GripAt,Axis,Side);
-            Pose=OnHandle(Hold,G.Grip,.7*G.Grip);
+            Pose=OnHandle(Hold,G.Grip,.7*G.Grip,HandleFingers::Profile::Rung);
             Pose.At=FMath::Lerp(FVector(34.,Side*24.,-46.),Hold.Palm,G.Reach);
         }
         return;

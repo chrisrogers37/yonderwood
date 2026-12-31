@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "HandleFingers.h"
 
 class UProceduralMeshComponent;
 
@@ -23,6 +24,7 @@ struct HandPose
     FRotator Facing=FRotator::ZeroRotator;
     double Curl=1.; // splayed to held
     double Load=0.; // signed wrist effort, -1 to 1
+    HandleFingers::Profile Support=HandleFingers::Profile::Bail;
 };
 
 // Palm centres relative to the blue bowl foot. Rotate the support
@@ -34,7 +36,13 @@ inline constexpr double CradleYaw=40.;
 inline constexpr double StirHeight=56.;
 inline constexpr double StirRadius=1.07;
 inline const FVector StirAnchor(3.8,-2.95,0);
-double HandleSurfaceError(UProceduralMeshComponent& Arm,bool Left);
+struct HandleMeasurements
+{
+    double SurfaceError=UE_BIG_NUMBER;
+    double WristWidth=0.,WristDepth=0.,PalmWidth=0.;
+    double ThumbHeight=0.,ThumbDrop=0.,NailOut=0.;
+};
+HandleMeasurements MeasureHandle(UProceduralMeshComponent& Arm,bool Left);
 double StirSurfaceError(UProceduralMeshComponent& Arm,const FTransform& Spoon);
 // Sample the posed stroke mesh, from index to little finger.
 bool StrokeNails(UProceduralMeshComponent& Arm,FVector (&World)[4]);
@@ -47,7 +55,16 @@ struct ArmMotion
     struct Rig
     {
         Frame Held;
-        TArray<Frame> Flexion;
+        // Only digit vertices vary between supports. Keep one forearm,
+        // sleeve, material and mesh component for all round handles.
+        TArray<Frame> Flexion,Rungs,Upright;
+        HandleFingers::Profile LastSupport=HandleFingers::Profile::Bail;
+        TArray<Frame>& Samples(HandleFingers::Profile Support)
+        {
+            if(Support==HandleFingers::Profile::Rung)return Rungs;
+            if(Support==HandleFingers::Profile::Upright)return Upright;
+            return Flexion;
+        }
         double LastCurl=-1,LastLoad=-2;
         FVector LastShoulder=FVector::ZeroVector;
         FVector ForearmBack=-FVector::ForwardVector;

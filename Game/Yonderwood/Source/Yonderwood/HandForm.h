@@ -56,6 +56,7 @@ struct Anatomy
     TArray<PalmSample> Thenar;
     bool Serving;
     bool Stirring;
+    bool OnHandle;
     double Roll;
     double HeelOffset;
     V Bend;
@@ -65,6 +66,7 @@ struct Anatomy
         // palm facing down. Rotate the palm into the grip, then mirror.
         Serving=BlueBowl(Style);
         Stirring=Style==Grip::Stir;
+        OnHandle=Style==Grip::Handle;
         Roll=Style==Grip::Rim?123.:Style==Grip::Cradle?178.:
             Style==Grip::Reach?9.:Style==Grip::Pick?39.:Wraps(Style)?90.:
             Style==Grip::Hay?82.:Style==Grip::Dip?23.:Style==Grip::Bite?62.:Style==Grip::Bowl?99.:
@@ -103,6 +105,8 @@ struct Anatomy
     }
 };
 
+// Sample the same sections on the deformed mesh during a rehearsal.
+constexpr int ArmSides=44,ArmSubsteps=4,WristSection=7,PalmSection=10;
 inline void Forearm(Clay& M,Anatomy& Shape)
 {
     const int Start=M.Points.Num();
@@ -115,9 +119,10 @@ inline void Forearm(Clay& M,Anatomy& Shape)
         {-4.4,3.49,2.15},{-2.5,4.23,2.11},{-.2,4.56,1.98},{2.,4.54,1.77},
         {3.7,4.22,1.49},{4.56,3.77,.84},{4.86,3.37,.13}};
     constexpr int Count=UE_ARRAY_COUNT(Form)-1;
-    Loft(M,Count*4,44,[&](int I,double A){
-        int K=FMath::Min(Count-1,I/4);
-        double F=.25*I-K,X=FMath::Lerp(Form[K].X,Form[K+1].X,F);
+    static_assert(Form[WristSection].X==-6. && Form[PalmSection].X==-.2);
+    Loft(M,Count*ArmSubsteps,ArmSides,[&](int I,double A){
+        int K=FMath::Min(Count-1,I/ArmSubsteps);
+        double F=double(I)/ArmSubsteps-K,X=FMath::Lerp(Form[K].X,Form[K+1].X,F);
         auto Contour=[&](double Profile::*Field){
             auto Value=[&](int N){return Form[FMath::Clamp(N,0,Count)].*Field;};
             return FMath::CubicInterp(Value(K),.5*(Value(K+1)-Value(K-1)),
@@ -184,6 +189,18 @@ inline void Forearm(Clay& M,Anatomy& Shape)
         double Shade=.9+.07*Heel+.082*S+.04*Muscle-.08*Vein-.125*Crease;
         Shade+=.055*Ulna+.04*Radius+.043*Outer-.065*Hollow;
         Shade+=.07*Knuckles*Tendons-.12*Saddle-.14*Fold;
+        if(Shape.OnHandle){
+            // Carry the forearm into a fuller wrist and thumb pad. Taper
+            // the underside first so the grip still seats against the bar.
+            const double Wrist=Ease(-15.,-6.,X);
+            const double Pad=1.-Ease(-1.,2.,X);
+            const double Dorsal=1.-Ease(.5,4.56,X);
+            const double Fullness=Wrist*FMath::Lerp(Pad,Dorsal,Ease(-.75,0.,S));
+            W*=1.+Fullness*(.09-.03*Palm);
+            H*=1.+Fullness*(.12-.04*Palm);
+            H+=.16*Knuckles*Tendons;
+            Shade+=.05*Knuckles*Tendons;
+        }
         // Separate tendon crests from the valleys, fading at the wrist.
         Shade+=Tendons*(.175*Ridge-.048);
         // Shade only the recess on the thumb side of the palm.

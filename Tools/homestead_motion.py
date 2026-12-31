@@ -3,6 +3,7 @@ from math import dist
 
 from homestead_walks import BOTTOM, HOME, OPEN, REACH, SHUT, TOP, WATERED, carrying, setting_down, tipping
 from probe import check
+from touch_checks import held
 
 CLIMB_FRAMES = 84  # 2.8 seconds
 CONTACTS = {round(phase * CLIMB_FRAMES): hand for phase, hand in
@@ -27,8 +28,8 @@ def _ladder(w, direction):
         rung = i if up else CLIMB_FRAMES - i
         hand = CONTACTS.get(rung)
         phase = rung / CLIMB_FRAMES
-        grip = {hand + '_grip': 'handle', hand + '_curl': (.85, 1),
-                hand + '_skin': (0., .08), hand + '_bend': (0., 22.),
+        grip = {**held(hand, 'rung'), hand + '_grip': 'handle', hand + '_curl': (.85, 1),
+                hand + '_rung_axis': (.995, 1.00001), hand + '_bend': (0., 22.),
                 hand + '_rung_error': (0, .3), **SOUND} if hand else {}
         _tick(w, f'{direction}_{i:02}', hand is not None or rung == 68,
               climbing=True, ladder_phase=(phase - .015, phase + .015), inside=True, **grip)

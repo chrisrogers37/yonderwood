@@ -275,7 +275,15 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
                 const auto& Back=ArmMotionState[I].Shapes[J].ForearmBack;
                 const double Bend=FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(-Back.X,-1.,1.)));
                 State->SetNumberField(I?TEXT("right_bend"):TEXT("left_bend"),Bend);
-                State->SetNumberField(I?TEXT("right_skin"):TEXT("left_skin"),Farm::HandleSurfaceError(*Part,!I));
+                const auto Size=Farm::MeasureHandle(*Part,!I);
+                const FString Prefix=I?TEXT("right_"):TEXT("left_");
+                State->SetNumberField(Prefix+TEXT("skin"),Size.SurfaceError);
+                State->SetNumberField(Prefix+TEXT("wrist_width"),Size.WristWidth);
+                State->SetNumberField(Prefix+TEXT("wrist_depth"),Size.WristDepth);
+                State->SetNumberField(Prefix+TEXT("palm_width"),Size.PalmWidth);
+                State->SetNumberField(Prefix+TEXT("thumb_height"),Size.ThumbHeight);
+                State->SetNumberField(Prefix+TEXT("thumb_drop"),Size.ThumbDrop);
+                State->SetNumberField(Prefix+TEXT("nail_out"),Size.NailOut);
                 const auto Normal=Part->GetRelativeTransform().GetUnitAxis(EAxis::Y)*(I?1.:-1.);
                 State->SetNumberField(I?TEXT("right_back_z"):TEXT("left_back_z"),Normal.Z);
             }
@@ -388,6 +396,8 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
                 const FVector Bar(-355.-Side*18.,-2627.+4.75*G.Rung,41.+28.*G.Rung);
                 const FVector Pad=Part->GetComponentTransform().TransformPosition(Farm::HandleGrip::Anchor<FVector>(Side));
                 State->SetNumberField(I?TEXT("right_rung_error"):TEXT("left_rung_error"),FVector::Distance(Bar,Pad));
+                State->SetNumberField(I?TEXT("right_rung_axis"):TEXT("left_rung_axis"),
+                    FMath::Abs(Part->GetUpVector()|FVector::ForwardVector));
             }else if(Shown==Farm::Grip::Handle&&I==1&&Day.Road.Last==Farm::Aim::Well
                      &&Day.Road.Gesture<.8&&Day.Touch>0.){
                 const auto& Shaft=Parts.FindChecked(TEXT("TownCrank"))->GetComponentTransform();
@@ -427,6 +437,8 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
                     const auto& Can=Parts.FindChecked(TEXT("Can"))->GetRelativeTransform();
                     State->SetNumberField(TEXT("handle_error"),FVector::Distance(
                         Can.TransformPosition({-4,19,12}),Fingers));
+                    State->SetNumberField(TEXT("can_axis"),FMath::Abs(
+                        Can.GetUnitAxis(EAxis::Z)|Part->GetRelativeTransform().GetUnitAxis(EAxis::Z)));
                 }
             }
             State->SetNumberField(I?TEXT("right_curl"):TEXT("left_curl"),Poses[I].Curl);

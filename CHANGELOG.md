@@ -1,5 +1,11 @@
 # Playtest notes
 
+## human-touch-01 · A Human Touch
+
+Hold E at the lake, water a garden bed and pick up the barn pail. Watch the fingers settle at different heights on the two handles. Climb the ladder beside the blue bowls and look at both wrists on the way back down.
+
+The open hand turns more gradually before the pail lifts. At a steep downward angle some fingers still overlap. The grip follows the handle in the player’s view, with a little freedom in depth during a high pour. Tested on Apple silicon. Windows playtesting remains open.
+
 ## setting-down-02 · Setting Down
 
 Take a pail from the barn, fill it at the garden well and pour it into the pasture trough. Look down beside the trough and pick up either pail. Try the same pour from the side or while crouched.
