@@ -35,6 +35,40 @@ double Bend(Grip::Pose<V> G,double Load)
     return std::acos(std::clamp(-(Target.GetSafeNormal()|G.Forward),-1.,1.))/Rad;
 }
 
+// Sample the two ends of the garden sweep at both camera pitch limits.
+// Rotate the actual 12 cm stalk in WateringTin.h with ShowCanMotion's turn.
+void GardenTurn(double Across,double Sweep,double Brace)
+{
+    Grip::Pose<V> Last{};
+    for(int I=0;I<=100;++I){
+        const double Pour=I*.01;
+        const double P=(3.*Pour+Brace*(1.-Pour))*Rad;
+        const double Y=(28.+15.*Across)*Pour*Rad,R=-(29.+5.*Sweep)*Pour*Rad;
+        const V X{std::cos(P)*std::cos(Y),std::cos(P)*std::sin(Y),std::sin(P)};
+        const V Right{-std::sin(Y),std::cos(Y),0.},Up=X^Right;
+        const V Side=Right*std::cos(R)-Up*std::sin(R);
+        const V Axis=Right*std::sin(R)+Up*std::cos(R);
+        const V Base{62.+5.*Pour,15.+(16.+12.*Across)*Pour,-30.+35.*Pour-2.*(1.-Pour)};
+        const V Pad=Base-X*4.+Side*19.+Axis*12.;
+        const auto G=Grip::Upright(Pad,Axis);
+        Check(G,Pad,1.);
+        const V Row=G.Forward^G.Back;
+        // The row stays on the screen line. Hold some depth even at full
+        // tilt so the upper and lower fingers don't twist off the stalk.
+        assert(std::abs(Row|(Pad^Axis).GetSafeNormal())<1.e-8);
+        assert((Row|Axis)>.8);
+        assert(Bend(G,.65)<30.);
+        if(I==100)assert(Bend(G,.65)<24.);
+        const auto Reversed=Grip::Upright(Pad,Axis*(-1.));
+        assert((G.Palm-Reversed.Palm).Size()<1.e-8);
+        if(I){
+            assert((G.Forward|Last.Forward)>std::cos(2.*Rad));
+            assert((G.Back|Last.Back)>std::cos(2.*Rad));
+        }
+        Last=G;
+    }
+}
+
 void LiftAndLower(double YardYaw,double Height)
 {
     // Both the front pickup (vertical on screen) and the far-side pickup
@@ -78,6 +112,24 @@ int main()
             assert((G.Palm-Reversed.Palm).Size()<1.e-8);
         }
     }
+    // The eye starts turning away just before the last hand releases.
+    // Keep both palms wrapped on the timber as it leaves screen horizontal.
+    for(double Side:{1.,-1.}){
+        const V Pad{81.,18.*Side,-32.};
+        V LastBack{};
+        for(int I=0;I<=10;++I){
+            const double Turn=I*.5*Rad,Pitch=-9.*Rad;
+            const V Axis{std::sin(Turn)*std::cos(Pitch),-std::cos(Turn),-std::sin(Turn)*std::sin(Pitch)};
+            const auto G=Grip::Solve(Pad,Axis,Side);
+            Check(G,Pad,Side);
+            assert(((G.Forward^G.Back)|Axis)*Side>.99999);
+            if(I)assert((G.Back|LastBack)>.999);
+            LastBack=G.Back;
+        }
+    }
+    for(double Brace:{-18.,21.})
+        for(double Across:{-1.,1.})
+            for(double Sweep:{0.,1.})GardenTurn(Across,Sweep,Brace);
     // Rotate the garden can from upright through its side pour and lake roll.
     const V Tin{60.,34.,-19.};
     V Last{};

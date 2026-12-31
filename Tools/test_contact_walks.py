@@ -1,9 +1,43 @@
 import unittest
 
-from contact_walks import validate_cloth, validate_pickup
+from contact_walks import contact_walk, validate_cloth, validate_pickup
+from scenarios import Walk
+from test_homestead import samples
 
 
 class ContactTests(unittest.TestCase):
+    def test_both_yards(self):
+        walk = contact_walk()
+        states = samples(walk)
+        Walk.validate(walk, states, {'checks': []})
+        for yard in ('barn', 'pen'):
+            self.assertIn('shot ' + yard + '_03', walk.steps)
+            self.assertNotIn('right_skin', states[yard + '_07'])
+            # The first two defects reproduce the edge-on barn_03 in setting-down-02.
+            for frame, field, bad in [('03', 'pail_hand_y', -.2021), ('03', 'right_back_z', .0652),
+                                      ('03', 'right_curl', .25), ('06', 'right_curl', 1.),
+                                      ('08', 'right_wrist_width', 6.3), ('08', 'right_curl', .9),
+                                      ('15', 'right_bend', 23.), ('20', 'right_skin', .1),
+                                      ('carried', 'right_nail_out', -.1), ('down', 'right_grip', 'handle'),
+                                      ('returned', 'bucket_visible', True)]:
+                name = yard + '_' + frame
+                changed = {**states, name: {**states[name], field: bad}}
+                with self.subTest(name=name, field=field), self.assertRaisesRegex(AssertionError, field):
+                    Walk.validate(walk, changed, {'checks': []})
+
+    def test_turn_into_handle(self):
+        # Adjacent axes from the old barn_01 and barn_02. Dot ~.842 passed the flip check.
+        a = dict(pail_hand_x=.0449, pail_hand_y=-.9658, pail_hand_z=-.2553)
+        b = dict(pail_hand_x=.2125, pail_hand_y=-.6755, pail_hand_z=-.7060)
+        for frame in range(1, 8):
+            rows = [dict(a if i < frame else b, clock_seconds=i/30, pail_scale=1.,
+                         right_curl=0., bucket_u=.5, bucket_v=.6) for i in range(8)]
+            if frame <= 6:
+                with self.subTest(frame=frame), self.assertRaises(AssertionError):
+                    validate_pickup(rows)
+            else:
+                validate_pickup(rows)
+
     def test_reject_pops_and_slips(self):
         rows = [dict(clock_seconds=i/30, right_curl=i/5, pail_scale=1.-i/20,
                      bucket_u=.5+i/36, bucket_v=.6,

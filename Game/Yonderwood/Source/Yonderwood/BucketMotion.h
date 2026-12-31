@@ -67,6 +67,7 @@ struct BucketMotion
         double Water=0., Curl=1., Settle=0.;
         double Support=0., Head=0., Tail=0.;
         double Approach=1., Ground=0., Across=0., Down=0.;
+        double Wrist=1., Extension=0.;
         double HandleHeight()const{return 20.*Lift;}
 
         // Ease the visible displacement of the grip. Interpolating the
@@ -98,12 +99,17 @@ struct BucketMotion
             F.Down=Ease(Landing-.17,Landing);
             F.Curl=1.-Ease(Landing+.10,Landing+.21);
             F.Approach=1.-Ease(Landing+.21,Duration());
+            F.Wrist=F.Approach;
         };
         switch(Kind){
         case Action::Lift:
             // Arrive with the first wooden tap. Let the grip close and
             // take tension before the pail leaves the ground.
             F.Approach=Ease(0.,.13);
+            // Let the open wrist trail the reach. Extend toward the back
+            // of the hand mid-turn, then straighten before half closure.
+            F.Wrist=Ease(0.,.18);
+            F.Extension=22.*4.*F.Wrist*(1.-F.Wrist); // degrees
             F.Curl=Ease(.13,.24);
             F.Ground=1.-Ease(.27,Duration());
             F.Settle=Ease(.27,.44)*(1.-Ease(.44,Duration()));

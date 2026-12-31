@@ -64,12 +64,13 @@ void ServingFingers(Clay& M,const Anatomy& Shape,bool Under,double Curl)
     Digit(M,Thumb,Under?V(-.47,.72,-.45):V(.33,.89,-.42),&Shape);
 }
 
-void Fingers(Clay& M,const Anatomy& Shape,Grip Style,double Closure)
+void Fingers(Clay& M,const Anatomy& Shape,Grip Style,double Closure,
+             HandleFingers::Profile Support=HandleFingers::Profile::Bail)
 {
     if(Style==Grip::Handle){
         for(int I=0;I<5;++I){
             Joint Bones[5];
-            const V Width=HandleFingers::Pose(Bones,I,Closure);
+            const V Width=HandleFingers::Pose(Bones,I,Closure,Support);
             Digit(M,Bones,Width,I==4?&Shape:nullptr);
         }
         return;
@@ -236,9 +237,9 @@ UProceduralMeshComponent* MakeArm(AActor* Owner,UMaterialInterface* Material,USc
     Arm->SetVisibility(false);
     if(BlueBowl(Style)||Wraps(Style)||Style==Grip::Bowl||Style==Grip::Stroke){
         Rig.Held={MoveTemp(M.Points),MoveTemp(M.Normals)};
-        auto Bake=[&](double Curl){
+        auto Bake=[&](double Curl,HandleFingers::Profile Support){
             Clay Digits;
-            Fingers(Digits,Shape,Style,Curl);
+            Fingers(Digits,Shape,Style,Curl,Support);
             if(Left)Mirror(Digits);
             check(Digits.Points.Num()==5*DigitCount);
             return ArmMotion::Frame{MoveTemp(Digits.Points),MoveTemp(Digits.Normals)};
@@ -246,8 +247,18 @@ UProceduralMeshComponent* MakeArm(AActor* Owner,UMaterialInterface* Material,USc
         // Between widely spaced poses the pads cut across the inside of
         // their arc. Keep shorter arcs for the tight latch and stem grips.
         const int Steps=(Style==Grip::Latch||Style==Grip::Stalk)?10:(Style==Grip::Stroke||Style==Grip::Handle)?8:BlueBowl(Style)?4:0;
-        Rig.Flexion.Reserve(Steps);
-        for(int I=0;I<Steps;++I)Rig.Flexion.Add(Bake(double(I)/Steps));
+        auto SampleArc=[&](HandleFingers::Profile Support,int Intervals){
+            auto& Keys=Rig.Samples(Support);
+            Keys.Reserve(Intervals+1);
+            for(int I=0;I<=Intervals;++I)
+                Keys.Add(Bake(Intervals?double(I)/Intervals:1.,Support));
+        };
+        if(Steps)SampleArc(HandleFingers::Profile::Bail,Steps);
+        if(Style==Grip::Handle){
+            SampleArc(HandleFingers::Profile::Rung,Steps);
+            // The can is already held when it comes into view.
+            if(!Left)SampleArc(HandleFingers::Profile::Upright,0);
+        }
     }
     return Arm;
 }
@@ -263,8 +274,9 @@ void Articulate(UProceduralMeshComponent& Mesh,ArmMotion& Motion,const HandPose&
     const double Side=Left?-1.:1.;
     const V Shoulder(-12.,Side*24.,-33.);
     V ToShoulder=Pose.Facing.UnrotateVector(Shoulder-Pose.At);
-    if(Rig.LastShoulder.Equals(ToShoulder,.075)&&FMath::Abs(Load-Rig.LastLoad)<.005&&
+    if(Pose.Support==Rig.LastSupport&&Rig.LastShoulder.Equals(ToShoulder,.075)&&FMath::Abs(Load-Rig.LastLoad)<.005&&
         FMath::Abs(Curl-Rig.LastCurl)<.002)return;
+    Rig.LastSupport=Pose.Support;
     Rig.LastShoulder=ToShoulder;
     Rig.LastLoad=Load;
     Rig.LastCurl=Curl;
@@ -342,7 +354,7 @@ void Articulate(UProceduralMeshComponent& Mesh,ArmMotion& Motion,const HandPose&
             P.X+=Fold*.085*Load*P.Y;
             V Fore=Wrist+Bend.RotateVector(P-Wrist);
             V UpperSleeve=ElbowPoint+Lift.RotateVector(P+V(35,0,0));
-            if(Serving||Stirring||Stroking){
+            if(Serving||Stirring||Stroking||Pose.Style==Grip::Handle){
                 // Integrate the turning tangent around the wrist. The
                 // midpoint must match the pivot used for the rigid arm.
                 const double End=-2.*Wrist.X-3.;
@@ -364,12 +376,12 @@ void Articulate(UProceduralMeshComponent& Mesh,ArmMotion& Motion,const HandPose&
         Out.Points[K]=P;
         Out.Normals[K]=N;
     }
-    const int Steps=Rig.Flexion.Num();
+    const auto& Keys=Rig.Samples(Pose.Support);
+    const int Steps=FMath::Max(0,Keys.Num()-1);
     const double Sampled=Curl*Steps;
     const int Lower=FMath::FloorToInt(Sampled);
-    const int NextPose=Lower+1;
-    const auto& Start=Lower<Steps?Rig.Flexion[Lower]:Rig.Held;
-    const auto& End=NextPose<Steps?Rig.Flexion[NextPose]:Rig.Held;
+    const auto& Start=Keys.IsEmpty()?Rig.Held:Keys[Lower];
+    const auto& End=Lower<Steps?Keys[Lower+1]:Start;
     const double T=Sampled-Lower;
     for(int I=0;I<5;++I){
         // A small readjustment about the haft as the stroke reverses.
@@ -377,9 +389,9 @@ void Articulate(UProceduralMeshComponent& Mesh,ArmMotion& Motion,const HandPose&
         FQuat Twist(V::UpVector,Pressure);
         for(int J=0;J<DigitCount;++J){
             const int K=I*DigitCount+J,Index=Body+K;
-            const int First=Lower<Steps?K:Index,Last=NextPose<Steps?K:Index;
-            V P=FMath::Lerp(Start.Points[First],End.Points[Last],T);
-            V N=FMath::Lerp(Start.Normals[First],End.Normals[Last],T).GetSafeNormal();
+            const int Sample=Keys.IsEmpty()?Index:K;
+            V P=FMath::Lerp(Start.Points[Sample],End.Points[Sample],T);
+            V N=FMath::Lerp(Start.Normals[Sample],End.Normals[Sample],T).GetSafeNormal();
             if(Pressure!=0.){
                 double W=Ease(0.,20.,J/DigitSides);
                 P=FMath::Lerp(P,StirAnchor+Twist.RotateVector(P-StirAnchor),W);
@@ -409,14 +421,34 @@ bool Farm::StrokeNails(UProceduralMeshComponent& Arm,FVector (&World)[4])
     return true;
 }
 
-double Farm::HandleSurfaceError(UProceduralMeshComponent& Arm,bool Left)
+Farm::HandleMeasurements Farm::MeasureHandle(UProceduralMeshComponent& Arm,bool Left)
 {
     // Check the finished pose, including the interpolated rings between
     // joints. Prop position and orientation are checked independently.
     auto* Section=Arm.GetProcMeshSection(0);
-    if(!Section||Section->ProcVertexBuffer.Num()<5*DigitCount)return UE_BIG_NUMBER;
+    if(!Section||Section->ProcVertexBuffer.Num()<(PalmSection*ArmSubsteps+1)*ArmSides+5*DigitCount)return {};
     const auto& Vertices=Section->ProcVertexBuffer;
     const V Bar=HandleGrip::Anchor<V>(Left?-1.:1.);
+    // Opposite skin vertices move together as the forearm rotates. Taking
+    // their separation measures real thickness even with an edge-on hand.
+    auto Diameter=[&](int Row,int Angle){
+        const int A=Row*ArmSubsteps*ArmSides+Angle;
+        return V::Distance(Vertices[A].Position,Vertices[A+ArmSides/2].Position);
+    };
+    HandleMeasurements Result;
+    Result.WristWidth=Diameter(WristSection,0);
+    Result.WristDepth=Diameter(WristSection,ArmSides/4);
+    Result.PalmWidth=Diameter(PalmSection,0);
+    const int Thumb=Vertices.Num()-DigitCount;
+    auto Centre=[&](int Row){
+        const int A=Thumb+Row*DigitSides;
+        return (Vertices[A].Position+Vertices[A+DigitSides/2].Position)*.5;
+    };
+    const V Tip=Centre(DigitRows);
+    Result.ThumbHeight=Tip.Z-Bar.Z;
+    Result.ThumbDrop=-(Tip-Centre(3*DigitRows/4)).GetSafeNormal().Z;
+    const V Nail=Vertices[Thumb+DigitSkin+4*11+5].Position;
+    Result.NailOut=(Nail-Centre(35)).GetSafeNormal()|(Nail-Bar).GetSafeNormal2D();
     double Worst=0.;
     for(int I=0;I<5;++I){
         const int First=Vertices.Num()-(5-I)*DigitCount;
@@ -427,7 +459,8 @@ double Farm::HandleSurfaceError(UProceduralMeshComponent& Arm,bool Left)
         }
         Worst=FMath::Max(Worst,FMath::Abs(Gap));
     }
-    return Worst;
+    Result.SurfaceError=Worst;
+    return Result;
 }
 
 double Farm::StirSurfaceError(UProceduralMeshComponent& Arm,const FTransform& Spoon)

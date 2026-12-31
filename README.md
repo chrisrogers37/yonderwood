@@ -4,13 +4,13 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## Setting Down
+## A Human Touch
 
-**`setting-down-02` · Unreal Engine 5.9 · tested on Apple silicon**
+**`human-touch-01` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
-Cade tips the pail, reaches over the rim and sets it down. His thumb lifts first. The same hand model now wraps around the watering can, ladder rungs and well crank.
+Watch Cade’s right hand as he dips the watering can. His thumb rests high across the handle. It sits lower when he lifts a pail. On the loft ladder, both wrists keep their shape as he takes the next rung.
 
 A folded blanket sags between his palms, sways with his steps and settles as he stops.
 
@@ -115,10 +115,11 @@ The default engine directory is `/Users/Shared/Epic Games/UE_5.9`. If yours is e
 
 ```sh
 python3 -B Tools/build.py
-open Builds/homestead-02/Mac/Yonderwood.app
+build=$(python3 -B -c 'from Tools.build import version; print(version())')
+open "Builds/$build/Mac/Yonderwood.app"
 ```
 
-For the full test suite, quit the game and run `Tools/game verify --resume`. The runner packages the game if necessary, plays scripted routes and writes results to `Evidence/homestead-02/report.json`. It can take a while. Keep the game closed during timing tests. For a new build after changing game files, choose an unused build ID in [farm.json](Game/Yonderwood/Content/Tuning/farm.json). Each ID gets its own build and test folders.
+For the full test suite, quit the game and run `Tools/game verify --resume`. The runner packages the game if necessary, plays scripted routes and writes results to `Evidence/<build-id>/report.json`. It can take a while. Keep the game closed during timing tests. For a new build after changing game files, choose an unused build ID in [farm.json](Game/Yonderwood/Content/Tuning/farm.json). Each ID gets its own build and test folders.
 
 ## Where to look in the code
 

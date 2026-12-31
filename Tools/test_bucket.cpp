@@ -45,6 +45,38 @@ static void ReachThenLift()
     }
 }
 
+static void OpenWrist()
+{
+    BucketMotion Bucket;
+    Bucket.Pickup(0.);
+    // The hand is still diagonal at the last open sample of the barn and
+    // pasture walks. Reach the handle on the tap, finish turning as the
+    // fingers start to close, and take the full load only afterwards.
+    const auto Open=Bucket.At(3./30.,false);
+    assert(Open.Approach>.85&&Open.Curl==0.);
+    assert(Open.Wrist>.55&&Open.Wrist<.62);
+    assert(Open.Extension>20.&&Open.Extension<=22.);
+    const auto Tap=Bucket.At(.13,false);
+    assert(Tap.Approach==1.&&Tap.Curl==0.&&Tap.Wrist<1.);
+    const auto Aligned=Bucket.At(.18,false);
+    assert(Aligned.Wrist==1.&&Aligned.Extension==0.&&Aligned.Curl<.5);
+    for(int Rate:{30,60,120}){
+        auto Prev=Bucket.At(0.,false);
+        assert(Prev.Wrist==0.&&Prev.Extension==0.);
+        for(int I=1;I<=Rate;++I){
+            const double Now=double(I)/Rate;
+            const auto F=Bucket.At(Now,false);
+            assert(F.Wrist>=Prev.Wrist&&F.Wrist<=F.Approach);
+            assert((F.Wrist-Prev.Wrist)*Rate<8.34);
+            assert(F.Extension>=0.&&F.Extension<=22.);
+            if(F.Curl>=.5)assert(F.Wrist==1.&&F.Extension==0.);
+            const auto Paused=Bucket.At(Now,false);
+            assert(Paused.Wrist==F.Wrist&&Paused.Extension==F.Extension);
+            Prev=F;
+        }
+    }
+}
+
 static void LiftAndDraw()
 {
     assert(BucketMotion::Reach(95.,48.)==1.);
@@ -157,6 +189,7 @@ static void SetDown(int Home,bool Pour,bool Full)
         if(I<=500)assert(F.Curl==1.);
         if(I>=610)assert(F.Curl==0.);
         if(F.Curl>0.)assert(F.Approach==1.);
+        assert(F.Wrist==F.Approach&&F.Extension==0.);
         const auto Paused=Bucket.At(Now,false);
         assert(Paused.Ground==F.Ground&&Paused.Curl==F.Curl&&Paused.Approach==F.Approach);
         Prev=F;
@@ -202,6 +235,7 @@ static void Interrupt(int Home)
 int main()
 {
     ReachThenLift();
+    OpenWrist();
     LiftAndDraw();
     PourAcrossYards();
     for(int Home:{0,1}){

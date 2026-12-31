@@ -1,9 +1,13 @@
 """Frame-level checks for loading a pail and supporting a folded blanket."""
+from math import nextafter
+
 from probe import check
 from homestead_walks import HOME, carrying
+from touch_checks import held
 
 WOOL = dict(carry_wool=True, supply='blanket', visible_arms=2, right_grip='cloth',
             left_grip='cloth', wool_left=(0., .01), wool_right=(0., .01))
+BAIL = dict(right_curl=1., right_bend=(0., 22.), **held('right', 'bail'))
 
 
 def pickup(w, prefix, home):
@@ -15,6 +19,8 @@ def pickup(w, prefix, home):
                     bucket_u=(.35, .79), bucket_v=(.25, .86))
         if i <= 8:
             grip.update(pail_travel=(0., .01), pail_scale=1., bucket_tilt=(0., .01))
+        if i == 3:
+            grip.update(pail_hand_y=(-.7, -.5), right_back_z=(nextafter(.25, 1.), 1.))
         if i >= 4:
             grip.update(bucket_ray_error=(0., .001))
         if i >= 19:
@@ -24,19 +30,20 @@ def pickup(w, prefix, home):
         elif i == 6:
             grip.update(right_curl=(.15, .95))
         elif i >= 8:
-            grip.update(right_curl=1., right_skin=(0., .08), right_bend=(0., 22.))
+            grip.update(BAIL)
         w.shot(f'{prefix}_{i:02}', hud=False, **grip)
-    w.wait(.15).mark(prefix + '_carried', **carrying(home, False))
+    w.wait(.15).mark(prefix + '_carried', **carrying(home, False), **BAIL)
 
 
-def validate_rotation(prev, now):
+def validate_rotation(prev, now, minimum=.70):
     axes = ['pail_hand_' + a for a in 'xyz']
-    check(sum(prev[k] * now[k] for k in axes) > .70, 'Hand flipped during pickup')
+    dot = sum(prev[k] * now[k] for k in axes)
+    check(dot > minimum, f'Hand rotated too quickly (dot {dot:.3f}, expected > {minimum})')
 
 
 def validate_pickup(samples):
-    for prev, now in zip(samples, samples[1:]):
-        validate_rotation(prev, now)
+    for i, (prev, now) in enumerate(zip(samples, samples[1:]), 1):
+        validate_rotation(prev, now, .86 if i <= 6 else .70)
         check(0.032 < now['clock_seconds'] - prev['clock_seconds'] < .035, 'Skipped a pickup frame')
         check(now['right_curl'] >= prev['right_curl'], 'Handle released during lift')
         check(prev['pail_scale'] + .001 >= now['pail_scale'] >= .749, 'Pail scale reversed')
@@ -101,12 +108,12 @@ def contact_walk():
             w.wait(.01)
     for name, home in (('barn', 0), ('pen', 1)):
         pickup(w.key('H').reset().key('H'), name, home)
-        w.key().wait(.8).mark(name + '_down', target=45, **HOME)
+        w.key().wait(.8).mark(name + '_down', target=45, right_grip='empty', **HOME)
         w.key().key().mark(name + '_repeat', pail=home, pail_scale=1., bucket_busy=True,
                            pail_travel=(0., .01), right_grip='handle')
-        w.wait(1.2).mark(name + '_returned', **HOME)
+        w.wait(1.2).mark(name + '_returned', right_grip='empty', **HOME)
     # Cross the shortest-arc discontinuity at the far face of the pasture pail.
     w.at(478, -616).look(-173, -42).mark('far', target=45)
-    w.down('E').wait(.01).up('E').wait(.42).mark('before_turn', pail=1, bucket_busy=True)
-    w.do('look', -171, -42).mark('after_turn', pail=1, bucket_busy=True)
-    return w.wait(.5).shot('reverse', hud=False, **carrying(1, False))
+    w.down('E').wait(.01).up('E').wait(.42).mark('before_turn', pail=1, bucket_busy=True, **BAIL)
+    w.do('look', -171, -42).mark('after_turn', pail=1, bucket_busy=True, **BAIL)
+    return w.wait(.5).shot('reverse', hud=False, **carrying(1, False), **BAIL)

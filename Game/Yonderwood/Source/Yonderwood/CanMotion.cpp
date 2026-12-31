@@ -139,15 +139,24 @@ void AWalker::ShowBucketMotion(bool Available)
     // handles on their camera ray within the shorter view arm's reach.
     const double Reach=F.Approach*InView;
     if(Reach>.001||!Outgoing){
-        const auto Hold=HandleGrip::Pail(Rod.GetClampedToMaxSize(89.),SwingAxis.GetAxisY(),F.Ground);
+        const V Pad=Rod.GetClampedToMaxSize(89.);
+        const auto Hold=HandleGrip::Pail(Pad,SwingAxis.GetAxisY(),F.Ground);
         const double Effort=(.22+.53*F.Water+.2*F.Lift)*F.Curl*(1.-.88*F.Ground);
         Poses[1]=OnHandle(Hold,F.Curl,Effort);
-        // The open hand should relax on withdrawal, not keep turning to
-        // track a bar it has already released.
-        if(Reach<1.){
-            const auto Free=OnHandle(HandleGrip::Solve(V(57,34,-48),V::RightVector),0.,0.);
-            Poses[1].At=FMath::Lerp(Free.At,Poses[1].At,Reach);
-            Poses[1].Facing=FQuat::Slerp(Free.Facing.Quaternion(),Poses[1].Facing.Quaternion(),Reach).Rotator();
+        const double TurnWeight=F.Wrist*InView;
+        if(TurnWeight<1.){
+            const V StartPad(57,34,-48);
+            const auto Free=OnHandle(HandleGrip::Solve(StartPad,V::RightVector),0.,0.);
+            const FQuat GripFacing=Poses[1].Facing.Quaternion();
+            // Show the spread of the fingers as the wrist turns onto an
+            // end-on bail. A crosswise grip needs no extra extension.
+            const double Extension=F.Extension*InView*(1.-FMath::Abs(GripFacing.GetAxisZ().Y));
+            const FQuat Open=FQuat::Slerp(Free.Facing.Quaternion(),GripFacing,TurnWeight)*
+                FQuat(V::UpVector,FMath::DegreesToRadians(Extension));
+            // Rotate around the contact pad so the last part of the turn
+            // cannot pull the fingers off the handle's sight ray.
+            Poses[1].At=FMath::Lerp(StartPad,Pad,Reach)-Open.RotateVector(HandleGrip::Anchor<V>());
+            Poses[1].Facing=Open.Rotator();
         }
     }else Poses[1]={};
 

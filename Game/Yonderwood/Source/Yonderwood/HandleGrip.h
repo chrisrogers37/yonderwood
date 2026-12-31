@@ -21,7 +21,8 @@ template<class V> Pose<V> Place(V Pad,V Forward,V Across,double Side=1.)
 // Pad and the bar axis are in eye space. At arm's length, keep
 // the fingers parallel to the wood. For a distant prop, slide the direction
 // along the sight ray until the row lies across the arm (same screen line).
-template<class V> Pose<V> Align(V Pad,V Axis,V Rest,double Side,double Projection,bool Directed=false)
+template<class V> Pose<V> Align(V Pad,V Axis,V Rest,double Side,double Projection,
+                                bool Directed=false,bool UprightGrip=false)
 {
     const V Reach=Pad-V{-12.,41.*Side,-53.};
     // Keep the guide in front of the elbow even when looking straight down.
@@ -36,7 +37,12 @@ template<class V> Pose<V> Align(V Pad,V Axis,V Rest,double Side,double Projectio
     // depth give way gradually before the wrist would have to fold back.
     const double Bend=std::clamp((std::abs(Arm|Aim)-.42)/.33,0.,1.);
     const double Yield=Bend*Bend*(3.-2.*Bend);
-    const V Row=Aim+(Projected-Aim)*Yield;
+    // The upright can stays in hand. Keep a share of its real axis in
+    // the tilted grip instead of straightening the wrist completely.
+    // Weight by the shaft across the arm and its projected length. This
+    // fades out along the forearm or end-on, preserving the screen line.
+    const V Support=UprightGrip?Projected+Bar*((Arm^Bar).Size()*Projected.Size()):Projected;
+    const V Row=Aim+(Support-Aim)*Yield;
 
     // Rungs and can handles have interchangeable ends. The yard motion
     // chooses a bail end at pickup. Follow it through an upright turn, but
@@ -62,6 +68,6 @@ template<class V> Pose<V> Pail(V Pad,V Axis,double Ground)
 
 template<class V> Pose<V> Upright(V Pad,V Axis)
 {
-    return Align(Pad,Axis,V{0.,0.,-1.},1.,0.);
+    return Align(Pad,Axis,V{0.,0.,-1.},1.,0.,false,true);
 }
 }

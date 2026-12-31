@@ -3,6 +3,7 @@
 
 def hands_stress():
     from probe import check
+    from touch_checks import held
     from scenarios import Walk, morning, ROW0, STEP, PLACE
 
     class ContactWalk(Walk):
@@ -48,6 +49,10 @@ def hands_stress():
     w.up('C').wait(.8).mark('h_lake_done',can_dip=0,can_ripple=False,water_left=14)
     w.at(-837,-2769).aim(ROW0).key().wait(.55)
     w.shot('h_pour',pour_row=0,splash=True,handle_error=(0,.01)).wait(.83)
+    for frame in ('h_lower', 'h_dip', 'h_fill', 'h_heavy', 'h_pour'):
+        w.expected[frame].update(held('right', 'upright'), right_grip='handle',
+                                 right_curl=1., right_bend=(0., 22.), handle_error=(0., .01),
+                                 can_axis=(.80 if frame == 'h_pour' else .999, 1.00001))
     morning(w).aim(ROW0).key().down('S').wait(.15).up('S').wait(.6)
     w.mark('h_leave',picked=0,bed_0='ripe',hand_age=0)
     w.at(-837,-2769).aim(ROW0).wait(.32).key()
