@@ -281,8 +281,11 @@ void AFarmHUD::DrawHUD()
         if(D.Jam.Packed()&&D.Showing(Pocket::Jam))Item(TEXT("Berry jam"),D.Meal.Packed()?TEXT("For the heel of bread"):TEXT("For my next lunch"));
         if(D.Memory.Kept()&&D.Showing(Pocket::Seeds))Item(TEXT("Seeds in Granny's linen bag"));
     }
+    const auto Offer=D.Offer();
+    const bool ShowHint=P.Assist&&P.Prompt&&D.HintTime>0;
     const bool Prompt=D.Choice!=Aim::None;
-    const bool Speaking=D.Looking==Aim::Crock||D.Looking==Aim::Potter||D.Looking==Aim::Fergus||D.Looking==Aim::Greet||D.Looking==Aim::None;
+    const bool Speaking=D.Looking==Aim::Crock||D.Looking==Aim::Potter||D.Looking==Aim::Fergus||
+        D.Looking==Aim::Greet||D.Looking==Aim::None||(Offer.Managed&&!Offer.Available&&!ShowHint);
     if(Prompt||(Speaking&&D.SpeechTime>0)){
         const float Top=Prompt?535:578;
         Rect(284,Top,712,Prompt?151:84,Ink);
@@ -328,7 +331,7 @@ void AFarmHUD::DrawHUD()
         D.Ewe.Holding!=Supply::None||D.ParcelLift>0;
     float Y=Low?38:555;
     const bool AskSheep=D.Looking==Aim::Pat&&D.CanAskSheep();
-    if(P.Prompt&&D.HintTime>0){
+    if(ShowHint){
         const float Top=AskSheep?(P.Road&&D.Notice?138:92):(Low?Y:591);
         Rect(350,Top,580,44,Ink);Text(D.Hint,640,Top+12,Paper,1.04,1);
         if(!AskSheep)return;
@@ -337,10 +340,12 @@ void AFarmHUD::DrawHUD()
     if(D.Looking==Aim::Pot&&D.CookTime>0)return;
     if(D.Looking==Aim::Fergus&&!D.Mill.Ready())return;
     if(IsRoadObject(D.Looking)&&(D.Touch>0||!D.Road.CanUse(D.Looking)))return;
-    if(IsFarmObject(D.Looking)&&(D.Touch>0||!D.Yard.CanUse(D.Looking)))return;
-    if(IsCottageObject(D.Looking)&&(D.Touch>0||!D.Home.Available()))return;
-    if(D.Looking==Aim::Lavender&&!D.Home.CanBrush())return;
-    if(D.Looking==Aim::Bench&&(D.Crouched||D.Moving))return;
+    if(Offer.Managed){
+        if(!Offer.Available)return;
+    }else{
+        if(IsFarmObject(D.Looking)&&(D.Touch>0||!D.Yard.CanUse(D.Looking)))return;
+        if(IsCottageObject(D.Looking)&&(D.Touch>0||!D.Home.Available()))return;
+    }
     if(P.Highlight&&P.Assist==2&&D.Looking!=Aim::Eat)
     {
         auto Spot=Project(D.Target);
@@ -366,7 +371,8 @@ void AFarmHUD::DrawHUD()
         return;
     }
     FString Verb;
-    switch(D.Looking){
+    if(Offer.Managed)Verb=UTF8_TO_TCHAR(Offer.Verb);
+    else switch(D.Looking){
         case Aim::ClimbLoft:Verb=TEXT("Climb to Cade's loft");break;
         case Aim::LeaveLoft:Verb=TEXT("Climb down to the kitchen");break;
         case Aim::Marigold:Verb=TEXT("Gather marigold");break;
@@ -381,8 +387,6 @@ void AFarmHUD::DrawHUD()
         case Aim::Scales:Verb=TEXT("Tip the apple scales");break;
         case Aim::Well:Verb=TEXT("Turn the well crank");break;
         case Aim::Boat:Verb=TEXT("Launch the reed boat");break;
-        case Aim::Spinner:Verb=TEXT("Spin the little bird");break;
-        case Aim::Bell:Verb=TEXT("Ring the yard bell");break;
         case Aim::Stone:Verb=TEXT("Flick a pebble");break;
         case Aim::Pail:Verb=D.PailHome<0?TEXT("Take the bucket"):TEXT("Return the bucket");break;
         case Aim::DrawWater:Verb=D.PailFull?TEXT("Bucket full"):TEXT("Fill bucket at well");break;
@@ -390,8 +394,6 @@ void AFarmHUD::DrawHUD()
         case Aim::Hollow:Verb=D.Yard.Open?TEXT("Close the little door"):TEXT("Open the little door");break;
         case Aim::Lantern:Verb=D.Home.Lit?TEXT("Shade the lantern"):TEXT("Open the lantern hood");break;
         case Aim::Workbox:Verb=D.Home.TinOpen?TEXT("Close the sewing tin"):TEXT("Open the sewing tin");break;
-        case Aim::Lavender:Verb=TEXT("Brush the lavender");break;
-        case Aim::Bench:Verb=TEXT("Sit a while");break;
         case Aim::Fergus:Verb=TEXT("Talk to Fergus");break;
         case Aim::Potter:Verb=TEXT("Talk to the potter");break;
         case Aim::Join:Verb=D.Dinner.Served()?TEXT("Sit with Granny"):TEXT("Join Granny for supper");break;

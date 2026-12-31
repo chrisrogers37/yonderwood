@@ -18,6 +18,7 @@
 #include "Errand.h"
 #include "MillVisit.h"
 #include "CottageObjects.h"
+#include "ObjectOffer.h"
 #include "RoadObjects.h"
 #include "PassingVisit.h"
 #include "Satchel.h"
@@ -170,6 +171,15 @@ struct Life
     Aim Looking=Aim::None,Doing=Aim::None;
     FVector Target=FVector::ZeroVector;
     int Find(int Where)const{return Bowls[0]==Where?0:(Bowls[1]==Where?1:-1);}
+    // A target can remain in view during a reach or cooldown. Both the input
+    // handler and HUD ask about that same target, without consuming the action.
+    ObjectOffer Offer()const
+    {
+        const bool Busy=Touch>0 || Gesture.Busy() || Doing!=Aim::None || Pour>0 ||
+            Choice!=Aim::None || Jump>0 || Inspect>0 || PailHome>=0 ||
+            Ewe.Holding!=Supply::None || Meal.InHands() || Find(1)>=0;
+        return DecideOffer(Looking,Home,Yard,Moving,Crouched,Busy);
+    }
     double SongIn=22,SongTime=0;
     int Songs=0;
 };

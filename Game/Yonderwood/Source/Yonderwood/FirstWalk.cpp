@@ -724,8 +724,14 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     if(D.Looking==Aim::Fergus&&(!Prefs.HUD||D.Mill.Spoken()))Activate=false;
     if((D.Looking==Aim::Marigold||D.Looking==Aim::Yarrow||D.Looking==Aim::Chamomile||D.Looking==Aim::HerbBench)&&(D.Touch>0||D.Jump>0))Activate=false;
     const bool Reaching=D.Touch>0&&(D.Looking==Aim::Garden||D.Looking==Aim::Pat||D.Looking==Aim::Hay||D.Looking==Aim::Blanket||D.Looking==Aim::Parcel||D.Looking==Aim::Seeds||D.Looking==Aim::Pantry||D.Looking==Aim::Crock||D.Looking==Aim::Potter);
-    if(IsCottageObject(D.Looking) && (D.Touch>0||!D.Home.Available()))Activate=false;
-    if(IsFarmObject(D.Looking)&&(D.Touch>0||!D.Yard.CanUse(D.Looking)))Activate=false;
+    // Reject a blocked sit or a repeat brush before clearing speech and hints.
+    const auto Offer=D.Offer();
+    if(Offer.Managed){
+        if(!Offer.Available)Activate=false;
+    }else{
+        if(IsCottageObject(D.Looking)&&(D.Touch>0||!D.Home.Available()))Activate=false;
+        if(IsFarmObject(D.Looking)&&(D.Touch>0||!D.Yard.CanUse(D.Looking)))Activate=false;
+    }
     if(IsRoadObject(D.Looking)&&(D.Touch>0||!D.Road.CanUse(D.Looking)))Activate=false;
     if(Activate&&!D.Gesture.Busy()&&D.Doing==Aim::None&&D.Pour<=0&&!Reaching)
     {
@@ -795,7 +801,7 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
             if(D.Home.Brush()){Touch(); CottageSound(D.Looking);}
             break;
         case Aim::Bench:
-            if(!D.Crouched&&!D.Moving&&D.Home.Sit()){
+            if(D.Home.Sit()){
                 D.SeatYaw=FMath::FindDeltaAngleDegrees(double(Heading),112.);
                 D.SeatPitch=-6.-Tilt;
                 CottageSound(D.Looking);
