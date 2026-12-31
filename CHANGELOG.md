@@ -1,5 +1,13 @@
 # Playtest notes
 
+## homestead-02 · The Joined Homestead
+
+Explore the cottage bedrooms, loft and patio. The barn, garden well and woodland herbs from the Windows branch now share the same walk as the latest lighting, river and sheep changes.
+
+Cade grips the wooden handle and supports the bucket as it tips. Return spare water to the bucket's original spot to free your hands for the blanket. Restarting reopens the shutters, and the interaction hint follows your chosen key.
+
+Mac verification covers both water supplies, all thirteen satchel pockets, the route through the pen gate to the barn shelf, the woodland and optional supper. Windows needs a fresh playtest of the integrated changes.
+
 ## weather-01 · Light, Water & Weather
 
 Clouds drift over the valley and soften the sunlight. One breeze moves the leaves, awnings, smoke and pollen at different speeds. Look for ripples over the lake shallows, foam in the mill stream and broken bands of willow colour along the Oran. Low mist gathers around water in the cooler hours.

@@ -35,8 +35,11 @@ void AWalker::Present(float Dt)
     const bool BowlHeld=D.Find(1)>=0||D.Gesture.Bowl();
     const double Touch=FMath::Sin(UE_PI*FMath::Clamp(D.Touch/.85,0.,1.));
     const bool Produce=!D.Gesture.Busy()&&D.InspectedCrop()>=0&&!BowlHeld&&D.Touch<=0;
+    // A full garden can normally sits in the right hand. Stow it for the
+    // pail, but let a deliberate scoop, garden pour or inspection take over.
+    const bool BucketInHand=D.PailHome>=0||D.Bucket.Busy(T);
     const bool DefaultCan=D.Preview==Pocket::None&&!D.Inside&&
-        (D.Plot.Pours||D.Inspect>0||D.Doing==Aim::Lake||D.Lift>0||D.CanDip>0||D.Pour>0);
+        ((!BucketInHand&&D.Plot.Pours)||D.Inspect>0||D.Doing==Aim::Lake||D.Lift>0||D.CanDip>0||D.Pour>0);
     const bool ShowCan=!D.Gesture.Busy()&&!D.Home.Resting()&&!InspectGift()&&!D.Meal.InHands()&&!Bundle&&!BowlHeld&&
         D.Touch<=0&&(DefaultCan||(D.Preview==Pocket::Water&&D.Inspect>0));
     const bool Fruit=!D.Gesture.Busy()&&D.Jam.Holding()&&D.Showing(Pocket::Berries)&&!BowlHeld&&D.Touch<=0;
@@ -150,6 +153,9 @@ void AWalker::Present(float Dt)
     ShowHousehold(Bobbing);
     ShowHarvest(Bobbing);
     ShowCooking();
+    ShowBucketMotion(BucketInHand&&!ShowCan&&!BowlHeld&&!D.Gesture.Busy()&&
+        !D.Home.Resting()&&!D.Dinner.Seated&&D.Dinner.Blend<=0&&
+        Right.Style==Grip::Empty&&Left.Style==Grip::Empty);
     PlaceArms();
     if(Right.Style!=Grip::Stroke)ReleaseWool();
 }

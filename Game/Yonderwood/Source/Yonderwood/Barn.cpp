@@ -323,18 +323,49 @@ void AWalker::Barn()
     }
 
     auto* FarmRoot=Land->GetOwner();
-    Clay Pail,SurfaceWater;
-    Pail.Rod({0,0,0},{0,0,30},14,18,Timber,16);
-    Pail.Rod({0,0,30},{0,0,30.3},16,16,Dye(0x271d14),16);
-    for(double H:{4.,26.})Pail.Rod({0,0,H},{0,0,H+3},15+H*.135,15.4+H*.135,Iron,16);
-    for(double S:{-1.,1.})Pail.Rod({0,18*S,25},{0,7*S,48},1.2,1.2,Iron);
-    Pail.Rod({0,-8,48},{0,8,48},2,2,Timber);
-    SurfaceWater.Rod({0,0,30.4},{0,0,30.6},16,16,WaterTint,16);
-    auto* HeldPail=Pail.Mount(FarmRoot,Lit,Eye,false);
-    HeldPail->SetRelativeLocation({60,29,-54});
-    HeldPail->SetRelativeScale3D(V(.62));
+    // Separate the bail at its two rivets so the left hand can tip the
+    // staves while the right hand keeps its purchase. Leave the mouth open.
+    Clay Pail,Bail,SurfaceWater,Stream;
+    Pail.Rod({0,0,0},{0,0,2},14,14,Dye(0x402819),20);
+    for(int J=0;J<20;++J){
+        auto Radial=[](int K){double A=K*UE_PI/10.;return V(FMath::Cos(A),FMath::Sin(A),0);};
+        V A=Radial(J),B=Radial(J+1);
+        const Color Wood=Dye(J%3==0?0x965f38:J%3==1?0x875331:0x754425);
+        Pail.Quad(A*14,B*14,B*18+Up*30,A*18+Up*30,Wood);
+        Pail.Quad(A*13,A*16.6+Up*30,B*16.6+Up*30,B*13,Dye(0x56301d));
+        Pail.Quad(A*18+Up*30,B*18+Up*30,B*16.6+Up*30,A*16.6+Up*30,Dye(0xc28e57));
+        for(double H:{4.,26.}){
+            double R=14.45+H*4./30.;
+            Pail.Quad(A*R+Up*H,B*R+Up*H,B*(R+.4)+Up*(H+3),A*(R+.4)+Up*(H+3),Iron);
+            Pail.Quad(A*(R+.4)+Up*(H+3),B*(R+.4)+Up*(H+3),B*(R-.1)+Up*(H+3),A*(R-.1)+Up*(H+3),Iron);
+        }
+    }
+    for(double S:{-1.,1.}){
+        Pail.Rod({0,16*S,25},{0,19*S,25},2.3,1.6,Iron,12);
+        Bail.Rod({0,18.5*S,25},{0,9*S,48},.83,.83,Iron);
+        Bail.Rod({0,9*S,48},{0,7*S,48},1.,1.,Iron);
+        Bail.Rod({0,7*S,48},{0,8*S,48},2.15,2.15,Dye(0xbc9252),16);
+    }
+    Bail.Rod({0,-7,48},{0,7,48},2,2,Timber,16);
+    SurfaceWater.Rod({0,0,-.2},{0,0,0},16.4,16.4,WaterTint,20);
+    for(double Y0:{-7.,4.,8.})
+        SurfaceWater.Rod({-7,Y0,.04},{-2,Y0,.04},.21,.06,Dye(0xa5ccca));
+    auto* HeldPail=Bail.Mount(FarmRoot,Lit,Eye,false);
+    HeldPail->SetRelativeScale3D(V(.75)); // 2 cm grip matches the hand's 1.5 cm radius.
     Parts.Add(TEXT("HeldPail"),HeldPail);
-    Parts.Add(TEXT("PailWater"),SurfaceWater.Mount(FarmRoot,Lit,HeldPail,false));
+    auto* Staves=Pail.Mount(FarmRoot,Lit,HeldPail,false);
+    Parts.Add(TEXT("PailStaves"),Staves);
+    Parts.Add(TEXT("PailWater"),SurfaceWater.Mount(FarmRoot,Lit,Staves,false));
+    // A unit arc. Stretch the run and fall to the moving lip and trough.
+    for(int J=0;J<14;++J){
+        auto Edge=[](int K,int Side){
+            const double T=K/14.,A=Side*UE_PI/4.,Scale=1.-.58*T;
+            return V(T,FMath::Cos(A)*Scale,-T*(.21+.79*T)+.018*FMath::Sin(A)*Scale);
+        };
+        for(int S=0;S<8;++S)
+            Stream.Quad(Edge(J,S),Edge(J,S+1),Edge(J+1,S+1),Edge(J+1,S),S==2?Dye(0xb9dcdf):WaterTint);
+    }
+    Parts.Add(TEXT("PailStream"),Stream.Mount(FarmRoot,Lit,Land,false));
     for(int I=0;I<2;++I){
         const V T=Valley::At(TroughSpot(I));
         Map.Block(TroughSpot(I),162,65);
@@ -352,6 +383,7 @@ void AWalker::Barn()
         Parts.Add(StockPart(TEXT("TroughWater"),I),Level);
         auto* Bucket=Pail.Mount(FarmRoot,Lit,Land);
         Bucket->SetRelativeLocation(Valley::At(PailSpot(I)));
+        Bail.Mount(FarmRoot,Lit,Bucket);
         Parts.Add(StockPart(TEXT("YardPail"),I),Bucket);
     }
     FRandomStream Wear(Map.Seed+8719);

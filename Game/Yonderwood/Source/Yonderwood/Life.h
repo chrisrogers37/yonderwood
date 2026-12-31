@@ -4,6 +4,7 @@
 #include "Garden.h"
 #include "HandAction.h"
 #include "Care.h"
+#include "BucketMotion.h"
 #include "SheepPress.h"
 #include "SheepFollow.h"
 #include "SheepStroke.h"
@@ -49,6 +50,8 @@ struct Life
     int KitchenPick=0, CookMask=0, CookPrior=0;
     double CookTime=0,BrothTurn=0,HearthLean=0,HearthStartHeight=StandingEyeHeight;
     Care Ewe;
+    TSet<int> ClosedShutters;
+    BucketMotion Bucket;
     int PailHome=-1;
     bool PailFull=false, TroughFull[2]={false,false};
     Lunch Meal;
@@ -101,6 +104,9 @@ struct Life
             StrokeLeft=0;
             Ewe.Dawn();
             TroughFull[0]=TroughFull[1]=false;
+            Bucket={};
+            PailHome=-1;
+            PailFull=false;
             Meal.Dawn();
             Jam.Dawn();
             Trip.Dawn();

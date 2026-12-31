@@ -23,8 +23,8 @@ int main()
     Plant=HerbBundle{};
     assert(Plant.Growing()&&!Plant.Noticed);
     static_assert(int(Pocket::Harvest)==3&&int(Pocket::Turnips)==9&&int(Pocket::GoldenBeets)==10);
-    static_assert(PackList::Capacity==11);
-    for(int I=0;I<=PackList::Capacity;++I){
+    static_assert(PackList::Capacity==13);
+    for(int I=0;I<=int(Pocket::Yarrow);++I){
         const int Type=I==3?0:I==9?1:I==10?2:-1;
         assert(HarvestType(Pocket(I))==Type&&IsHarvest(Pocket(I))==(Type>=0));
     }
@@ -52,8 +52,19 @@ int main()
     assert(After.Count==0);
     After.AddHarvest({0,0,2});
     assert(After.Count==1&&After.Items[0]==Pocket::GoldenBeets&&After.Quantities[0]==2);
+    constexpr Pocket All[]={Pocket::Chamomile,Pocket::Jar,Pocket::Flowers,Pocket::Harvest,
+        Pocket::Berries,Pocket::Jam,Pocket::Seeds,Pocket::Lunch,Pocket::Water,Pocket::Turnips,
+        Pocket::GoldenBeets,Pocket::Marigold,Pocket::Yarrow};
+    static_assert(sizeof(All)/sizeof(All[0])==PackList::Capacity);
     PackList Full;
-    for(int I=0;I<PackList::Capacity;++I)Full.Add(Pocket(I),1);
+    Full.Add(Pocket::None,1);
+    assert(Full.Count==0);
+    for(Pocket Item:All){
+        assert(Item!=Pocket::None&&Full.Find(Item)==-1);
+        Full.Add(Item,1);
+    }
+    assert(Full.Count==PackList::Capacity);
     Full.Add(Pocket::Water,2);
-    assert(Full.Count==PackList::Capacity&&Full.Find(Pocket::Water)==8);
+    assert(Full.Count==PackList::Capacity&&Full.Find(Pocket::None)==-1);
+    for(int I=0;I<Full.Count;++I)assert(Full.Find(All[I])==I&&Full.Quantities[I]==1);
 }

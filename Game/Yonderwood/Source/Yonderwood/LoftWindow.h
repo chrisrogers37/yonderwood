@@ -11,7 +11,6 @@ inline const Opening Windows[]={
     {{83,-3890,160},0,75,92}
 };
 inline FName Leaf(int I,int S){return FName(S<0?TEXT("ShutterL"):TEXT("ShutterR"),I+1);}
-inline const FName Closed(TEXT("Shut"));
 
 inline Farm::Clay LinenPanels(double Seconds,double Open)
 {

@@ -22,7 +22,8 @@ def _meet(w):
 
 def pasture_stay():
     from probe import check
-    from scenarios import EWE, NEW_PEN, RACK, RAIL, TO_GATE, TO_STRAY, Walk, morning, path
+    from scenarios import (EWE, NEW_PEN, RACK, TO_GATE, TO_STRAY, Walk,
+                           back_to_ewe, blanket_shelf, morning, path)
 
     class PastureWalk(Walk):
         def validate(self, states, report):
@@ -82,7 +83,8 @@ def pasture_stay():
     path(w, TO_GATE).wait(3).aim(EWE).shot('fl_gate', sheep='settled', target=8, **NEW_PEN)
     w.go(-345, -320).aim(RACK).key().wait(1).aim(EWE).key().wait(1.2)
     w.mark('fl_hay', fed=True, warm=False, supply='none', pats=2)
-    w.aim(RAIL).key().wait(1).go(-408, -258).aim(EWE).key().wait(3)
+    blanket_shelf(w).mark('fl_shelf', target=16, folded=True).key().wait(1)
+    back_to_ewe(w).mark('fl_blanket', target=8, supply='blanket', carry_wool=True).key().wait(3)
     w.shot('fl_care', sheep='settled', warm=True, fed=True, covered=True, pats=2)
     morning(w.go(-780, -215)).go(-435, -215).aim(EWE).wait(.24)
     return w.shot('fl_visit', sheep='settled', familiar=True, welcomed=True, target=8)

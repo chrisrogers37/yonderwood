@@ -146,6 +146,7 @@ public:
     void BendToLake();
     void BendToRow();
     void BendToHousehold();
+    void ShowBucketMotion(bool Available);
     void ShowCanMotion(bool ShowCan,double Bobbing);
     void AdvanceHands(double Dt,const FVector& Head,const FVector& View);
     void ShowHousehold(double Bobbing);

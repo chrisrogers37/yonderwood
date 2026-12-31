@@ -72,7 +72,7 @@ def road_walk():
 
 def travel_pace():
     from scenarios import Walk
-    from chamomile_walks import BENCH
+    from chamomile_walks import BENCH, YARD
 
     w = Walk().wait(.65)
     # One second on the same level stretch. At fixed 30 Hz, .99 ends on
@@ -97,7 +97,9 @@ def travel_pace():
     w.option(1, 'Right', 4).mark('top_pace', pace=400)
     w.option(1, 'Enter').close().mark('restored', menu=-1, **DEFAULT)
 
-    w.at(-1600, -4130).go(*BENCH).look(0, -35)
-    stop = dict(x=(-1150, -1130), y=(-4140, -4120), target=40, jog=False, **DEFAULT)
+    # Enter through the shed opening, then turn toward the workbench.
+    x, y = BENCH
+    w.at(*YARD[-1]).go(720, -1880).go(x, y).look(0, -35)
+    stop = dict(x=(x-10, x+10), y=(y-10, y+10), z=22., target=40, jog=False, **DEFAULT)
     w.shot('bench_stop', **stop)
     return w.wait(.7).mark('bench_still', **stop)

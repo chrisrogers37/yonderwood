@@ -236,7 +236,7 @@ UProceduralMeshComponent* MakeArm(AActor* Owner,UMaterialInterface* Material,USc
         };
         // Between widely spaced poses the pads cut across the inside of
         // their arc. Keep shorter arcs for the tight latch and stem grips.
-        const int Steps=(Style==Grip::Latch||Style==Grip::Stalk)?10:Style==Grip::Stroke?8:BlueBowl(Style)?4:0;
+        const int Steps=(Style==Grip::Latch||Style==Grip::Stalk)?10:(Style==Grip::Stroke||Style==Grip::Handle)?8:BlueBowl(Style)?4:0;
         Rig.Flexion.Reserve(Steps);
         for(int I=0;I<Steps;++I)Rig.Flexion.Add(Bake(double(I)/Steps));
     }

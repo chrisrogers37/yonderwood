@@ -4,11 +4,15 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## Light, Water & Weather
+## The Joined Homestead
 
-**`weather-01` · Unreal Engine 5.9 · tested on Apple silicon**
+**`homestead-02` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
+
+Try the ladder beside the crockery shelf. Open and close the shutters, climb down and head out to the barn. Use **E or click** to take a bucket beside either trough. Fill it at the garden well. Both troughs take either bucket. After a pour the bucket goes back where you found it. You can also return it to that spot by hand, even when full. The watering can keeps its own supply.
+
+Head into the woods for chamomile, yarrow and marigold. Open the satchel with **Q**. Bring chamomile back to the workbench in the herb shed.
 
 Pause by the lily pads and watch the wind cross the lake. At the mill, follow the faster water past the wheel. When you reach the village, watch the awning and the chimney smoke, then look for a still pocket of water under the willows. Come back at sunset for low mist along the Oran.
 
@@ -22,7 +26,7 @@ Walk with WASD or the arrows. R toggles a faster run, and holding Shift sprints 
 
 ## The Living Pasture
 
-Look for the sheep near the oak. Face her with empty hands. **Tap E or click** to stroke her. Watch for her ears to soften as your hand moves through the wool. **Hold E or the left mouse button** to ask her to stay. After 45 seconds of active play or at dawn, whichever comes first, she'll start grazing her way around the area. She only follows again if you hold to invite her. Lead her through the open gate by the barn if you like. Hay and a blanket are optional.
+Look for the sheep near the oak. Face her with empty hands. **Tap E or click** to stroke her. Watch for her ears to soften as your hand moves through the wool. **Hold E or the left mouse button** to ask her to stay. After 45 seconds of active play or at dawn, whichever comes first, she'll start grazing her way around the area. She only follows again if you hold to invite her. Lead her through the open gate by the barn if you like. Find hay by the gate and a folded blanket on the shelf in the barn. Both are optional.
 
 For a quiet evening, open the cottage door and watch the fingers leave the latch. Face a blue bowl on the shelf by the window. Lift it, walk to the table and set it on the mat. Set a second place and sit down for supper.
 
@@ -103,10 +107,10 @@ The default engine directory is `/Users/Shared/Epic Games/UE_5.9`. If yours is e
 
 ```sh
 python3 -B Tools/build.py
-open Builds/weather-01/Mac/Yonderwood.app
+open Builds/homestead-02/Mac/Yonderwood.app
 ```
 
-For the full test suite, quit the game and run `Tools/game verify --resume`. The runner packages the game if necessary, plays scripted routes and writes results to `Evidence/weather-01/report.json`. It can take a while. Keep the game closed during timing tests. For a new build after changing game files, choose an unused build ID in [farm.json](Game/Yonderwood/Content/Tuning/farm.json). Each ID gets its own build and test folders.
+For the full test suite, quit the game and run `Tools/game verify --resume`. The runner packages the game if necessary, plays scripted routes and writes results to `Evidence/homestead-02/report.json`. It can take a while. Keep the game closed during timing tests. For a new build after changing game files, choose an unused build ID in [farm.json](Game/Yonderwood/Content/Tuning/farm.json). Each ID gets its own build and test folders.
 
 ## Where to look in the code
 

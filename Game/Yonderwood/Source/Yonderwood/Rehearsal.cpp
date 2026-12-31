@@ -1,4 +1,6 @@
 #include "Evening.h"
+#include "LoftWindow.h"
+#include "Stock.h"
 #include "UnrealClient.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Camera/CameraComponent.h"
@@ -344,9 +346,16 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
                 State->SetNumberField(TEXT("finger_gap"),Farm::StirSurfaceError(*Part,Spoon->GetComponentTransform()));
                 State->SetNumberField(TEXT("spoon_error"),FVector::Distance(GripPoint,Fingers));
             }else if(Shown==Farm::Grip::Handle){
-                FVector Rod=Parts.FindChecked(TEXT("Can"))->GetRelativeTransform().TransformPosition({-4,19,12});
-                FVector Fingers=Part->GetRelativeTransform().TransformPosition({3.65,-3.1,0});
-                State->SetNumberField(TEXT("handle_error"),FVector::Distance(Rod,Fingers));
+                const auto* Pail=Parts.FindChecked(TEXT("HeldPail")).Get();
+                const FVector Rod=Pail->IsVisible()?Pail->GetRelativeTransform().TransformPosition({0,0,48}):
+                    Parts.FindChecked(TEXT("Can"))->GetRelativeTransform().TransformPosition({-4,19,12});
+                if(Pail->IsVisible()){
+                    const double Width=2.*FMath::Max(1.,Rod.X)*FMath::Tan(FMath::DegreesToRadians(Eye->FieldOfView*.5));
+                    State->SetNumberField(TEXT("bucket_u"),Rod.X>0?.5+Rod.Y/Width:-1.);
+                    State->SetNumberField(TEXT("bucket_v"),Rod.X>0?.5-Rod.Z*16./(9.*Width):-1.);
+                }
+                const FVector Fingers=Part->GetRelativeTransform().TransformPosition({3.65,-3.1,0});
+                State->SetNumberField(Pail->IsVisible()?TEXT("bucket_grip_error"):TEXT("handle_error"),FVector::Distance(Rod,Fingers));
             }
             State->SetNumberField(I?TEXT("right_curl"):TEXT("left_curl"),Poses[I].Curl);
             if(I==1)State->SetNumberField(TEXT("right_height"),Part->GetRelativeLocation().Z);
@@ -386,7 +395,35 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetBoolField(TEXT("barn_full"),Day.TroughFull[0]);
     State->SetBoolField(TEXT("pasture_full"),Day.TroughFull[1]);
     State->SetNumberField(TEXT("oak_door"),Day.Yard.Door);
-    State->SetNumberField(TEXT("wood_yaw"),0);
+    const auto* HeldBucket=Parts.FindChecked(TEXT("HeldPail")).Get();
+    State->SetBoolField(TEXT("bucket_visible"),HeldBucket->IsVisible());
+    State->SetBoolField(TEXT("bucket_busy"),Day.Bucket.Active(Day.Time));
+    State->SetBoolField(TEXT("bucket_water"),Parts.FindChecked(TEXT("PailWater"))->IsVisible());
+    State->SetBoolField(TEXT("bucket_stream"),Parts.FindChecked(TEXT("PailStream"))->IsVisible());
+    const double Up=Parts.FindChecked(TEXT("PailStaves"))->GetUpVector().Z;
+    State->SetNumberField(TEXT("bucket_tilt"),FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Up,-1.,1.))));
+    for(int I=0;I<2;++I)
+        State->SetBoolField(I?TEXT("yard_bucket_1"):TEXT("yard_bucket_0"),
+            Parts.FindChecked(Farm::StockPart(TEXT("YardPail"),I))->IsVisible());
+    // Measure both leaves, independently of the requested hinge state.
+    int OpenCount=0,ShutCount=0;
+    for(int W=0;W<UE_ARRAY_COUNT(LoftWindow::Windows);++W){
+        auto Opening=[&](int Side){
+            const double Yaw=Parts.FindChecked(LoftWindow::Leaf(W,Side))->GetRelativeRotation().Yaw;
+            return Side*FRotator::NormalizeAxis(Yaw-LoftWindow::Windows[W].Yaw);
+        };
+        const double LeftLeaf=Opening(-1),RightLeaf=Opening(1);
+        if(FMath::Abs(LeftLeaf-90.)<.1&&FMath::Abs(RightLeaf-90.)<.1)++OpenCount;
+        if(FMath::Abs(LeftLeaf)<.1&&FMath::Abs(RightLeaf)<.1)++ShutCount;
+        if(W==5){
+            State->SetBoolField(TEXT("bedroom_shut"),Day.ClosedShutters.Contains(W));
+            State->SetNumberField(TEXT("bedroom_left"),LeftLeaf);
+            State->SetNumberField(TEXT("bedroom_right"),RightLeaf);
+        }
+    }
+    State->SetNumberField(TEXT("shutters_closed"),Day.ClosedShutters.Num());
+    State->SetNumberField(TEXT("shutters_open"),OpenCount);
+    State->SetNumberField(TEXT("shutters_shut"),ShutCount);
     State->SetNumberField(TEXT("oak_yaw"),Parts.FindChecked(TEXT("OakDoor"))->GetRelativeRotation().Yaw);
     State->SetBoolField(TEXT("lamp_lit"),Day.Home.Lit);
     State->SetNumberField(TEXT("lamp_open"),Day.Home.Lamp);

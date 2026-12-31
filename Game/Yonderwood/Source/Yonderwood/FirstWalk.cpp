@@ -93,6 +93,11 @@ void AWalker::SetUp()
 void AWalker::ResetEvening()
 {
     Day=Life{};
+    // Restart can come from anywhere, outside the nearby hinge update.
+    for(int W=0;W<UE_ARRAY_COUNT(LoftWindow::Windows);++W)
+        for(int Side:{-1,1})
+            Parts.FindChecked(LoftWindow::Leaf(W,Side))->SetRelativeRotation(
+                FRotator(0,LoftWindow::Windows[W].Yaw+90.*Side,0));
     CanPoseTime=-1.;
     ShowChamomile();
     ShowMouseLog();
@@ -153,7 +158,7 @@ void AWalker::Play(float Dt,AHands* H)
         if(Day.Choice!=Aim::None&&!H->Drag)H->ClearPointer();
     }
     if(Action(H,TEXT("Inspect"),true)&&Prefs.HUD&&Day.Choice==Aim::None&&
-        !Day.Meal.InHands()&&!Day.Dinner.Seated&&Day.Dinner.Blend<=0&&!Day.Home.Resting()&&
+        Day.PailHome<0&&!Day.Bucket.Busy(Day.Time)&&!Day.Meal.InHands()&&!Day.Dinner.Seated&&Day.Dinner.Blend<=0&&!Day.Home.Resting()&&
         Day.Doing==Aim::None&&!Day.Gesture.Busy()&&Day.Pour<=0&&Day.Jump<=0){
         Day.Inspect=Day.ParcelLift=Day.CookTime=0;
         Day.Preview=Pocket::None;
@@ -163,19 +168,13 @@ void AWalker::Play(float Dt,AHands* H)
         return;
     }
     Day.Time+=Dt;
-    Parts.FindChecked(TEXT("HeldPail"))->SetVisibility(Day.PailHome>=0);
-    Parts.FindChecked(TEXT("PailWater"))->SetVisibility(Day.PailFull);
-    for(int I=0;I<2;++I){
-        Parts.FindChecked(StockPart(TEXT("YardPail"),I))->SetVisibility(Day.PailHome!=I);
-        Parts.FindChecked(StockPart(TEXT("TroughWater"),I))->SetRelativeLocation(Valley::At(TroughSpot(I),Day.TroughFull[I]?44:24));
-    }
     // The hinges remember their position while moving between rooms.
     if(FVector::DistSquared(Position,LoftWindow::Windows[0].Center)<2500.*2500.){
         for(int W=0;W<UE_ARRAY_COUNT(LoftWindow::Windows);++W){
             const auto& Win=LoftWindow::Windows[W];
             auto* LeftPanel=Parts.FindChecked(LoftWindow::Leaf(W,-1)).Get();
             double HingeAngle=FMath::Abs(FRotator::NormalizeAxis(LeftPanel->GetRelativeRotation().Yaw-Win.Yaw));
-            double Goal=LeftPanel->ComponentHasTag(LoftWindow::Closed)?0.:90.;
+            double Goal=Day.ClosedShutters.Contains(W)?0.:90.;
             if(HingeAngle!=Goal){
                 HingeAngle=FMath::FInterpConstantTo(HingeAngle,Goal,double(Dt),125.);
                 for(int S:{-1,1})Parts.FindChecked(LoftWindow::Leaf(W,S))->SetRelativeRotation(FRotator(0,Win.Yaw+S*HingeAngle,0));
@@ -428,21 +427,22 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         }
         return;
     }
+    if(D.Bucket.Busy(D.Time))return;
+    const bool CarryingPail=D.PailHome>=0;
+    if(CarryingPail && (Action(H,TEXT("Inspect"),true)||Action(H,TEXT("Lunch"),true)))
+        Tell(TEXT("I'll put the bucket back first."));
     auto HandleWindow=[&](int Start,int End){
-        if(!D.Inside||D.Gesture.Busy()||D.Doing!=Aim::None)return false;
+        if(CarryingPail||!D.Inside||D.Gesture.Busy()||D.Doing!=Aim::None)return false;
         for(int W=Start;W<End;++W){
             const auto& Win=LoftWindow::Windows[W];
             const FVector Ray=Win.Center-Head;
             if(Ray.Size()>195 || (Ray.GetSafeNormal()|(HasPointer?Pointer:View))<.94)continue;
             if((Ray|FRotator(0,Win.Yaw,0).RotateVector(FVector(0,1,0)))>=0)continue;
-            auto* Panel=Parts.FindChecked(LoftWindow::Leaf(W,-1)).Get();
-            bool Shut=Panel->ComponentHasTag(LoftWindow::Closed);
             if(Press||H->Click){
-                if(Shut)Panel->ComponentTags.Remove(LoftWindow::Closed);
-                else Panel->ComponentTags.AddUnique(LoftWindow::Closed);
-                Shut=!Shut;
+                if(!D.ClosedShutters.Remove(W))D.ClosedShutters.Add(W);
             }
-            D.Hint=Shut?TEXT("E / Click   Open shutters"):TEXT("E / Click   Close shutters");
+            D.Hint=Binding(TEXT("Use"))+(D.ClosedShutters.Contains(W)?
+                TEXT(" / Click   Open shutters"):TEXT(" / Click   Close shutters"));
             D.HintTime=.12;
             return true;
         }
@@ -463,7 +463,7 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     }
     if(D.Inside && P.Y < -3424)return;
     if(AnswerVisit(H,Press))return;
-    if(!D.Gesture.Busy()&&LunchAction(H,Press||H->Click)){D.SpeechTime=D.CookTime=0;return;}
+    if(!CarryingPail&&!D.Gesture.Busy()&&LunchAction(H,Press||H->Click)){D.SpeechTime=D.CookTime=0;return;}
     double Best=.65;
     auto Test=[&](Aim Item,FVector Spot,double Reach,int Row=-1)
     {
@@ -568,7 +568,7 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         for(int I=0;I<2;++I){
             if(I==0 && (P.Y< -1540 || P.X<618 || P.X>1250))continue;
             if(I==1 && !Map.InPen(P))continue;
-            if(D.PailHome<0 || (D.PailHome==I && !D.PailFull))Test(Aim::Pail,Valley::At(PailSpot(I),30),190,I);
+            if(!CarryingPail || D.PailHome==I)Test(Aim::Pail,Valley::At(PailSpot(I),30),190,I);
             Test(Aim::Trough,Valley::At(TroughSpot(I),46),199,I);
         }
         // Avoid reaching through the oak or interrupting an offer of hay.
@@ -591,7 +591,7 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         if(D.PailHome>=0)Test(Aim::DrawWater,Valley::At(CropWell(),99),CropWellReach);
         else if(D.Plot.Level()<1. && D.Jump<=0)Test(Aim::Lake,Valley::At(CropWell(),99),CropWellReach);
         double Shore=Valley::Lake(P);
-        if(Shore<162&&D.Plot.Level()<1.&&D.Jump<=0&&LakeInReach())
+        if(!CarryingPail&&Shore<162&&D.Plot.Level()<1.&&D.Jump<=0&&LakeInReach())
         {
             Point Toward=(Point(3020,7690)-P).GetSafeNormal();
             if((Tilt<12 && ((XY(View)|Toward)>.24||Shore<0||Tilt< -54))||
@@ -611,6 +611,14 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     if(D.Inside && P.X < -240 && P.Y > -2840 && !D.Gesture.Busy())
         Test(Aim::ClimbLoft,{-352,-2592,184},224);
     if(D.Looking==Aim::None && HandleWindow(1,5))return;
+    // Keep the door usable, but don't let other tools displace a carried bucket.
+    if(CarryingPail && D.Looking!=Aim::Door && D.Looking!=Aim::Pail &&
+       D.Looking!=Aim::DrawWater && D.Looking!=Aim::Trough){
+        D.SheepInput.Cancel();
+        D.Looking=Aim::None;
+        if(Press||H->Click)Tell(TEXT("I'll put the bucket back where I found it."));
+        return;
+    }
     const bool Ask=D.Looking==Aim::Pat&&D.CanAskSheep();
     const bool WasAsking=D.SheepInput.Active();
     const bool ByMouse=WasAsking?D.SheepInput.UsingPointer():PointerPress;
@@ -729,7 +737,6 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         case Aim::Hay:
         case Aim::Blanket:
         {
-            if(D.PailHome>=0){Tell(TEXT("I need a free hand."));break;}
             const Supply Item=D.Looking==Aim::Hay?Supply::Hay:Supply::Blanket;
             if(!D.Ewe.Available(Item))
             {
@@ -814,11 +821,21 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
                         TEXT("Onions browning in butter. I know that smell."));
             break;
         case Aim::Pail:
-            if(D.Ewe.Holding!=Supply::None){Tell(TEXT("I need a free hand."));break;}
-            D.PailHome=D.PailHome<0?D.Row:-1;
-            Tell(D.PailHome<0?TEXT("Bucket returned."):TEXT("I can fill this at the garden well."));
+            if(D.Ewe.Holding!=Supply::None||HeldID>=0){Tell(TEXT("I need a free hand."));break;}
+            if(CarryingPail){
+                D.Bucket.Return(D.Time,D.PailFull,D.PailHome);
+                D.PailHome=-1;
+                D.PailFull=false;
+                Tell(TEXT("Bucket returned."));
+            }else{
+                D.Inspect=D.Touch=0;
+                D.Bucket.Pickup(D.Time);
+                D.PailHome=D.Row;
+                Tell(TEXT("I can fill this at the garden well."));
+            }
             break;
         case Aim::DrawWater:
+            if(!D.PailFull)D.Bucket.Draw(D.Time);
             D.PailFull=true;
             Tell(TEXT("A full bucket for either trough."));
             break;
@@ -826,6 +843,7 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
             if(D.TroughFull[D.Row])Tell(TEXT("Enough water for today."));
             else if(!D.PailFull)Tell(TEXT("I can top this up with a bucket from the well."));
             else{
+                D.Bucket.Pour(D.Time,D.Row,D.PailHome);
                 D.TroughFull[D.Row]=true;
                 D.PailFull=false;
                 D.PailHome=-1;

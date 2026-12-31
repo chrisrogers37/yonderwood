@@ -77,7 +77,7 @@ void AWalker::AdvanceSheep(float Dt)
     if(Map.InPen(D.Animal)&&D.AtGate&&(D.Animal-Point(-212,-215)).Size()<55)
     {
         D.Pet=Sheep::Settled;
-        D.Hint=TEXT("There's hay and a folded blanket by the gate.");
+        D.Hint=TEXT("Hay by the gate, a folded blanket on the barn shelf.");
         D.HintTime=3.7;
     }
 }

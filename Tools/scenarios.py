@@ -13,6 +13,7 @@ from hand_walks import hands_stress
 from spoon_walk import spoon_angles
 from landscape_walk import landscape_views
 from medieval_walk import medieval_views
+from homestead_walks import homestead_walk, homestead_details, homestead_views
 from weather_walk import weather_views, weather_motion
 from road_walks import installed_road, road_walk, travel_pace
 from pasture_walks import pasture_stay, pasture_controls, installed_pasture
@@ -379,10 +380,19 @@ def garden_clock():
     return w
 
 RACK=(-355,-452,107)
-RAIL=(-180,-452,113)
 EWE=(-267,-216,116)
 NEW_PEN=dict(fed=False,warm=False,familiar=False,welcomed=False,supply='none',covered=False,
              rack_hay=True,folded=True,carry_wool=False,carry_hay=False)
+
+# The barn opens onto the yard. Walk around the west fence and through the
+# pen gate in both directions so a dropped blanket fails the delivery checks.
+PEN_TO_BARN=[(-445,-215),(-884,-215),(-884,-1040),(-425,-1210),(425,-1210),(1100,-1210)]
+
+def blanket_shelf(w):
+    return path(w,PEN_TO_BARN).go(1100,-1290).look(-90,-27)
+
+def back_to_ewe(w):
+    return path(w,PEN_TO_BARN[::-1]).go(-420,-254).aim(EWE)
 
 def care():
     w=Walk().key('R')
@@ -390,17 +400,23 @@ def care():
     w.wait(3).shot('quiet',target=8,familiar=False,at_ease=1,offer_cheek=0,muzzle_pitch=(-1.3,-1.1))
     w.go(-340,-320).aim(RACK).shot('hayrack',target=15)
     w.key().key().wait(1).shot('handful',**grips(right='hay'),carry_hay=True,rack_hay=False,supply='hay')
-    w.aim(RAIL).key().wait(1).mark('swapped',supply='blanket',carry_wool=True,carry_hay=False,rack_hay=True)
-    w.key().wait(1).mark('replaced',**NEW_PEN)
-    w.aim(RACK).key().wait(1).go(-450,-215).go(-782,-215).mark('left',**NEW_PEN)
-    w.go(-450,-215).go(-327,-314).aim(RAIL).mark('rail',target=16)
+    w.key().wait(1).mark('hay_replaced',**NEW_PEN)
+    w.aim(RACK).key().wait(1).mark('leave_with_hay',supply='hay',carry_hay=True)
+    w.go(-450,-215).go(-782,-215).mark('left',**NEW_PEN)
+    blanket_shelf(w).mark('barn_shelf',target=16).key().wait(1).mark('unfolded',supply='blanket',carry_wool=True)
+    w.key().wait(1).mark('replaced',target=16,**NEW_PEN)
+    # Only the blanket travels between the barn and pen. Swap it at the rack.
+    back_to_ewe(w.key().wait(1)).go(-340,-320).aim(RACK).mark('brought_back',target=15,supply='blanket',folded=False)
+    w.key().wait(1).mark('swapped',supply='hay',carry_wool=False,carry_hay=True,rack_hay=False,folded=True)
+    w.key().wait(1).mark('rack_reset',**NEW_PEN)
+    blanket_shelf(w).mark('shelf_again',target=16)
     w.do('pointer',.5,.5).key('LeftMouseButton').wait(1.15).shot('quilt',**grips(right='cloth'),supply='blanket',folded=False,carry_wool=True)
-    w.go(-420,-254).aim(EWE).wait(1.15).shot('ready',target=8)
+    back_to_ewe(w).wait(1.15).shot('ready',target=8,supply='blanket',carry_wool=True)
     w.do('pointer',.5,.5).key('LeftMouseButton').key().wait(3).key('H')
     w.shot('snug',pats=0,fed=False,warm=True,covered=True,rest=(.99,1),folded=False,supply='none',hud=False)
     w.aim(EWE).key().wait(.43).shot('stroke',pats=1,warm=True).wait(1)
-    w.go(-345,-320).aim(RAIL).key().wait(.95).mark('already_used',supply='none',warm=True,folded=False)
-    w.aim(RACK).key().wait(1).aim(EWE).mark('offer',target=8,supply='hay')
+    blanket_shelf(w).key().wait(.95).mark('already_used',target=16,supply='none',warm=True,folded=False)
+    back_to_ewe(w).go(-345,-320).aim(RACK).key().wait(1).aim(EWE).mark('offer',target=8,supply='hay')
     w.key().key().wait(1.1).shot('clover',supply='none',pats=1,warm=True,fed=True,chew=(3,4.1),rack_hay=False)
     w.key('H').option(3,'Right',8).close().mark('sky_only',warm=True,fed=True,preview=7,familiar=False)
     w.option(4,'Right',6).option(4,'Enter').close().mark('midnight',clock=(24,24.1),covered=True,fed=True)
@@ -417,17 +433,17 @@ def care():
     w.key('Escape').wait(3).shot('cheek',welcome=0,welcomed=True,at_ease=1,offer_cheek=1,target=8,muzzle_roll=(-13.1,-12.9))
     w.key().wait(.58).shot('answers',pats=2,offer_cheek=0,right_grip='stroke',stroke_v=(.28,.80),muzzle_roll=(12.9,13.1)).up('C').wait(.52)
     w.go(-345,-314).aim(RACK).key().wait(.98).aim(EWE).key().wait(1).mark('just_hay',fed=True,warm=False)
-    w.aim(RAIL).key().wait(1).mark('carrying',supply='blanket')
+    blanket_shelf(w).key().wait(1).mark('carrying',supply='blanket')
     morning(w).mark('folded_again',supply='none',fed=False,warm=False,carry_wool=False,rack_hay=True,folded=True)
     return w.reset().mark('clean',**FRESH,**NEW_PEN,**GARDEN_START)
 
 def pasture():
     # A visit without prompts. Rebind Use, crouch and watch the ears.
     w=Walk().option(6,'Left').option(21,'Enter').key('F').close()
-    pen(flock(w.key('R'))).key('H').go(-312,-322).aim(RAIL)
+    blanket_shelf(pen(flock(w.key('R'))).key('H'))
     w.key().wait(1).mark('unbound',target=16,supply='none',assistant=0,hud=False,use_key='F')
     w.key('F').wait(1.1).mark('in_hand',supply='blanket',carry_wool=True)
-    w.go(-401,-232).aim(EWE).key('F').wait(3.1)
+    back_to_ewe(w).mark('returned',target=8,supply='blanket').key('F').wait(3.1)
     w.go(-405,-95).down('C').wait(.6).aim((-288,-215,104))
     w.shot('straw',target=8,covered=True,rest=(.99,1),stance=(105,107),hud=False,assistant=0,fed=False)
     w.key('F').wait(1).shot('listening',pats=1,warm=True,hud=False)
@@ -448,7 +464,8 @@ def supplies():
     w.shot('both_hands',**grips('basket','hay'),supply='hay',carry_hay=True,pours=2,lifted=False,**ALL,**UNEATEN)
     w.key('B').mark('occupied',supply='hay',carry_hay=True,pours=2,**ALL,**UNEATEN)
     w.aim(EWE).key().wait(1.1).mark('fed_first',fed=True,warm=False,pours=2,**ALL)
-    w.aim(RAIL).key().wait(1.1).aim(EWE).key().wait(3)
+    blanket_shelf(w).mark('fold',target=16).key().wait(1.1)
+    back_to_ewe(w).mark('deliver',target=8,supply='blanket',**ALL).key().wait(3)
     w.mark('together',fed=True,warm=True,covered=True,pours=2,**ALL)
     w.key('H').go(-422,-225).go(-357,-96).down('C').wait(.62).aim(EWE)
     w.shot('resting',target=8,stance=(105,107),covered=True,**ALL)
@@ -1061,25 +1078,31 @@ def home_details():
     w.at(-600,-2895).aim(LAMP).key().wait(.15).mark('hushed',volume=0,lamp_lit=False,object_audio=0.)
     return w.reset().mark('relit',**FRESH,**HOME_START)
 
-# Farm objects are deliberately independent of gathering, care and supper.
-YARD_FRESH=dict(spin_age=10.,bell_age=10.,stone_age=10.,badge=0.,oak_door=0.,
-                pebble=False,spray=False,ripple=False,wing_roll=-26.,bell_roll=0.,wood_yaw=0.,oak_yaw=0.)
+# Check the yard bucket separately from the garden can and the village well.
+BUCKETS_HOME=dict(pail=-1,pail_full=False,bucket_visible=False,bucket_water=False,bucket_busy=False,bucket_stream=False,
+                  yard_bucket_0=True,yard_bucket_1=True)
+YARD_FRESH=dict(spin_age=10.,bell_age=10.,stone_age=10.,oak_door=0.,barn_full=False,pasture_full=False,
+                pebble=False,spray=False,ripple=False,wing_roll=-26.,bell_roll=0.,oak_yaw=0.,**BUCKETS_HOME)
 
 def yard_path(w):
     w.go(-665,-2830).look(108,-11).mark('found_bird',target=29,**YARD_FRESH)
     w.key('H').shot('garden_bird',hud=False).key().wait(.27).shot('flap',target=29,spin_age=(.31,.61),
             wing_roll=(2.,65.),object_audio=(3.3,3.85)).wait(.5)
     w.shot('turning',spin_age=(.8,1.3),hud=False).go(-574,-2828).go(-545,-2050).go(-448,-1590)
-    w.go(-173,-1420).go(385,-1300).go(425,-1210).aim([590,-1210,131]).mark('old_latch',target=11)
+    w.go(-173,-1420).go(385,-1300).go(425,-1210).look(0,-4).mark('open_barn',inside=False,target=0)
     w.go(420,-991).look(3,2).shot('bell_rope',target=30,spin_age=(4.,10.),wing_roll=-26.,hud=False)
     w.key().wait(.23).shot('strike',bell_age=(.30,.53),bell_roll=(-30.,-4.),object_audio=(2.15,2.6))
-    w.wait(2.6).shot('bell_still',bell_roll=0.,object_audio=0.).go(391,-1210).go(455,-1490)
-    w.look(-10,-11).shot('tools',hud=False).go(330,-1210).go(-425,-1210).go(-884,-940)
-    w.go(-879,-220).go(-805,-75).look(0,-11).shot('waking',target=32,badge=0.,hud=False)
-    w.key().wait(.3).shot('turn_sign',badge=(.2,.8)).wait(.78).shot('sleeping',badge=1.,hud=False)
-    w.go(-884,-215).go(-445,-215).look(0,-15).shot('open_pen',badge=1.,sheep='grazing',invites=0)
-    w.go(-884,-215).go(-912,-936).go(-480,-1260).go(-469,-1650).go(-552,-2400).go(-620,-2790)
-    w.go(-620,-2960).go(*STEP).look(0,-22).key('H').mark('at_latch',target=6,badge=1.,invites=0,water=0)
+    w.wait(2.6).shot('bell_still',bell_roll=0.,object_audio=0.).go(425,-1210).go(940,-1210)
+    w.go(940,-1280).look(-90,-42).shot('tools',target=45,hud=False,**BUCKETS_HOME)
+    w.key().wait(.8).shot('barn_bucket',pail=0,pail_full=False,bucket_visible=True,yard_bucket_0=False)
+    w.go(904,-1210).go(152,-1210).go(146,-1880).go(-557,-1920).go(-547,-3012).go(-1011,-3190)
+    w.look(180,-25).shot('garden_well',target=46,pail=0,water=0).key().wait(1.15)
+    w.shot('drawn_bucket',pail=0,pail_full=True,bucket_water=True,water=0).go(-547,-3012)
+    path(w,TO_GATE).look(0,-15).shot('open_pen',pail_full=True,sheep='grazing',invites=0)
+    w.go(223,-215).go(223,-487).look(-90,-39).shot('pasture_trough',target=47,pasture_full=False)
+    w.key().wait(.4).shot('tipping',bucket_busy=True,bucket_visible=True,bucket_stream=True)
+    w.wait(1.1).shot('fresh_water',pasture_full=True,barn_full=False,water=0,**BUCKETS_HOME)
+    path(w.go(223,-215),TO_GATE[::-1]).look(0,-22).key('H').mark('at_latch',target=6,pasture_full=True,invites=0,water=0)
     return w
 
 def oak_path(w):
@@ -1102,10 +1125,10 @@ def bridge_path(w):
 
 def farm_walk():
     w=yard_path(Walk().wait(.7))
-    bridge_path(w).mark('remember_sign',badge=1.,oak_door=0.)
-    oak_path(w).mark('after_oak',badge=1.,oak_door=1.,inside=False)
+    bridge_path(w).mark('still_full',pasture_full=True,oak_door=0.)
+    oak_path(w).mark('after_oak',pasture_full=True,oak_door=1.,inside=False)
     w.invitation().go(-300,-2984).look(28,-14).wait(12)
-    w.shot('back_to_supper',badge=1.,oak_door=1.,inside=True,**SEATED)
+    w.shot('back_to_supper',pasture_full=True,barn_full=False,oak_door=1.,inside=True,**SEATED)
     return w.reset().mark('begin_again',**YARD_FRESH,**FRESH)
 
 def farm_details():
@@ -1121,9 +1144,9 @@ def farm_details():
     w.wait(2.6).look(90,-27)
     click().look(58,-19).wait(.72).key('H').shot('water',hud=False,spray=True,ripple=True)
     w.wait(.72).shot('current_rings',hud=False,spray=False,ripple=True).wait(2.)
-    w.at(-750,-85).look(7,-16).shot('ewe_day',target=32,badge=0.,hud=False)
-    click().wait(.95).shot('ewe_night',badge=1.,wood_yaw=(179.9,180.),hud=False)
-    click().wait(.95).key('H').mark('ewe_reset',badge=0.,wood_yaw=0.)
+    w.at(328,-487).look(-90,-42).shot('pen_bucket',target=45,hud=False,**BUCKETS_HOME)
+    click().wait(.95).shot('lifted_bucket',pail=1,pail_full=False,yard_bucket_1=False,bucket_visible=True,hud=False)
+    click().wait(.95).key('H').mark('returned_bucket',pasture_full=False,**BUCKETS_HOME)
     w.at(408,-995).look(2,-5).shot('bell_prompt',target=30)
     click().wait(.8).key().mark('decay',bell_age=(.9,1.5),object_audio=(1.3,1.97))
     w.wait(2).option(18,'Left',8).close().look(0,-6)
@@ -1305,8 +1328,9 @@ def installed():
     w.go(-95,-2984).go(-194,-2984).go(-260,-3152)
     morning(w).aim(SEEDS).shot('saved_seeds',target=20,**ON_BOARD,**SEATED,**NEW_LUNCH)
     w.key().wait(1).mark('collected',**IN_PACK,**SEATED,**NEW_LUNCH)
-    pen(flock(w.reset().key('R'))).go(-325,-320).aim(RAIL).key().wait(1)
-    w.go(-408,-258).aim(EWE).key().wait(2.9).shot('tucked_in',sheep='settled',warm=True,covered=True,rest=(.98,1))
+    blanket_shelf(pen(flock(w.reset().key('R')))).mark('installed_shelf',target=16,folded=True).key().wait(1)
+    back_to_ewe(w).mark('installed_blanket',target=8,supply='blanket',carry_wool=True)
+    w.key().wait(2.9).shot('tucked_in',sheep='settled',warm=True,covered=True,rest=(.98,1))
     w.go(-780,-215)
     morning(w).go(-435,-215).aim(EWE).wait(6.6).shot('familiar',familiar=True,offer_cheek=1)
     to_step(by_window(w.reset()).key()).look(175,-9).key('B').wait(.64).shot('bread_and_cheese',jam_visible=False,**UNWRAPPED,**grips('cloth','cloth'))
@@ -1359,8 +1383,9 @@ def keys():
     return w.option(22,'Enter').close().reset().mark('restored',rate=12,**FRESH)
 
 def homefront():
-    w=Walk().wait(.65).go(-1320,-3110).look(8,10).shot('cottage',door_open=False,door_angle=0,resolution='1920x1080')
-    w.go(*STEP).look(0,-22).shot('latch',target=6).key().wait(.78)
+    # Keep the approach on the porch side of the new garden well.
+    w=Walk().wait(.65).go(-1180,-3000).go(-1320,-3110).look(8,10).shot('cottage',door_open=False,door_angle=0,resolution='1920x1080')
+    w.go(-1180,-3000).go(*STEP).look(0,-22).shot('latch',target=6).key().wait(.78)
     w.shot('open',door_open=True,door_uses=1,door_angle=1).key().wait(.78).mark('shut',door_open=False,door_angle=0)
     w.do('pointer',.5,.5).key('LeftMouseButton').wait(.75).mark('click',door_open=True,door_uses=3)
     w.enter().look(180,-20).key().mark('clearance',inside=True,door_open=True,door_uses=3)
@@ -1377,14 +1402,14 @@ def homefront():
     w.at(-3380,-4310).look(-90,-27).mark('wool',target=8).key('LeftMouseButton').wait(.24)
     w.shot('pet',pats=1,invites=0)
     w.at(-452,-1370).look(8,7).shot('hayloft')
-    w.at(425,-1210).aim([590,-1210,131]).shot('barn',target=11)
-    w.key().mark('hay',hint='The latch is fast. I can smell the hay through the slats.')
+    w.at(425,-1210).look(0,-4).shot('barn',target=0).go(835,-1210).go(835,-1280).look(-90,-39)
+    w.mark('barn_trough',target=47).key().mark('needs_water',barn_full=False,hint='I can top this up with a bucket from the well.')
     w.at(50,-3070).aim([153,-3070,166]).mark('height',target=10)
     w.key().mark('stool',hint='She had to stand on the stool for the last few marks.')
     w.at(-6,-3135).aim([-6,-3272,110]).mark('pot',target=12)
     w.key().mark('onions',hint='Onions browning in butter. I know that smell.')
     w.at(-95,-2880).aim([-60,-2750,110]).key().mark('table',target=13,invites=0,hint='The blue bowls are on the shelf by the window.')
-    w.reset().go(-1320,-3110).look(8,10).option(3,'Left',5).close().key('H')
+    w.reset().go(-1180,-3000).go(-1320,-3110).look(8,10).option(3,'Left',5).close().key('H')
     return w.wait(.5).shot('porch_dusk',preview=19,hud=False,door_open=False)
 
 def pointer():
