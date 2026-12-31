@@ -13,6 +13,7 @@ from hand_walks import hands_stress
 from spoon_walk import spoon_angles
 from landscape_walk import landscape_views
 from medieval_walk import medieval_views
+from placement_walks import placement_walk
 from contact_walks import contact_walk
 from homestead_motion import homestead_motion
 from village_walks import village_views, village_motion
@@ -1107,7 +1108,7 @@ def yard_path(w):
     path(w,TO_GATE).look(0,-15).shot('open_pen',pail_full=True,sheep='grazing',invites=0)
     w.go(223,-215).go(223,-487).look(-90,-39).shot('pasture_trough',target=47,pasture_full=False)
     w.key().wait(.4).shot('tipping',bucket_busy=True,bucket_visible=True,bucket_stream=True)
-    w.wait(1.1).shot('fresh_water',pasture_full=True,barn_full=False,water=0,**BUCKETS_HOME)
+    w.wait(1.55).shot('fresh_water',pasture_full=True,barn_full=False,water=0,**BUCKETS_HOME)
     path(w.go(223,-215),TO_GATE[::-1]).look(0,-22).key('H').mark('at_latch',target=6,pasture_full=True,invites=0,water=0)
     return w
 

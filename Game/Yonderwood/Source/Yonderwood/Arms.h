@@ -34,6 +34,7 @@ inline constexpr double CradleYaw=40.;
 inline constexpr double StirHeight=56.;
 inline constexpr double StirRadius=1.07;
 inline const FVector StirAnchor(3.8,-2.95,0);
+double HandleSurfaceError(UProceduralMeshComponent& Arm,bool Left);
 double StirSurfaceError(UProceduralMeshComponent& Arm,const FTransform& Spoon);
 // Sample the posed stroke mesh, from index to little finger.
 bool StrokeNails(UProceduralMeshComponent& Arm,FVector (&World)[4]);

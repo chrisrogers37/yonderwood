@@ -1,4 +1,5 @@
 #pragma once
+#include "HandleGrip.h"
 #include <algorithm>
 
 namespace Farm::CrankGrip
@@ -38,7 +39,7 @@ template<class V> Pose<V> Solve(double Age,bool FromPositiveY,V Pin,V Axis)
     const V Up{0.,0.,1.};
     const V Normal=(Sight^Axis)*(FromPositiveY?1.:-1.);
     const V Across=Up+(Normal-Up)*(Reach*Ease(.08,.42,Normal.Z));
-    const V Back=(Across-Forward*(Forward|Across)).GetSafeNormal();
-    return {Pad-Forward*3.65+Back*3.1,Forward,Back,Reach,Curl,Load};
+    const auto Hand=HandleGrip::Place(Pad,Forward,Across);
+    return {Hand.Palm,Hand.Forward,Hand.Back,Reach,Curl,Load};
 }
 }

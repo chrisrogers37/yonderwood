@@ -59,11 +59,15 @@ static void Actions()
         Bucket.Pour(F.Now+=1.,1-Home,Home);
         assert(S.Advance(F,true)&&S.Playing==Cue::Tip);
         F.Now+=.7;
-        assert(!S.Advance(F,true)&&std::abs(S.Left-.56)<1.e-8);
+        assert(!S.Advance(F,true)&&std::abs(S.Left-1.20)<1.e-8);
         Bucket={}; // dawn or cancellation
         assert(!S.Advance(F,true)&&S.Left==0.);
         Bucket.Return(F.Now+=1.,true,Home);
         assert(S.Advance(F,true)&&S.Playing==Cue::ReturnFull);
+        F.Now+=.39;
+        assert(!S.Advance(F,true)&&std::abs(S.Left-.36)<1.e-8);
+        Bucket={};
+        assert(!S.Advance(F,true)&&S.Left==0.);
         Bucket.Return(F.Now+=1.,false,Home);
         assert(S.Advance(F,true)&&S.Playing==Cue::Lower);
     }
@@ -103,7 +107,20 @@ static void SoundTiming()
     assert(Sample(Cue::Fold,.29)==0.&&Sample(Cue::Fold,.4)!=0.);
     assert(Sample(Cue::Stroke,.38)==0.&&Sample(Cue::Stroke,.78)!=0.);
     assert(Sample(Cue::Tip,.32)==0.&&Sample(Cue::Tip,.41)!=0.);
-    assert(Sample(Cue::Tip,.96)==0.&&Sample(Cue::Tip,1.128)!=0.);
+    assert(Sample(Cue::Tip,.96)==0.&&Sample(Cue::Tip,1.128)==0.);
+    assert(Sample(Cue::Lower,.23)==0.&&Sample(Cue::ReturnFull,.23)!=0.);
+    for(Cue C:{Cue::Tip,Cue::Lower,Cue::ReturnFull}){
+        const double Land=C==Cue::Tip?1.55:.40;
+        // Silence the slosh to isolate the first tap. The handle's dry
+        // click follows the base, while the grip is still closed.
+        auto Tap=[&](double T){return Acoustics::Contact(C,T,0.,.15);};
+        assert(Tap(Land-.001)==0.&&Tap(Land+.001)!=0.);
+        if(C!=Cue::ReturnFull){
+            auto Dry=[&](double T){return Sample(C,T)-Tap(T);};
+            assert(Dry(Land+.039)==0.&&Dry(Land+.041)!=0.);
+        }else assert(Tap(Land+.041)==Acoustics::Contact(Cue::Lower,Land+.041,0.,.15));
+        assert(Sample(C,Land+.20)==0.);
+    }
     // Check margin for ambience and a stronger splash at the trough.
     for(int K=int(Cue::Up);K<=int(Cue::Stroke);++K){
         std::mt19937 G(2815+K);

@@ -1,7 +1,7 @@
 """Frame checks for the homestead at the rehearsal driver's fixed 30 Hz."""
 from math import dist
 
-from homestead_walks import BOTTOM, HOME, OPEN, REACH, SHUT, TOP, WATERED, carrying, tipping
+from homestead_walks import BOTTOM, HOME, OPEN, REACH, SHUT, TOP, WATERED, carrying, setting_down, tipping
 from probe import check
 
 CLIMB_FRAMES = 84  # 2.8 seconds
@@ -28,6 +28,7 @@ def _ladder(w, direction):
         hand = CONTACTS.get(rung)
         phase = rung / CLIMB_FRAMES
         grip = {hand + '_grip': 'handle', hand + '_curl': (.85, 1),
+                hand + '_skin': (0., .08), hand + '_bend': (0., 22.),
                 hand + '_rung_error': (0, .3), **SOUND} if hand else {}
         _tick(w, f'{direction}_{i:02}', hand is not None or rung == 68,
               climbing=True, ladder_phase=(phase - .015, phase + .015), inside=True, **grip)
@@ -58,14 +59,14 @@ def _bucket(w):
 
 def _pour(w):
     _bucket(w).mark('ready', target=47, **carrying(0, True)).down('E').wait(.01).up('E')
-    # The first drops land at .45 s and the last at .91 s. Both the
-    # completion cue and the yard pail must wait for the entire 1.26 s.
-    for i in range(38):
+    # Flow ends at .91 s, the foot lands at 1.55 s and the hand clears at 1.90 s.
+    for i in range(57):
+        hold = tipping(0) if i < 38 else setting_down(0, i >= 47, i >= 53)
         fill = 0 if i <= 13 else 1 if i >= 28 else (.0001, .9999)
         support = dict(visible_arms=2, left_grip='cradle') if 6 <= i <= 31 else {}
         _tick(w, f'pour_{i:02}', i in (7, 12, 20, 30, 36),
               barn_full=False, pasture_full=False, bucket_fill=fill,
-              bucket_stream=11 <= i <= 27, **support, **tipping(0), **SOUND)
+              bucket_stream=11 <= i <= 27, **support, **hold, **SOUND)
     w.shot('settled', hud=False, hint=WATERED, barn_full=True, pasture_full=False, **HOME, **QUIET)
 
 

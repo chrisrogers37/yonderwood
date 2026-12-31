@@ -87,16 +87,16 @@ static void PourAcrossYards()
     Bucket.Pour(5.,1,0);
     assert(Bucket.Home==0&&Bucket.Trough==1&&Bucket.Busy(5.));
     double Remaining=1.;
-    for(int I=0;I<126;++I){
+    for(int I=0;I*.01<Bucket.Duration();++I){
         const auto F=Bucket.At(5.+I*.01,false);
         assert(F.Water>=0.&&F.Water<=Remaining);
         Remaining=F.Water;
         if(F.Stream>0.)assert(F.Tip>0.&&F.Lift==1.&&F.Curl==1.);
-        if(F.Curl<1.)assert(F.Water==0.&&F.Stream==0.&&F.Lower>0.);
+        if(F.Curl<1.)assert(F.Water==0.&&F.Stream==0.&&F.Ground==1.);
     }
     assert(Bucket.At(5.4,false).Stream>.5&&Bucket.At(5.7,false).Tip==1.);
-    assert(Bucket.At(6.25,false).Lower>.99&&Remaining==0.);
-    assert(!Bucket.Busy(6.26)&&!Bucket.Active(6.26));
+    assert(Bucket.At(6.55,false).Ground==1.&&Remaining==0.);
+    assert(!Bucket.Busy(6.90)&&!Bucket.Active(6.90));
     Bucket.Pickup(7.);
     assert(Bucket.Home<0&&Bucket.Trough<0&&!Bucket.Busy(7.));
 }
@@ -105,13 +105,13 @@ static void FollowTheWater(int Home,int Trough)
 {
     BucketMotion Bucket;
     Bucket.Pour(10.,Trough,Home);
-    assert(Bucket.Home==Home&&Bucket.Trough==Trough&&Bucket.Duration()==1.26);
+    assert(Bucket.Home==Home&&Bucket.Trough==Trough);
     assert(Bucket.Fill(9.)==0.&&Bucket.Fill(10.44)==0.);
     const auto Airborne=Bucket.At(10.4,true);
     assert(Airborne.Stream>0.&&Airborne.Head>0.&&Airborne.Head<1.);
     assert(Bucket.Fill(10.46)>0.&&Bucket.Fill(10.92)==1.);
     double Level=0.;
-    for(int I=0;I<1260;++I){
+    for(int I=0;I*.001<Bucket.Duration();++I){
         const double Now=10.+I*.001;
         const auto F=Bucket.At(Now,true);
         const double Fill=Bucket.Fill(Now);
@@ -121,6 +121,7 @@ static void FollowTheWater(int Home,int Trough)
         if(Fill>0.&&Fill<1.)assert(F.Head==1.&&F.Stream>0.);
         if(F.Stream>0.)assert(F.Tail>=0.&&F.Tail<F.Head&&F.Head<=1.&&F.Support==1.);
         if(F.Tip>.1)assert(F.Support==1.);
+        if(I<1150)assert(F.Ground==0.&&F.Curl==1.&&F.Approach==1.);
         if(I>=800){
             const double Drop=Bucket.At(Now-.001,true).HandleHeight()-F.HandleHeight();
             assert(Drop>=0.&&Drop<.22); // at most 220 cm/s on the way down
@@ -129,18 +130,59 @@ static void FollowTheWater(int Home,int Trough)
     }
     const auto LastDrops=Bucket.At(10.85,true);
     assert(LastDrops.Water==0.&&LastDrops.Tail>0.&&LastDrops.Tail<1.);
-    assert(Bucket.Busy(11.25)&&!Bucket.Busy(11.26)&&Bucket.Fill(11.26)==1.);
-    // The last part of the descent slows as the fingers let go.
-    auto Height=[&](double Now){return Bucket.At(Now,true).HandleHeight();};
-    const double Early=Height(11.10)-Height(11.15);
-    const double Middle=Height(11.15)-Height(11.20);
-    const double Late=Height(11.20)-Height(11.25);
-    assert(Early>Middle&&Middle>Late&&Late>0.);
+    assert(Bucket.Busy(11.89)&&!Bucket.Busy(11.90)&&Bucket.Fill(11.90)==1.);
+}
+
+static void SetDown(int Home,bool Pour,bool Full)
+{
+    BucketMotion Bucket;
+    if(Pour)Bucket.Pour(0.,1-Home,Home);
+    else Bucket.Return(0.,Full,Home);
+    const double Start=Pour?1.15:0.;
+    assert(Bucket.Duration()==(Pour?1.90:.75)&&Bucket.Home==Home);
+    if(!Pour)assert(Bucket.Trough<0);
+    auto Prev=Bucket.At(Start,false);
+    assert(Prev.Ground==0.&&Prev.Curl==1.&&Prev.Approach==1.);
+    for(int I=1;I<750;++I){
+        const double Now=Start+I*.001;
+        const auto F=Bucket.At(Now,false);
+        assert(Bucket.Busy(Now)&&F.Water==(Full?1.:0.)&&F.Stream==0.);
+        assert(F.Tip==0.&&F.HandleHeight()>=0.);
+        assert(F.Ground>=Prev.Ground&&F.Curl<=Prev.Curl&&F.Approach<=Prev.Approach);
+        assert(F.Across>=Prev.Across&&F.Down>=Prev.Down);
+        assert(F.Down<=.1||F.Across==1.);
+        if(F.Ground==1.)assert(F.Across==1.&&F.Down==1.);
+        if(I<400)assert(F.Ground>Prev.Ground&&F.Ground<1.);
+        else assert(F.Ground==1.);
+        if(I<=500)assert(F.Curl==1.);
+        if(I>=610)assert(F.Curl==0.);
+        if(F.Curl>0.)assert(F.Approach==1.);
+        const auto Paused=Bucket.At(Now,false);
+        assert(Paused.Ground==F.Ground&&Paused.Curl==F.Curl&&Paused.Approach==F.Approach);
+        Prev=F;
+    }
+    assert(Prev.Approach>=0.&&Prev.Approach<.001);
+    assert(!Bucket.Busy(Bucket.Duration())&&Bucket.At(Bucket.Duration(),false).Water==0.);
+
+    // Limit projected travel to an eighth of the path per 30 Hz frame.
+    // Keep the grip closed on the ground for at least three frames.
+    for(int Rate:{30,60,120}){
+        int Planted=0;
+        double Last=0.;
+        for(int I=0;double(I)/Rate<Bucket.Duration();++I){
+            const auto F=Bucket.At(double(I)/Rate,false);
+            assert((F.Ground-Last)*Rate<=3.75);
+            if(F.Ground==1.&&F.Curl==1.)++Planted;
+            if(F.Curl<1.)assert(Planted>=Rate/10);
+            Last=F.Ground;
+        }
+        assert(Planted>=Rate/10);
+    }
 }
 
 static void Interrupt(int Home)
 {
-    for(double Age:{.4,.6,.85,1.18}){
+    for(double Age:{.4,.6,.85,1.18,1.55,1.71,1.84}){
         BucketMotion Bucket;
         Bucket.Pour(3.,1-Home,Home);
         const double Now=3.+Age;
@@ -164,18 +206,8 @@ int main()
     PourAcrossYards();
     for(int Home:{0,1}){
         for(int Trough:{0,1})FollowTheWater(Home,Trough);
+        SetDown(Home,true,false);
+        for(bool Full:{false,true})SetDown(Home,false,Full);
         Interrupt(Home);
-    }
-    for(bool Full:{false,true}){
-        BucketMotion Bucket;
-        Bucket.Return(2.,Full,1);
-        assert(Bucket.Busy(2.)&&Bucket.Home==1&&Bucket.Trough<0);
-        const auto Release=Bucket.At(2.5,false);
-        assert(Release.Lower==1.&&Release.Curl<1.&&Release.Stream==0.);
-        assert(Release.Water==(Full?1.:0.));
-        assert(!Bucket.Busy(2.56)&&Bucket.At(2.56,false).Water==0.);
-        Bucket.Pour(3.,0,1);
-        Bucket={};
-        assert(!Bucket.Busy(3.5)&&Bucket.At(3.5,false).Stream==0.);
     }
 }

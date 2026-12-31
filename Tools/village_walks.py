@@ -15,6 +15,7 @@ def village_motion():
     w = Windlass().wait(.7).key('H')
     quiet = dict(pail=-1, pail_full=False, water=0, barn_full=False, pasture_full=False)
     grip = dict(visible_arms=1, right_grip='handle', right_curl=(.98, 1.),
+                right_skin=(0., .08), right_bend=(0., 22.),
                 crank_aim_error=(0., .002), crank_wrist_bend=(0., 22.))
     w.at(-13698, 13).look(-131, -17).shot('pin', target=37, pail_z=-553., hud=False)
     w.key().wait(.16).shot('caught', well_age=(.25, .38), hud=False, **grip, **quiet)

@@ -482,7 +482,13 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         return;
     }
     if(D.Loft.Active())return;
+    // Each reach chooses its own end. A trip can arrive from the opposite
+    // direction, and re-evaluating during the turn would flip the wrist.
+    auto ChooseBailEnd=[&](){
+        D.PailReversed=FMath::Abs(FRotator::NormalizeAxis(Heading-8.))>90.;
+    };
     auto LowerPail=[&](){
+        ChooseBailEnd();
         D.Bucket.Return(D.Time,D.PailFull,D.PailHome);
         D.Looking=Aim::None;
         D.PailHome=-1;
@@ -499,7 +505,7 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     if(D.Bucket.Home>=0){
         if(D.Bucket.Kind==BucketMotion::Action::Tip){
             D.TroughFull[D.Bucket.Trough]=true;
-            Tell(TEXT("Fresh water. The bucket is back in its place."));
+            Tell(TEXT("Fresh water. I’ll leave the bucket here."));
         }else if(D.Bucket.Kind==BucketMotion::Action::Lower){
             Tell(TEXT("Bucket returned."));
         }
@@ -646,7 +652,11 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         for(int I=0;I<2;++I){
             if(I==0 && (P.Y< -1540 || P.X<618 || P.X>1250))continue;
             if(I==1 && !Map.InPen(P))continue;
-            if(!CarryingPail || D.PailHome==I)Test(Aim::Pail,Valley::At(PailSpot(I),30),190,I);
+            for(int Id=0;Id<2;++Id){
+                const auto Slot=D.Pails.At[Id];
+                if(Slot.Yard==I&&(!CarryingPail||D.PailHome==Id))
+                    Test(Aim::Pail,Valley::At(PailSpot(Slot),30),190,Id);
+            }
             Test(Aim::Trough,Valley::At(TroughSpot(I),46),199,I);
         }
         // Avoid reaching through the oak or interrupting an offer of hay.
@@ -908,9 +918,7 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
                 if(!D.Bucket.QueueWhileLifting(D.Time))LowerPail();
             }else{
                 D.Inspect=D.Touch=0;
-                // Pick the nearer end of the symmetric bail once. A small
-                // turn mid-lift must never switch the interpolation arc.
-                D.PailReversed=FMath::Abs(FRotator::NormalizeAxis(Heading-8.))>90.;
+                ChooseBailEnd();
                 D.Bucket.Pickup(D.Time);
                 D.PailHome=D.Row;
                 Tell(TEXT("I can fill this at the garden well."));
@@ -925,6 +933,9 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
             if(D.TroughFull[D.Row])Tell(TEXT("Enough water for today."));
             else if(!D.PailFull)Tell(TEXT("I can top this up with a bucket from the well."));
             else{
+                ChooseBailEnd();
+                const Point From=P-TroughSpot(D.Row);
+                D.Pails.Place(D.PailHome,D.Row,From.X,From.Y);
                 D.Bucket.Pour(D.Time,D.Row,D.PailHome);
                 D.Looking=Aim::None;
                 D.Hint.Reset(); D.HintTime=0.;
