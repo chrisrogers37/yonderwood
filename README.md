@@ -4,11 +4,13 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## The Joined Homestead
+## The Living Homestead
 
-**`homestead-02` · Unreal Engine 5.9 · tested on Apple silicon**
+**`living-homestead-02` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
+
+Cade takes the ladder hand over hand. The shutter leaves move with his reach. The trough rises as the stream lands, and the return cue waits until the bucket is back. Listen for boots on timber and straw. Look for drying bundles, a worn threshold and the herb bench.
 
 Try the ladder beside the crockery shelf. Open and close the shutters, climb down and head out to the barn. Use **E or click** to take a bucket beside either trough. Fill it at the garden well. Both troughs take either bucket. After a pour the bucket goes back where you found it. You can also return it to that spot by hand, even when full. The watering can keeps its own supply.
 

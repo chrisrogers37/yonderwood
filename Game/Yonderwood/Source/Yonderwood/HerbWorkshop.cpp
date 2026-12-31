@@ -5,39 +5,126 @@
 
 using namespace Farm;
 
-namespace
+namespace Farm
 {
-// Stored herbs hang blossom down. The sage greens and violet spikes leave
-// the fresh white flowers on the bench as the only pale bunch in the bay.
-void DryingRack(Clay& Wood,Clay& Herbs,FRandomStream& G,V Rail)
+// The kitchen and shed share the same cuts and knots. Front points into
+// the room, so the loose ends show on whichever wall carries the rail.
+void StoredHerbs(Clay& M,V Hook,V Front,int Bundle,double Scale)
 {
-    const V Up(0,0,1);
-    const Color Flax=Dye(0xc29857);
-    Wood.Rod(Rail-V(0,49,0),Rail+V(0,49,0),2,2.3,Dye(0x71482d));
-    for(int I=0;I<4;++I){
-        V Hook=Rail+V(0,I*25.-37,0);
-        V Tie=Hook-Up*(I%2?16:9);
-        Herbs.Rod(Hook,Tie,.39,.39,Flax,5);
-        Herbs.Rod(Tie-Up*1.7,Tie+Up*1.7,2.2,2,Flax);
-        for(int J=0;J<11;++J){
-            V Out=FRotator(0,J*137.,0).Vector();
-            V Tip=Tie+Out*G.FRandRange(3,10)-Up*G.FRandRange(21,34);
-            Herbs.Rod(Tie+Up*5-Out*1.7,Tip,.36,.14,Dye(0x928043),5);
-            for(int K=0;K<5;++K){
-                V A=FMath::Lerp(Tie,Tip,.24+.14*K);
-                V Side=V(-Out.Y,Out.X,0)*(K%2?1.4:-1.4);
-                V Mid=A+Out*2-Up*3+Side;
-                V End=Mid*2-A-Up;
-                Color Leaf=Dye(I%2?0x89935f:0x598068,G.FRandRange(.65,1.22));
-                Herbs.Tri(A,Mid+Side,End,Leaf);
-                Herbs.Tri(A,End,Mid-Side,Leaf*.82f);
+    FRandomStream G(9381+Bundle*173);
+    const V Z(0,0,Scale),Side=Z^Front;
+    const V Tie=Hook-Z*G.FRandRange(10.,15.);
+    const Color Flax=Dye(0xe0ba80);
+    const int Kind=Bundle%4;
+    const uint32 Leaves[]={0x839370,0x79936e,0x939951,0x597c64};
+    for(int J=0;J<11;++J){
+        const double Angle=2.4*J+Bundle+G.FRandRange(-.24,.24);
+        const V Out(FMath::Cos(Angle),FMath::Sin(Angle),0);
+        const double Fan=FMath::Sqrt(J+1.)*G.FRandRange(2.,3.1);
+        const V Neck=Tie+Out*(.14*Fan*Scale);
+        const V End=Neck+Z*G.FRandRange(3.,7.)-Out*(Scale*.66);
+        const V Tip=Tie+Out*(Fan*Scale)-Z*(G.FRandRange(26.,37.)-.44*Fan);
+        const V Joint=FMath::Lerp(Neck,Tip,.52)+Out*G.FRandRange(-1.,1.);
+        const V Axis=(Tip-Joint).GetSafeNormal();
+        const Color Stem=Dye(J%3?0xa2975a:0xbab075,G.FRandRange(.81,1.17));
+        M.Rod(End,Neck,.34*Scale,.29*Scale,Stem,5);
+        M.Rod(Neck,Joint,.29*Scale,.21*Scale,Stem,5);
+        M.Rod(Joint,Tip,.21*Scale,.11*Scale,Stem,4);
+
+        // Paired leaves curl down the stalk, with an offset midrib.
+        const int Pairs=Kind==3?6:Kind==1?4:2;
+        for(int K=0;K<Pairs;++K){
+            const V Base=K<2?FMath::Lerp(Neck,Joint,.37+.35*K)
+                            :FMath::Lerp(Joint,Tip,.16+.25*(K-2));
+            const V Ray=FRotator(0,K*68.,0).RotateVector(Out);
+            const V Edge=(Z^Ray)*(Kind==1?1.56:Kind==3?.47:.82);
+            for(int S:{-1,1}){
+                const V Mid=Base+Ray*(S*Scale*2.6)-Z*2.5;
+                const V Ridge=Mid+Ray*(S*Scale*.58)+Z*.44;
+                const V Point=Mid+Ray*(S*Scale*1.3)-Z*G.FRandRange(2.9,5.1);
+                const Color Green=Dye(Leaves[Kind],G.FRandRange(.78,1.24));
+                M.Quad(Base,Mid-Edge,Point,Ridge,Green);
+                M.Quad(Base,Ridge,Point,Mid+Edge,Green*.76f);
             }
-            if(I%2==0)Herbs.Egg(Tip,{1.2,1.2,3.8},Dye(0x9777ac,G.FRandRange(.65,1.3)),6,4);
         }
+        if(Kind==0){
+            // Separate whorls of violet buds, closing up towards the tip.
+            for(int K=0;K<5;++K){
+                const V Node=Tip-Axis*(Scale*K*(1.45+.21*K));
+                const V Ray=FRotator(0,K*111.,0).RotateVector(Out);
+                for(int S:{-1,1}){
+                    const V Bud=(Axis+Ray*(S*.6)).GetSafeNormal();
+                    M.Egg(Node+Bud*(.76*Scale),V(1.21,.77,.66)*Scale,
+                          Dye((J+S+K)%4?0x9979b4:0xc099d5),5,3,Bud.Rotation());
+                }
+            }
+        }else if(Kind==2){
+            // Little ochre flower heads on forked stems.
+            for(int K=0;K<3;++K){
+                const V Ray=FRotator(0,K*120.,0).RotateVector(Out);
+                const V Head=Tip+Ray*(1.14*Scale)-Z*(1.85+.45*K);
+                M.Rod(Tip,Head,.14*Scale,.1*Scale,Stem,4);
+                M.Egg(Head,V(1.13,1.13,.88)*Scale,Dye(K?0xdaa246:0xe8bf66),6,3);
+            }
+        }
+    }
+    // A loop around the peg, three overlapping turns and two cut tails.
+    for(int S:{-1,1})M.Rod(Hook+Side*(S*.72),Tie+Side*(S*1.6),.32*Scale,.29*Scale,Flax,5);
+    V Last=Tie+Front*(Scale*1.72)-Z*.76;
+    for(int K=1;K<=36;++K){
+        const double A=K*UE_PI/6.;
+        V Next=Tie+(Front*(Scale*FMath::Cos(A))+Side*FMath::Sin(A))*1.72+Z*(K*.046-.76);
+        M.Rod(Last,Next,.36*Scale,.36*Scale,K%5?Flax:Dye(0xbd8d50),5);
+        Last=Next;
+    }
+    const V Knot=Tie+Front*(Scale*1.85);
+    M.Egg(Knot,V(.95,1.02,.84)*Scale,Flax,7,4);
+    for(int S:{-1,1}){
+        const V Bend=Knot+Front*Scale+Side*(S*2.2)-Z*1.3;
+        M.Rod(Knot,Bend,.32*Scale,.27*Scale,Flax,5);
+        M.Rod(Bend,Bend+Side*(S*.8)-Z*G.FRandRange(2.,5.),.27*Scale,.18*Scale,Flax,5);
     }
 }
 
-void Crockery(Clay& Pots,V Base,double H,Color Glaze)
+// Six centimetres high. Follow the cloth around the rolled front edge,
+// into the crease between layers and all the way back under the fold.
+void FoldedLinen(Clay& M,V Bottom,Color Linen,Color Stripe)
+{
+    const V Profile[]={{-12,0,0},{12,0,0},{13,0,1.2},{12,0,2.6},{9,0,2.9},
+                       {12,0,3.3},{12.5,0,5.1},{11.6,0,6},{-12,0,6},
+                       {-14,0,5.25},{-15,0,3.4},{-14.6,0,1.35}};
+    constexpr int Count=UE_ARRAY_COUNT(Profile);
+    auto PointAt=[&](int I,int J){
+        const V P=Profile[I];
+        const double Ripple=FMath::Sin(J*1.08+Bottom.Z);
+        return Bottom+P+V(.55*Ripple,J*1.5-13.5,.04*Ripple*(P.Z/6.));
+    };
+    for(int J=0;J<18;++J){
+        const Color Band=J==1||J==3||J==16?Stripe:Linen;
+        for(int I=0;I<Count;++I){
+            const int B=(I+1)%Count;
+            M.Quad(PointAt(I,J),PointAt(I,J+1),PointAt(B,J+1),PointAt(B,J),
+                   I==3||I==4?Band*.55f:Band);
+        }
+    }
+    for(int I=0;I<Count;++I){
+        const int B=(I+1)%Count;
+        M.Tri(Bottom+V(0,-13.5,3),PointAt(I,0),PointAt(B,0),Linen*.87f);
+        M.Tri(Bottom+V(0,13.5,3),PointAt(B,18),PointAt(I,18),Linen*.87f);
+    }
+}
+}
+
+namespace
+{
+void DryingRack(Clay& Wood,Clay& Herbs,V Rail,int First)
+{
+    Wood.Rod(Rail-V(0,49,0),Rail+V(0,49,0),2,2.3,Dye(0x71482d));
+    for(int I=0;I<4;++I)
+        StoredHerbs(Herbs,Rail+V(0,I*25.-37,0),{-1,0,0},First+I,.91);
+}
+
+void Crockery(Clay& Pots,V Base,double H,Color Glaze,double Facing)
 {
     const V Z(0,0,H);
     const Color Slip=Dye(0xe1bd83);
@@ -49,6 +136,48 @@ void Crockery(Clay& Pots,V Base,double H,Color Glaze)
         Pots.Rod(Base+Z*T,Base+Z*(T+.04),R,R,Slip,14);
     }
     Pots.Rod(Base+Z*.92,Base+Z,H*.15,H*.17,Dye(0xa06737),12);
+    // A slip-painted sprig between the bands on each herb crock.
+    auto Mark=[&](double Angle,double T){
+        V Radial=FRotator(0,Facing+Angle,0).Vector();
+        return Base+Z*T+Radial*(H*(.24+.11*T)+.09);
+    };
+    Pots.Quad(Mark(-2,.26),Mark(2,.26),Mark(2,.51),Mark(-2,.51),Slip);
+    for(int S:{-1,1}){
+        double T=S<0?.28:.35;
+        Pots.Quad(Mark(0,T),Mark(S*14.,T+.016),Mark(S*21.,T+.15),Mark(S*5.,T+.11),Slip);
+    }
+}
+
+// Keep the middle board bare for the chamomile. The flat section of linen
+// supports the reel and cut stems. Only the overhang gathers into folds.
+void SortingCloth(Clay& M,V Top)
+{
+    const V Profile[]={{19,0,.27},{-14,0,.27},{-29,0,.27},{-31.5,0,.17},
+                       {-32.5,0,-.74},{-32.7,0,-4},{-32.8,0,-10},{-33,0,-14}};
+    auto Fold=[&](int I,int J){
+        const double Loose=FMath::Max(0.,(I-4.)/3.);
+        const double Wave=FMath::Sin(J*1.23)+.33*FMath::Cos(2.*J);
+        return Top+Profile[I]+V(-Loose*(1.5+Wave),31.+J*2.,Loose*(.63*Wave+.14*J));
+    };
+    for(int J=0;J<24;++J){
+        const Color Thread=Dye(J==1||J==3||J==20||J==22?0x547876:0xe2c999);
+        for(int I=0;I<7;++I)
+            M.Quad(Fold(I,J),Fold(I,J+1),Fold(I+1,J+1),Fold(I+1,J),I==6?Thread*.87f:Thread);
+        M.Rod(Fold(7,J),Fold(7,J+1),.28,.28,Thread,5);
+    }
+    // Trimmings from the violet spikes, ready to strip into the mortar.
+    const V Up(0,0,1);
+    for(int I=0;I<3;++I){
+        const V Cut=Top+V(-22.+I*2.4,43.+I,.56);
+        const V Head=Top+V(-17.+I*5.,69.+I*2.,1.);
+        const V Along=(Head-Cut).GetSafeNormal();
+        M.Rod(Cut,Head,.31,.14,Dye(0x8d8645),6);
+        for(int K=0;K<5;++K){
+            V Bud=Head-Along*(K*1.7);
+            for(int S:{-1,1})M.Egg(Bud+(Along^Up)*(S*.52),V(1.04,.69,.73),
+                                     Dye((I+S+K)%3?0x8862a4:0xb190c7),6,3,Along.Rotation());
+        }
+    }
 }
 
 void BenchTools(Clay& Tools,V Top)
@@ -68,11 +197,22 @@ void BenchTools(Clay& Tools,V Top)
         Tools.Tri(Floor,Floor+A*5,Floor+B*5,Stone*.47f);
         A=B;
     }
+    // A trace of crushed leaf inside the mortar and on the worn board.
+    FRandomStream Crumbs(681);
+    Tools.Egg(Bowl+Z*6.4,{6.1,6.1,2.3},Dye(0x716933),16,6);
+    for(int I=0;I<48;++I){
+        const V Ray=FRotator(0,I*137.5,0).Vector();
+        const double Radius=Crumbs.FRandRange(.6,5.);
+        const V P=I<30?Bowl+Ray*Radius+Z*(8.7-.037*Radius*Radius)
+                      :Bowl+V(-8,17,.22)+Ray*(Radius*1.58);
+        Tools.Egg(P,{Crumbs.FRandRange(.48,1.32),.47,.23},
+                  Dye(I%5==0?0x9878ad:I%2?0x8b984f:0xb5ad61),5,3,Ray.Rotation());
+    }
     V Handle=Bowl+V(3,-13,28);
     Tools.Rod(Bowl+Z*4,Handle,1.9,2.6,Ash,12);
     Tools.Egg(Handle,V(2.6),Ash);
     // Twine on a turned bobbin and a loose end curling onto the board.
-    V Reel=Top+V(5,58,0);
+    V Reel=Top+V(5,58,.27);
     Tools.Rod(Reel,Reel+Z*14,2,2,Ash,12);
     for(double H:{0.,11.})Tools.Rod(Reel+Z*H,Reel+Z*(H+1),5,5,Ash,14);
     for(int I=0;I<14;++I){
@@ -80,9 +220,11 @@ void BenchTools(Clay& Tools,V Top)
         Tools.Rod(Thread,Thread+Z*.74,4.3,4.6,Dye(0xd6b472,I%3?.86:1.),14);
     }
     V End=Reel+V(-4,0,3);
-    for(V D:{V(-8,-5,.36),V(-8,-12,.36),V(-12,-17,.36),V(-12,-22,.36)}){
-        Tools.Rod(End,Reel+D,.31,.31,Dye(0xd6b472),6);
-        End=Reel+D;
+    for(int I=1;I<=24;++I){
+        const double T=I/24.;
+        const V Next=Reel+V(-4.-8*T-2.3*FMath::Sin(8*T),-22*T,.31+2.69*FMath::Exp(-18*T));
+        Tools.Rod(End,Next,.31,.31,Dye(0xbb8945),6);
+        End=Next;
     }
 }
 }
@@ -95,7 +237,7 @@ FVector AWalker::HerbBenchSpot()
 void AWalker::HerbWorkshop()
 {
     FRandomStream G(Map.Seed+8193);
-    Clay Wood,Goods,Glass;
+    Clay Wood,Goods,Glass,Cloth;
     Wood.Joinery=true;
     const V X(1,0,0),Y(0,1,0),Z(0,0,1);
     const V Top=HerbBenchSpot(),Base=Top-Z*90;
@@ -167,12 +309,16 @@ void AWalker::HerbWorkshop()
         V Bin=Rack+V(-60+I*60.,0,14);
         for(int J=0;J<3;++J)Wood.Box(Bin+Z*(5+J*10.),{53,36,9},GrainTone());
         Wood.Box(Bin+V(0,18,21),{15,2,4},Sill);
-        Crockery(Goods,Bin+Z*41,23+I*3,Dye(0x795f45));
+        Crockery(Goods,Bin+Z*41,23+I*3,Dye(0x795f45),90.);
     }
     Map.Block(XY(Rack),194,46);
     V RailBracket=Base+V(-80,-141,192);
     Beam({-80,-167,204},{-80,-96,204},6);
-    DryingRack(Wood,Goods,G,RailBracket+Y*44);
+    DryingRack(Wood,Cloth,RailBracket+Y*44,16);
+    // Preserve the former 11 stalks per bunch in the joinery seed.
+    for(int I=0;I<4;++I)for(int J=0;J<11*(I%2?7:8);++J)G.FRand();
+    for(int I=0;I<2;++I)
+        FoldedLinen(Cloth,Rack+V(-57.+I,-.6*I,92.+5.94*I),Dye(0xe2c999),Dye(0x547876));
     Wood.Rod(RailBracket-Y,RailBracket+Z*13,1,1,Iron);
     Wood.Rod(RailBracket+Y*83,RailBracket+Y*83+Z*13,1,1,Iron);
     Wood.Rod(RailBracket+Y*83+Z*13,RailBracket+Y*9+Z*13,2,2,Oak);
@@ -194,6 +340,7 @@ void AWalker::HerbWorkshop()
         for(double T:{-1.,1.})Wood.Egg(Top+V(S*23,T*84,-.3),{1,1,.59},Iron,8,4);
     }
     Map.Block(XY(Base),64,192);
+    SortingCloth(Cloth,Top);
     BenchTools(Goods,Top);
     for(double H:{128.,167.}){
         V Shelf=Base+V(30,51,H);
@@ -204,11 +351,11 @@ void AWalker::HerbWorkshop()
         }
         const uint32 Glazes[]={0x4a807b,0xa45631,0x456066,0xb78049};
         for(int I=0;I<5;++I)
-            Crockery(Goods,Shelf+V(0,I*20.-41,2),G.FRandRange(17,27),Dye(Glazes[G.RandRange(0,3)]));
+            Crockery(Goods,Shelf+V(0,I*20.-41,2),G.FRandRange(17,27),Dye(Glazes[G.RandRange(0,3)]),180.);
     }
     V Rail=Base+V(14,-55,197);
     for(double S:{-1.,1.})Wood.Rod(Rail+Y*(S*45),Rail+Y*(S*45)+X*29,1.7,1.7,Iron);
-    DryingRack(Wood,Goods,G,Rail);
+    DryingRack(Wood,Cloth,Rail,22);
 
     // A small caged oil lamp keeps the table readable after sunset.
     V Lamp=Base+V(-9,88,193);
@@ -254,6 +401,8 @@ void AWalker::HerbWorkshop()
     auto* Root=Land->GetOwner();
     Wood.Mount(Root,Grain,Land);
     Goods.Mount(Root,Lit,Land);
+    Cloth.Finish(.2f);
+    Cloth.Mount(Root,Handwork,Land,true,true);
     Glass.Mount(Root,Glow,Land,false);
     auto* Light=NewObject<UPointLightComponent>(Root);
     Light->SetupAttachment(Land);

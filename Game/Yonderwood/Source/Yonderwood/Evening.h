@@ -66,6 +66,11 @@ public:
     void Play(float Dt,AHands* Hands);
     void SetUp();
     void ResetEvening();
+    void BeginLadder(bool Up);
+    void FollowLadder();
+    void ShowHouseHands();
+    FVector LadderOrigin=FVector::ZeroVector;
+    double LadderHeading=0.,LadderTilt=0.,LadderStance=0.;
     void Landscape();
     void StockFarm();
     void Cottage();
@@ -297,6 +302,7 @@ public:
     UPROPERTY() TMap<FName,TObjectPtr<USceneComponent>> Parts;
     UPROPERTY() TArray<TObjectPtr<class UAudioComponent>> Sounds;
     UPROPERTY() TObjectPtr<class UAudioComponent> CottageVoice;
+    UPROPERTY() TObjectPtr<class UAudioComponent> HomesteadVoice;
     float CottageVoiceLeft=0;
     bool CookingVoice=false;
     float MarketGain=0,ForestGain=0;

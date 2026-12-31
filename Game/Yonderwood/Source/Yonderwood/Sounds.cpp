@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "HomesteadSound.h"
 #include "Glenoran.h"
 #include "Components/AudioComponent.h"
 #include "Sound/SoundWaveProcedural.h"
@@ -9,17 +10,12 @@ constexpr int Rate=24000;
 constexpr int RiverLayer=6;
 constexpr int MarketLayer=7,ForestLayer=8,CanopyLayer=9;
 constexpr double TuneSeconds=24;
-double Tone(double F,double T){return FMath::Sin(2*UE_PI*T*F);}
-double Envelope(double T,double End){return Farm::Ease(0.,.025,T)*(1-Farm::Ease(End*.78,End,T));}
-
-// Each little impact excites two inharmonic modes and a much shorter contact noise.
-double Tap(double Age,double Hz,double Decay,double Noise)
-{
-    if(Age<0||Age>6*Decay)return 0;
-    const double Ring=FMath::Exp(-Age/Decay);
-    return Farm::Ease(0,.001,Age)*Ring*(Tone(Hz,Age)+.4*Ring*Tone(2.37*Hz,Age)
-        +1.8*Noise*FMath::Exp(-Age*310));
-}
+using Farm::Acoustics::Tone;
+using Farm::Acoustics::Tap;
+using Farm::Acoustics::Envelope;
+using Farm::Acoustics::Droplet;
+constexpr int StepsLayer=4;
+constexpr int StepBytes=Rate/4*sizeof(int16);
 
 double WheelClick(double T,double Mid)
 {
@@ -46,12 +42,6 @@ double YardBell(double Age,double Dry)
         .029*Tone(293,Age)+.049*Tone(587,Age)+.018*Tone(589.2,Age)
         +Ring*(.028*Tone(704,Age)+.021*Tone(1186,Age))
         +Ring*Ring*Ring*(.016*Tone(1594,Age)+.009*Tone(2361,Age)));
-}
-
-double Droplet(double Age,double Hz)
-{
-    if(Age<0||Age>.09)return 0;
-    return Farm::Ease(0,.002,Age)*FMath::Exp(-Age*74)*Tone(Hz*(1+5*Age),Age);
 }
 
 double ClayKnock(double Age,double Lip,double Neighbour,double Dry)
@@ -338,9 +328,57 @@ TArray<uint8> RoadSamples(int Layer)
     return Audio;
 }
 
+// Four quarter-second samples share the existing footstep channel. Only
+// queue a sample at contact so crossing a threshold cannot split a step.
+TArray<uint8> StepSamples()
+{
+    TArray<uint8> Bank;
+    Bank.SetNumUninitialized(4*StepBytes);
+    FRandomStream G(8164);
+    double Low=0.,Mid=0.;
+    for(int I=0;I<Bank.Num();I+=2){
+        const double T=double(I%StepBytes)/(2*Rate),N=G.FRandRange(-1,1);
+        Low+=.053*(N-Low); Mid+=.54*(N-Mid);
+        const double Y=Farm::Acoustics::Step(I/StepBytes,T,Low,Mid);
+        const int16 Value=int16(32767*FMath::Clamp(Y,-.98,.98));
+        Bank[I]=Value&255;Bank[I+1]=(Value>>8)&255;
+    }
+    return Bank;
+}
+
+TArray<int16> ContactSamples(const Farm::HomesteadSound& Foley)
+{
+    TArray<int16> Audio;
+    Audio.SetNumUninitialized(int(Rate*Foley.Left));
+    FRandomStream G(2815+int(Foley.Playing));
+    double Low=0.,Mid=0.;
+    for(int I=0;I<Audio.Num();++I){
+        const double T=double(I)/Rate,N=G.FRandRange(-1,1);
+        Low+=.053*(N-Low); Mid+=.54*(N-Mid);
+        const double Y=Farm::Acoustics::Contact(Foley.Playing,T,Low,Mid);
+        Audio[I]=int16(32767*FMath::Clamp(Y,-.98,.98)*(1-Farm::Ease(Foley.Left-.03,Foley.Left,T)));
+    }
+    return Audio;
+}
+
+void PlaySamples(UAudioComponent* Voice,const TArray<int16>& Audio,float Volume)
+{
+    Voice->Stop();
+    auto* Wave=NewObject<USoundWaveProcedural>(Voice);
+    Wave->SetSampleRate(Rate);
+    Wave->NumChannels=1;
+    Wave->Duration=float(Audio.Num())/Rate;
+    Wave->QueueAudio(reinterpret_cast<const uint8*>(Audio.GetData()),Audio.Num()*sizeof(int16));
+    Voice->SetSound(Wave);
+    Voice->SetVolumeMultiplier(Volume);
+    Voice->SetPaused(false);
+    Voice->Play();
+}
+
 // Original mono buffers for wind, birds, creek, hearth, footsteps, tune and river.
 TArray<uint8> Synthesize(int Layer)
 {
+    if(Layer==StepsLayer)return StepSamples();
     if(Layer>=MarketLayer)return RoadSamples(Layer);
     FRandomStream G(8160+Layer);
     const int Count=(Layer==5?TuneSeconds:12)*Rate;
@@ -367,10 +405,6 @@ TArray<uint8> Synthesize(int Layer)
         }
         if(Layer==2)Y=(Mid*.22+Slow*.5+N*.027)*(.8+.2*Tone(5./12,T));
         if(Layer==3){Click=G.FRand()<.0007?.43:Click*.966;Y=N*Click+Slow*.52+Mid*.051;}
-        if(Layer==4){
-            const double U=FMath::Fmod(T,.5);
-            Y=Envelope(U,.185)*FMath::Exp(-U*14)*(Mid*.38+Slow*.77+.12*Tone(98-U*231,U));
-        }
         if(Layer==5){
             for(int J=0;J<4;++J){
                 int K=int(T/.75)-J;
@@ -406,10 +440,15 @@ TArray<uint8> Synthesize(int Layer)
 void AWalker::SetupAudio()
 {
     if(FParse::Param(FCommandLine::Get(),TEXT("nosound")))return;
-    CottageVoice=NewObject<UAudioComponent>(this);
-    CottageVoice->bAutoActivate=false;
-    CottageVoice->bAllowSpatialization=false;
-    CottageVoice->RegisterComponent();
+    auto MakeVoice=[this](){
+        auto* Voice=NewObject<UAudioComponent>(this);
+        Voice->bAutoActivate=false;
+        Voice->bAllowSpatialization=false;
+        Voice->RegisterComponent();
+        return Voice;
+    };
+    CottageVoice=MakeVoice();
+    HomesteadVoice=MakeVoice();
     for(int I=0;I<=CanopyLayer;++I){
         auto* Wave=NewObject<USoundWaveProcedural>(this);
         Wave->SetSampleRate(Rate);Wave->NumChannels=1;Wave->Duration=INDEFINITELY_LOOPING_DURATION;
@@ -417,6 +456,12 @@ void AWalker::SetupAudio()
         if(I>=RiverLayer)Wave->VirtualizationMode=EVirtualizationMode::PlayWhenSilent;
         A->SetSound(Wave); A->SetVolumeMultiplier(I>=RiverLayer?0.f:.001f); A->RegisterComponent();
         Waves.Add(Wave); Sounds.Add(A);Samples.Add(Synthesize(I));Cursors.Add(0);
+        if(I==StepsLayer){
+            Wave->VirtualizationMode=EVirtualizationMode::PlayWhenSilent;
+            A->Play();
+            A->SetPaused(true);
+            continue;
+        }
         Wave->QueueAudio(Samples[I].GetData(),12288);Cursors[I]=12288;A->Play();
         if(I>=MarketLayer)A->SetPaused(true);
     }
@@ -432,20 +477,23 @@ void AWalker::CottageSound(Farm::Aim Item)
     if(Audio.IsEmpty())return;
     // Keep a single voice outside the looping layers. A fresh queue isolates rapid retriggers.
     CookingVoice=Item==Farm::Aim::Pot;
-    CottageVoice->Stop();
-    auto* Wave=NewObject<USoundWaveProcedural>(this);
-    Wave->SetSampleRate(Rate);
-    Wave->NumChannels=1;
-    Wave->Duration=float(Audio.Num())/Rate;
-    Wave->QueueAudio(reinterpret_cast<const uint8*>(Audio.GetData()),Audio.Num()*sizeof(int16));
-    CottageVoice->SetSound(Wave);
-    CottageVoice->SetVolumeMultiplier(Prefs.Volume);
-    CottageVoice->SetPaused(false);
-    CottageVoice->Play();
-    CottageVoiceLeft=Wave->Duration;
+    PlaySamples(CottageVoice,Audio,Prefs.Volume);
+    CottageVoiceLeft=float(Audio.Num())/Rate;
 }
 void AWalker::UpdateAudio(float Dt)
 {
+    auto& Foley=Day.Foley;
+    Foley.Timber=Farm::HomesteadSound::OnBoards(Day.Inside,Farm::Valley::IsBridge(Farm::XY(Position)),Position.X,Position.Y);
+    if(HomesteadVoice){
+        const bool Start=Foley.Advance({Day.Time,Day.Loft,Day.Bucket,Day.ShutterStart,
+            Day.ClosedShutters.Contains(Day.ShutterIndex),Day.Ewe.Holding==Farm::Supply::Blanket,
+            Day.Tuck,Day.Withdrawing?0.:Day.StrokeLeft},Prefs.Volume>0);
+        if(Start)PlaySamples(HomesteadVoice,ContactSamples(Foley),Prefs.Volume);
+        if(Foley.Left>0.){
+            HomesteadVoice->SetVolumeMultiplier(Prefs.Volume);
+            HomesteadVoice->SetPaused(Dt==0);
+        }else if(HomesteadVoice->IsPlaying())HomesteadVoice->Stop();
+    }
     // Procedural waves produce silence after the queue empties until explicitly stopped.
     if(CottageVoice&&(CottageVoiceLeft>0||CottageVoice->IsPlaying())){
         const bool Cancelled=CookingVoice&&Day.CookTime<=0;
@@ -487,7 +535,7 @@ void AWalker::UpdateAudio(float Dt)
         Birds=Forest*Daylight;
     }
     double Levels[]={Outside,Outside*(H>5&&H<20?1.:0.),Outside*FMath::Max(1-Farm::Ease(60,980,Dist),Farm::Ease(0,.32,Day.Pour)*Farm::Ease(0,.33,1.2-Day.Pour)),
-                     Day.Inside?.7:0.,Day.Moving&&Day.Jump==0?.58:0.,Day.SongTime>0?Prefs.Music:0.,
+                     Day.Inside?.7:0.,Day.Crouched?.31:.58,Day.SongTime>0?Prefs.Music:0.,
                      Day.Inside?0.:RiverGain(Farm::XY(Position)),Market,Forest,Birds};
     Levels[1]*=1-.78*Birds;
     // Pause once on leaving the road. At home no additional waves need feeding.
@@ -498,11 +546,22 @@ void AWalker::UpdateAudio(float Dt)
     {
         auto* A=Sounds[I].Get();
         const float Gain=Levels[I]*Prefs.Volume;
+        if(I==StepsLayer){
+            auto* W=Waves[I].Get();
+            const bool Grounded=Day.Moving&&Day.Jump==0&&!Day.Loft.Active();
+            const int Step=Foley.Footstep(Day.Time,Day.Travel,Grounded,Gain>0);
+            if(Step>=0){
+                W->ResetAudio();
+                W->QueueAudio(Samples[I].GetData()+Step*StepBytes,StepBytes);
+            }
+            A->SetVolumeMultiplier(Gain);
+            A->SetPaused(!Dt||Day.Time>=Foley.StepEnd);
+            continue;
+        }
         if(!Dt||(I>=MarketLayer&&Gain<=0)){
             A->SetPaused(true);
             continue;
         }
-        if(I==4)A->SetPitchMultiplier(Day.Sprinting?1.76:Day.Jog?1.35:.96);
         A->SetVolumeMultiplier(Gain);
         A->SetPaused(false);
         if(I==RiverLayer)RiverLevel=Gain;

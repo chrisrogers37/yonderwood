@@ -1,5 +1,6 @@
 #include "Evening.h"
 #include "EttaFrame.h"
+#include "LoftWindow.h"
 #include "FergusFrame.h"
 #include "PotterFrame.h"
 #include "Camera/CameraComponent.h"
@@ -30,7 +31,8 @@ void AWalker::Present(float Dt)
     ShowEtta(EttaCues(),Dt,Paused);
     Piece(TEXT("Flame"))->SetRelativeScale3D({1.,1.,.94+.14*FMath::Sin(T*10)+.07*FMath::Cos(T*16)});
     PoseSheep(Paused?0:Dt);
-    const bool Bundle=D.Ewe.Holding!=Supply::None&&D.Touch<=0;
+    const bool Bundle=D.Ewe.Holding!=Supply::None&&!(D.Ewe.Holding==Supply::Blanket&&D.Inspect>0)&&
+        (D.Touch<=0||(D.Ewe.Holding==Supply::Blanket&&D.Touch<.47));
     Piece(TEXT("Fruit"))->SetVisibility(D.Jam.Ripe());
     const bool BowlHeld=D.Find(1)>=0||D.Gesture.Bowl();
     const double Touch=FMath::Sin(UE_PI*FMath::Clamp(D.Touch/.85,0.,1.));
@@ -65,8 +67,16 @@ void AWalker::Present(float Dt)
         if(Bundle){
             bool Hay=D.Ewe.Holding==Supply::Hay;
             auto* Item=Piece(Hay?TEXT("CarryHay"):TEXT("CarryWool"));
-            Right={Hay?Grip::Hay:Grip::Cloth,Item->GetRelativeLocation()+
-                (Hay?FVector(-4.5,4.05,1.):FVector(-8,12.8,1.2)),FRotator(0,-6.,0)};
+            if(Hay)Right={Grip::Hay,Item->GetRelativeLocation()+FVector(-4.5,4.05,1.),FRotator(0,-6.,0)};
+            else{
+                const double Hold=Ease(.47,.09,D.Touch);
+                const auto Fold=Item->GetRelativeTransform();
+                for(int I=0;I<2;++I){
+                    const double Side=I?1.:-1.;
+                    Poses[I]={Grip::Cloth,Fold.TransformPosition({-Side*24.,-9.,2.}),
+                        FRotator(6.,-Side*17.,-Side*12.),Hold,.32*Hold};
+                }
+            }
         }else if(D.StrokeLeft>0){
             StrokeSheep(Paused?0.:Dt);
         }else if(Touch>.02||D.Reach>.07){
@@ -156,6 +166,53 @@ void AWalker::Present(float Dt)
     ShowBucketMotion(BucketInHand&&!ShowCan&&!BowlHeld&&!D.Gesture.Busy()&&
         !D.Home.Resting()&&!D.Dinner.Seated&&D.Dinner.Blend<=0&&
         Right.Style==Grip::Empty&&Left.Style==Grip::Empty);
+    ShowHouseHands();
     PlaceArms();
     if(Right.Style!=Grip::Stroke)ReleaseWool();
+}
+
+// Both grips are sampled in the eye frame after the camera has been set.
+// The rails and the hinge move relative to the wrist throughout the action.
+void AWalker::ShowHouseHands()
+{
+    const auto& D=Day;
+    const auto& View=Eye->GetComponentTransform();
+    if(D.Loft.Active()){
+        for(int I=0;I<2;++I){
+            auto& Pose=Poses[I];
+            Pose={};
+            const auto G=D.Loft.Hand(D.Time,I);
+            if(G.Reach<=.002)continue;
+            const double Side=I?1.:-1.;
+            const FVector Bar(-355.-Side*18.,-2627.+4.75*G.Rung,41.+28.*G.Rung);
+            const FVector GripAt=View.InverseTransformPosition(Bar);
+            // Hands approach from below. Aim the grip along the timber,
+            // with mirrored fingers around the same horizontal axis.
+            const FQuat Wrist=View.GetRotation().Inverse()*FRotator(0,90.,-90.*Side).Quaternion();
+            const FVector At=GripAt-Wrist.RotateVector({3.65,-3.1*Side,0.});
+            Pose={Grip::Handle,FMath::Lerp(FVector(34.,Side*24.,-46.),At,G.Reach),
+                  Wrist.Rotator(),G.Grip,.7*G.Grip};
+        }
+        return;
+    }
+    const double Age=D.Time-D.ShutterStart;
+    if(D.ShutterIndex<0||Age<0.||Age>=.91||D.Gesture.Busy()||D.Inspect>0.||
+       D.Touch>0.||D.PailHome>=0||D.Find(1)>=0||D.Meal.InHands())return;
+    const auto& Win=LoftWindow::Windows[D.ShutterIndex];
+    const FVector Target=View.InverseTransformPosition(Win.Center);
+    if(Target.X<15.||Target.Size()>205.)return;
+    const double Reach=Ease(0.,.21,Age)*(1.-Ease(.62,.91,Age))*
+        Ease(.55,.88,Target.GetSafeNormal().X)*Ease(205.,175.,Target.Size());
+    if(Reach<=.01)return;
+    for(int I=0;I<2;++I){
+        const double Side=I?1.:-1.;
+        auto* Leaf=Parts.FindChecked(LoftWindow::Leaf(D.ShutterIndex,int(Side))).Get();
+        const FVector Edge=Leaf->GetComponentTransform().TransformPosition({-Side*(Win.Width-6.),6.,-5.});
+        FVector Local=View.InverseTransformPosition(Edge);
+        Local.Y=FMath::Clamp(Local.Y*.62,-35.,35.);
+        Local.Z=FMath::Clamp(Local.Z*.58,-24.,14.);
+        Local.X=FMath::Clamp(Local.X*.42,40.,65.);
+        const FVector Palm=FMath::Lerp(FVector(32.,Side*28.,-39.),Local,Reach);
+        Poses[I]={Grip::Reach,Palm,FRotator(-7.,-Side*9.,Side*18.),Reach,.28*Reach};
+    }
 }

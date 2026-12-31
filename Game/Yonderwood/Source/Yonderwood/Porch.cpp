@@ -1,5 +1,6 @@
 #include "Evening.h"
 #include "Woodwork.h"
+#include "YardWear.h"
 #include "Components/PointLightComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 using namespace Farm;
@@ -10,6 +11,44 @@ const V Hinge(-411,-3053,0);
 FRotator SwingAt(double Fraction){return FRotator(0,-98*Ease(0,1,Fraction),0);}
 
 constexpr float LanternPower=710, StonePower=330;
+
+void Doorstep(Clay& Stone,Clay& Wood,FRandomStream& G)
+{
+    // The two stone treads in Cottage end at 11 and 21 cm. Keep the
+    // oak below the door leaf (22.5 cm), including its iron pins.
+    YardWear::Sill(Wood,{-442,-2984,22.18},76,12);
+    for(int I=0;I<2;++I){
+        V Edge=I?V(-546.5,-2984,21):V(-581,-2984,11);
+        const double Depth=I?93:33;
+        // Three flagstones across each tread. The middle stone is
+        // paler underfoot, with a broad bullnose at the worn edge.
+        for(int J=-1;J<=1;++J){
+            const double Offset=I?6:-8;
+            const double A=J==-1?-142:Offset+J*102-51;
+            const double B=J==1?142:Offset+J*102+51;
+            const Color Tone=Surface(Dye(J==0?0x9d9482:J<0?0x777264:0x8c816f),.5f);
+            V Prev[4];
+            for(int K=0;K<=8;++K){
+                double T=K/8.;
+                V P=Edge+V(0,FMath::Lerp(A+.61,B-.61,T),0);
+                const double Worn=J==0?FMath::Sin(T*UE_PI):0.;
+                double Bevel=G.FRandRange(1.,2.3)+Worn*3;
+                double Rise=G.FRandRange(.73,1.02)-Worn*.41;
+                V Row[]={P+V(-.43,0,-G.FRandRange(1,3)),P+V(-.43,0,.08),
+                         P+V(Bevel,0,Rise),P+V(Depth,0,.38)};
+                for(int L=0;L<4;++L){
+                    if(K && L<3){
+                        float Gain=L==0?.68f:L==1?1.19f:1.f;
+                        Stone.Quad(Prev[L],Prev[L+1],Row[L+1],Row[L],Surface(Tone*Gain,.5f));
+                    }
+                    Prev[L]=Row[L];
+                }
+            }
+        }
+    }
+    YardWear::Chaff(Wood,G,{-521,-2901,21.67},12,17,14);
+    YardWear::Chaff(Wood,G,{-572,-3056,11.58},3,12,8);
+}
 
 // Leave the garden and roof seed sequence alone when adding wear to the wood.
 void WindowAge(Clay& Oak,Clay& Leaf,FRandomStream& Wear,double Y)
@@ -377,7 +416,7 @@ void AWalker::HomeDetails()
     Oak.Rod({-621,-2984,247},{-621,-2984,234},10,3,Dye(0x785032),8);
     Oak.Box({-464,-2984,259},{37,207,19},Dark);
     // A working chimney above the tiled ridge.
-    Masonry.Box({-25,-3385,670},{108,78,302},Surface(Dye(0x554640),.5f));
+    Masonry.Box({-25,-3385,683},{108,78,276},Surface(Dye(0x554640),.5f));
     Rubble(Masonry,G,{-79,-3425,545},{0,1,0},{0,0,1},{-1,0,0},84,278,14);
     for(double S:{-1.,1.})Rubble(Masonry,G,{-79,-3385+S*40,545},{1,0,0},{0,0,1},{0,S,0},108,278,14);
     Masonry.Box({-25,-3385,812},{124,98,14},Surface(Dye(0x67594c),.5f));
@@ -398,6 +437,7 @@ void AWalker::HomeDetails()
             Leaf.Quad(A,(A+B)*.5+Side,B,(A+B)*.5-Side,C);
         }
     }
+    Doorstep(Masonry,Oak,Wear);
     auto* Root=Land->GetOwner();
     Masonry.Mount(Root,Grain,Land);
     Oak.Mount(Root,Grain,Land);

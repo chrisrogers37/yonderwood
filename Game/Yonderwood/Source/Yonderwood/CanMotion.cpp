@@ -48,7 +48,7 @@ void AWalker::ShowBucketMotion(bool Available)
         auto* Yard=Parts.FindChecked(StockPart(TEXT("YardPail"),I)).Get();
         if(Yard->IsVisible()!=(Home!=I))Yard->SetVisibility(Home!=I,true);
         // Only the destination fills. The source pail may be from the other yard.
-        const double Level=Outgoing&&Motion.Trough==I?1.-F.Water:(D.TroughFull[I]?1.:0.);
+        const double Level=Outgoing&&Motion.Trough==I?Motion.Fill(D.Time):(D.TroughFull[I]?1.:0.);
         Parts.FindChecked(StockPart(TEXT("TroughWater"),I))->SetRelativeLocation(
             Valley::At(TroughSpot(I),24.+20.*Level));
     }
@@ -76,7 +76,7 @@ void AWalker::ShowBucketMotion(bool Available)
     const double Pick=Motion.Kind==BucketMotion::Action::Lift?F.Lower:0.;
     const V Hand(60.+1.6*Swing+7.*F.Dip-3.*F.Lower+15.*Pick,
         26.+1.2*Walk*FMath::Cos(Step)-15.*F.Dip-10.*F.Lift+5.*F.Lower-21.*Pick,
-        -8.6+.7*Bob+.36*Breath-2.1*F.Water-35.*F.Lower+25.*Pick-10.*F.Dip+2.9*F.Settle+20.*F.Lift);
+        -8.6+.7*Bob+.36*Breath-2.1*F.Water+F.HandleHeight()+25.*Pick-10.*F.Dip+2.9*F.Settle);
     const FQuat SwingAxis=FRotator(Brace-3.*Swing-6.*F.Dip,0,0).Quaternion()*
         FRotator(0,-8.-23.*F.Lift,2.1*Swing+.6*Breath).Quaternion();
     const V GripPoint(0,0,48);
@@ -90,13 +90,15 @@ void AWalker::ShowBucketMotion(bool Available)
     const V Pins(0,0,25);
     const FQuat Turn=FRotator(-86.*F.Tip-16.*F.Dip+1.8*Bob,0,0).Quaternion();
     Staves->SetRelativeLocationAndRotation(Pins-Turn.RotateVector(Pins),Turn);
-    if(F.Lift>0.){
+    if(F.Support>0.){
         const FTransform Body=Staves->GetRelativeTransform()*Bail->GetRelativeTransform();
-        const double Share=Ease(0.,.75,F.Lift);
+        // Keep the pad against the foot as it rolls up. Lighten the
+        // forearm as the water leaves, without sliding the fingers off.
         const V Palm=Body.GetLocation()+Body.GetRotation().RotateVector(CradlePalm)+
-            V(-12,-16,-24)*(1.-Share);
+            V(-12,-16,-24)*(1.-F.Support);
         const FQuat Face=Body.GetRotation()*FRotator(0,CradleYaw,0).Quaternion();
-        Poses[0]={Grip::Cradle,Palm,Face.Rotator(),Share,.74*Share};
+        Poses[0]={Grip::Cradle,Palm,Face.Rotator(),F.Support,
+            F.Support*(.28+.46*F.Water+.16*F.Tip)};
     }
 
     if(Water->IsVisible()){
@@ -122,8 +124,13 @@ void AWalker::ShowBucketMotion(bool Available)
         const V Delta=Landing-Lip;
         const double FlowScale=F.Stream*BucketMotion::Reach(Delta.Size2D(),-Delta.Z);
         if(FlowScale<=.01){Stream->SetVisibility(false);return;}
-        Stream->SetWorldLocationAndRotation(Lip,FRotator(0,Delta.Rotation().Yaw,0));
-        Stream->SetWorldScale3D({Delta.Size2D(),3.*FlowScale,-Delta.Z});
+        // Follow the leading edge down to the water, then let the last
+        // drops fall clear of the lip. Match the unit arc in Barn.cpp.
+        auto Fall=[](double T){return T*(.21+.79*T);};
+        const V Start=Lip+V(Delta.X*F.Tail,Delta.Y*F.Tail,Delta.Z*Fall(F.Tail));
+        Stream->SetWorldLocationAndRotation(Start,FRotator(0,Delta.Rotation().Yaw,0));
+        Stream->SetWorldScale3D({Delta.Size2D()*(F.Head-F.Tail),3.*FlowScale,
+            -Delta.Z*(Fall(F.Head)-Fall(F.Tail))});
     }
 }
 

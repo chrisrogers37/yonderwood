@@ -1,5 +1,6 @@
 #include "../Game/Yonderwood/Source/Yonderwood/BucketMotion.h"
 #include <cassert>
+#include <cmath>
 
 using Farm::BucketMotion;
 
@@ -51,10 +52,70 @@ static void PourAcrossYards()
     assert(Bucket.Home<0&&Bucket.Trough<0&&!Bucket.Busy(7.));
 }
 
+static void FollowTheWater(int Home,int Trough)
+{
+    BucketMotion Bucket;
+    Bucket.Pour(10.,Trough,Home);
+    assert(Bucket.Home==Home&&Bucket.Trough==Trough&&Bucket.Duration()==1.26);
+    assert(Bucket.Fill(9.)==0.&&Bucket.Fill(10.44)==0.);
+    const auto Airborne=Bucket.At(10.4,true);
+    assert(Airborne.Stream>0.&&Airborne.Head>0.&&Airborne.Head<1.);
+    assert(Bucket.Fill(10.46)>0.&&Bucket.Fill(10.92)==1.);
+    double Level=0.;
+    for(int I=0;I<1260;++I){
+        const double Now=10.+I*.001;
+        const auto F=Bucket.At(Now,true);
+        const double Fill=Bucket.Fill(Now);
+        assert(Fill>=Level&&Fill<=1.&&Fill+F.Water<=1.000001);
+        assert(Fill==Bucket.Fill(Now)&&Bucket.At(Now,true).Water==F.Water);
+        if(I>120)assert(std::abs(Fill+Bucket.At(Now-.12,true).Water-1.)<1e-10);
+        if(Fill>0.&&Fill<1.)assert(F.Head==1.&&F.Stream>0.);
+        if(F.Stream>0.)assert(F.Tail>=0.&&F.Tail<F.Head&&F.Head<=1.&&F.Support==1.);
+        if(F.Tip>.1)assert(F.Support==1.);
+        if(I>=800){
+            const double Drop=Bucket.At(Now-.001,true).HandleHeight()-F.HandleHeight();
+            assert(Drop>=0.&&Drop<.22); // at most 220 cm/s on the way down
+        }
+        Level=Fill;
+    }
+    const auto LastDrops=Bucket.At(10.85,true);
+    assert(LastDrops.Water==0.&&LastDrops.Tail>0.&&LastDrops.Tail<1.);
+    assert(Bucket.Busy(11.25)&&!Bucket.Busy(11.26)&&Bucket.Fill(11.26)==1.);
+    // The last part of the descent slows as the fingers let go.
+    auto Height=[&](double Now){return Bucket.At(Now,true).HandleHeight();};
+    const double Early=Height(11.10)-Height(11.15);
+    const double Middle=Height(11.15)-Height(11.20);
+    const double Late=Height(11.20)-Height(11.25);
+    assert(Early>Middle&&Middle>Late&&Late>0.);
+}
+
+static void Interrupt(int Home)
+{
+    for(double Age:{.4,.6,.85,1.18}){
+        BucketMotion Bucket;
+        Bucket.Pour(3.,1-Home,Home);
+        const double Now=3.+Age;
+        Bucket.Return(Now,true,Home);
+        assert(Bucket.Fill(Now)==0.&&Bucket.Trough==-1&&Bucket.Home==Home);
+        assert(Bucket.At(Now,false).Water==1.&&Bucket.At(Now,false).Stream==0.);
+        Bucket.Pour(4.,Home,1-Home);
+        Bucket={};
+        assert(!Bucket.Busy(4.+Age)&&Bucket.Fill(4.+Age)==0.&&Bucket.Home==-1);
+        Bucket.Pickup(5.);
+        assert(Bucket.Fill(5.4)==0.);
+        Bucket.Draw(6.);
+        assert(Bucket.Fill(6.7)==0.);
+    }
+}
+
 int main()
 {
     LiftAndDraw();
     PourAcrossYards();
+    for(int Home:{0,1}){
+        for(int Trough:{0,1})FollowTheWater(Home,Trough);
+        Interrupt(Home);
+    }
     for(bool Full:{false,true}){
         BucketMotion Bucket;
         Bucket.Return(2.,Full,1);

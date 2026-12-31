@@ -5,8 +5,18 @@ OPEN = dict(shutters_closed=0, shutters_open=6, shutters_shut=0, bedroom_shut=Fa
 SHUT = dict(shutters_closed=1, shutters_open=5, shutters_shut=1, bedroom_shut=True,
             bedroom_left=(-.1, .1), bedroom_right=(-.1, .1))
 HOME = dict(pail=-1, pail_full=False, bucket_visible=False, bucket_water=False,
-            bucket_busy=False, bucket_stream=False, yard_bucket_0=True, yard_bucket_1=True)
+            bucket_busy=False, bucket_stream=False, bucket_fill=0, yard_bucket_0=True, yard_bucket_1=True)
 GRIP = dict(bucket_visible=True, right_grip='handle', bucket_grip_error=(0, .01), show_can=False)
+WATERED = 'Fresh water. The bucket is back in its place.'
+REACH = dict(shutter_reach=True, visible_arms=2, left_grip='reach', right_grip='reach')
+LANDED = dict(climbing=False, ladder_phase=-1, inside=True)
+TOP = dict(x=-104, y=-2748, z=344, target=42, **LANDED)
+BOTTOM = dict(x=-338, y=-2765, z=22, **LANDED)
+
+
+def tipping(home):
+    # The moving bucket owns its home until it settles. No return cue yet.
+    return dict(target=0, bucket_busy=True, hint='', yard_bucket_0=home != 0, yard_bucket_1=home != 1, **GRIP)
 
 
 def carrying(home, full):
@@ -19,14 +29,15 @@ def homestead_walk():
     from scenarios import Walk
 
     w = Walk().wait(.8).key('H').option(3, 'Left', 12).close().wait(.4).look(0, -6)
-    w.go(-332, -2984).look(27, -10).wait(.5).shot('entry', hud=False, inside=True, **OPEN)
-    w.go(-338, -2765).look(95, -3).mark('ladder', target=41).key().wait(.8)
-    w.look(-97, -12).shot('loft', hud=False, inside=True, z=344)
+    w.go(-332, -2984).look(27, -10).wait(.5).shot('entry', hud=False, inside=True, timber=True, **OPEN)
+    w.go(-338, -2765).look(95, -3).mark('ladder', target=41).key().wait(2.85)
+    w.look(-97, -12).shot('loft', hud=False, **TOP)
     w.go(-82, -3275).look(-90, -11).mark('loft_window', hint='E / Click   Close shutters')
-    w.key().wait(.9).go(-126, -2720).look(-100, -10)
+    w.key().wait(.3).shot('loft_reach', hud=False, shutters_open=5, shutters_shut=0, **REACH)
+    w.wait(.6).go(-126, -2720).look(-100, -10)
     w.shot('loft_closed', hud=False, target=42, shutters_closed=1, shutters_shut=1, shutters_open=5)
-    w.key().wait(.65).mark('down', inside=True, z=22).go(-316, -2984).go(-530, -2984)
-    w.go(-557, -1920).go(145, -1880).go(152, -1210).look(0, -2).shot('barn', hud=False, inside=False)
+    w.key().wait(2.85).mark('down', **BOTTOM).go(-316, -2984).go(-530, -2984)
+    w.go(-557, -1920).go(145, -1880).go(152, -1210).look(0, -2).shot('barn', hud=False, inside=False, timber=False)
     w.go(740, -1210).go(940, -1210).go(940, -1280).look(-90, -42)
     w.shot('pail', hud=False, target=45, **HOME).down('E').wait(.07)
     w.shot('lift', hud=False, right_curl=(.01, .98), bucket_busy=True,
@@ -44,10 +55,12 @@ def homestead_walk():
         w.go(*step)
     w.go(830, -1210).go(835, -1280).look(-90, -39)
     w.mark('trough', target=47, barn_full=False, **carrying(0, True))
-    w.key().wait(.4).shot('pour', hud=False, bucket_busy=True, bucket_stream=True,
-                          bucket_tilt=(25, 120), visible_arms=2, left_grip='cradle', **GRIP)
-    w.wait(.08).shot('tip', hud=False, bucket_busy=True, bucket_tilt=(60, 120), visible_arms=2, **GRIP)
-    return w.wait(1).shot('done', hud=False, barn_full=True, pasture_full=False, water_left=0, **HOME)
+    pour = dict(hud=False, barn_full=False, pasture_full=False, visible_arms=2,
+                left_grip='cradle', bucket_stream=True, **tipping(0))
+    w.key().wait(.4).shot('pour', bucket_fill=(.001, .2), bucket_tilt=(25, 120), **pour)
+    w.wait(.08).shot('tip', bucket_fill=(.2, .8), bucket_tilt=(60, 120), **pour)
+    return w.wait(1).shot('done', hud=False, barn_full=True, pasture_full=False,
+                          hint=WATERED, water_left=0, **HOME)
 
 
 def homestead_details():
@@ -73,17 +86,27 @@ def homestead_details():
         w.mark(name + '_trough', target=47, **carrying(home, True), **can)
         if name == 'first':
             w.key().down('LeftShift').down('S').wait(.39)
-            w.mark('step_away', pasture_full=True, bucket_busy=True, bucket_stream=False,
-                   y=(-320, 0), **GRIP).up('S').up('LeftShift').wait(1.)
+            w.mark('step_away', pasture_full=False, barn_full=False, bucket_stream=False,
+                   bucket_fill=(.001, .2), y=(-320, 0), **tipping(home), **can)
+            w.up('S').up('LeftShift').wait(1.)
+        elif name == 'second':
+            w.key().wait(.54).mark('second_tip', bucket_fill=(.2, .8), bucket_stream=True,
+                                   pasture_full=True, barn_full=False, **tipping(home), **can)
+            w.wait(.9)
         else:
             w.key().wait(1.5)
         after = carrying(home, True) if name == 'spare' else HOME
-        w.mark(name + '_result', pasture_full=True, barn_full=name != 'first', **after, **can)
+        hint = 'Enough water for today.' if name == 'spare' else WATERED
+        w.mark(name + '_result', pasture_full=True, barn_full=name != 'first', hint=hint, **after, **can)
     w.at(*pasture).look(-90, -42).key().wait(.8).mark('wrong_home', **carrying(0, True))
-    w.at(*barn).look(-90, -42).mark('return_here', target=45).key().wait(.8)
-    w.mark('returned', barn_full=True, pasture_full=True, show_can=True, **can, **HOME)
+    w.at(*barn).look(-90, -42).mark('return_here', target=45).down('E').wait(.01).up('E')
+    w.mark('lower_start', **tipping(0), **can).wait(.22)
+    w.mark('lowering', bucket_stream=False, bucket_fill=0, **tipping(0), **can).wait(.62)
+    w.mark('returned', hint='Bucket returned.', barn_full=True, pasture_full=True, show_can=True, **can, **HOME)
     w.at(1100, -1290).look(-90, -27).mark('shelf', sheep='settled', target=16)
-    w.key().wait(1.15).shot('blanket', supply='blanket', carry_wool=True, folded=False, show_can=False, **HOME)
+    w.key('H').key().wait(1.15).shot('blanket', hud=False, supply='blanket', carry_wool=True,
+                                     folded=False, show_can=False, visible_arms=2,
+                                     left_grip='cloth', right_grip='cloth', **HOME).key('H')
 
     w.reset().at(*PATCH).look(5, -47).key().wait(1.1)
     w.mark('chamomile', chamomile_packed=True, marigold_visible=True, yarrow_visible=True)
@@ -93,14 +116,15 @@ def homestead_details():
     herbs = dict(marigold_packed=True, marigold_visible=False, yarrow_packed=True, yarrow_visible=False)
     w.key('Q').shot('satchel', satchel=True, pockets=3, selected=13, **herbs).key('Q')
     w.at(*BENCH).look(0, -35).key().wait(1.1)
-    w.mark('drying', chamomile_placed=True, chamomile_packed=False, pockets=2, **herbs)
+    w.mark('drying', timber=True, chamomile_placed=True, chamomile_packed=False, pockets=2, **herbs)
 
     w.at(164, -2683).go(440, -2683).look(-65, -24).mark('patio', inside=False, z=11)
     w.go(164, -2683).mark('back', inside=True, z=22)
     w.at(114, -3744).look(-102, -12).mark('open', hint='E / Click   Close shutters', **OPEN)
     w.option(21, 'Enter').key('F').close().wait(.3)
     w.shot('remap', use_key='F', hint='F / Click   Close shutters', **OPEN)
-    w.key('F').wait(.9).shot('closed', hint='F / Click   Open shutters', **SHUT)
+    w.key('F').wait(.3).shot('reach', bedroom_left=(20, 70), bedroom_right=(20, 70), **REACH)
+    w.wait(.6).shot('closed', shutter_reach=False, hint='F / Click   Open shutters', **SHUT)
     # Check immediately, before a stale pair of leaves would have time to swing back.
     w.option(23, 'Enter').mark('restart', pockets=0, marigold_visible=True, yarrow_visible=True, **OPEN)
     return w.at(114, -3744).look(-102, -12).shot('reopened', use_key='F',
@@ -116,6 +140,8 @@ def homestead_views():
         ('bedroom', 172, -3494, -115, -10), ('patio', 725, -2520, -148, -12),
         ('barnyard', -883, -1620, 12, -3), ('aisle', 621, -1210, 0, -8),
         ('woods', -1570, -5220, -54, -18), ('flowers', -1160, -5800, -47, -16),
+        ('kitchen_herbs', -214, -2710, 90, 10), ('threshold', -729, -2970, -3, -29),
+        ('barn_straw', 386, -1210, 0, -29), ('herb_bench', 840, -1930, -27, -19),
     ):
         w.at(x, y).look(yaw, pitch).wait(.6).shot(name, preview=12, hud=False, resolution='1920x1080')
     return w

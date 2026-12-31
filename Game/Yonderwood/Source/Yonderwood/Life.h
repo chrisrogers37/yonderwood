@@ -5,6 +5,8 @@
 #include "HandAction.h"
 #include "Care.h"
 #include "BucketMotion.h"
+#include "LoftMotion.h"
+#include "HomesteadSound.h"
 #include "SheepPress.h"
 #include "SheepFollow.h"
 #include "SheepStroke.h"
@@ -51,6 +53,10 @@ struct Life
     double CookTime=0,BrothTurn=0,HearthLean=0,HearthStartHeight=StandingEyeHeight;
     Care Ewe;
     TSet<int> ClosedShutters;
+    LoftMotion Loft;
+    HomesteadSound Foley;
+    double ShutterStart=-10.;
+    int ShutterIndex=-1;
     BucketMotion Bucket;
     int PailHome=-1;
     bool PailFull=false, TroughFull[2]={false,false};

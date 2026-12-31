@@ -424,7 +424,7 @@ void AWalker::MakeArms()
     for(int I=0;I<2;++I){
         for(int J=1;J<int(Grip::Count);++J){
             Grip Style=Grip(J);
-            if(I==0&&Style!=Grip::Cradle&&Style!=Grip::Basket&&Style!=Grip::Cloth&&Style!=Grip::Bowl&&Style!=Grip::Hay)continue;
+            if(I==0&&Style!=Grip::Handle&&Style!=Grip::Reach&&Style!=Grip::Cradle&&Style!=Grip::Basket&&Style!=Grip::Cloth&&Style!=Grip::Bowl&&Style!=Grip::Hay)continue;
             if(I==1&&(Style==Grip::Cradle||Style==Grip::Basket))continue;
             ArmMeshes[I*int(Grip::Count)+J]=MakeArm(Land->GetOwner(),Handwork,Eye,Style,I==0,ArmMotionState[I].Shapes[J]);
         }
