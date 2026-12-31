@@ -39,9 +39,11 @@ def homestead_walk():
     w.key().wait(2.85).mark('down', **BOTTOM).go(-316, -2984).go(-530, -2984)
     w.go(-557, -1920).go(145, -1880).go(152, -1210).look(0, -2).shot('barn', hud=False, inside=False, timber=False)
     w.go(740, -1210).go(940, -1210).go(940, -1280).look(-90, -42)
-    w.shot('pail', hud=False, target=45, **HOME).down('E').wait(.07)
+    w.shot('pail', hud=False, target=45, **HOME).down('E').wait(.19)
     w.shot('lift', hud=False, right_curl=(.01, .98), bucket_busy=True,
-           bucket_u=(.36, .78), bucket_v=(.35, .84), **GRIP).up('E').wait(.8)
+           bucket_u=(.36, .78), bucket_v=(.35, .84), bucket_visible=True,
+           right_grip='handle', bucket_ray_error=(0., .001), pail_travel=(0., .01),
+           show_can=False).up('E').wait(.8)
     w.shot('carry', hud=False, right_curl=1, **carrying(0, False))
 
     yard = ((152, -1210), (146, -1880), (-557, -1920), (-547, -3012))

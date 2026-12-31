@@ -66,32 +66,61 @@ void AWalker::ShowBucketMotion(bool Available)
     // swing and steadies against camera pitch. Keep the fingers on the
     // same axis as the bail throughout the wrist turn.
     const double Step=D.Travel*.0325;
-    const double Walk=D.Moving?(1.-F.Lift)*(1.-.42*F.Water):0.;
+    const double Walk=D.Moving?(1.-F.Lift)*(1.-.42*F.Water)*(1.-F.Ground):0.;
     const double Swing=Walk*FMath::Sin(Step);
     const double Bob=Walk*FMath::Sin(2.*Step-.6);
     const double Breath=FMath::Sin(2.7*D.Time);
     const double Brace=FMath::Clamp(-Tilt,-18.,32.);
-    // Meet the bail in front of the player before bringing it to the
-    // carrying side. Keep the closing fingers above the lower frame edge.
-    const double Pick=Motion.Kind==BucketMotion::Action::Lift?F.Lower:0.;
-    const V Hand(60.+1.6*Swing+7.*F.Dip-3.*F.Lower+15.*Pick,
-        26.+1.2*Walk*FMath::Cos(Step)-15.*F.Dip-10.*F.Lift+5.*F.Lower-21.*Pick,
-        -8.6+.7*Bob+.36*Breath-2.1*F.Water+F.HandleHeight()+25.*Pick-10.*F.Dip+2.9*F.Settle);
-    const FQuat SwingAxis=FRotator(Brace-3.*Swing-6.*F.Dip,0,0).Quaternion()*
+    V Rod(60.+1.6*Swing+7.*F.Dip-3.*F.Lower,
+        26.+1.2*Walk*FMath::Cos(Step)-15.*F.Dip-10.*F.Lift+5.*F.Lower,
+        -8.6+.7*Bob+.36*Breath-2.1*F.Water+F.HandleHeight()-10.*F.Dip);
+    FQuat SwingAxis=FRotator(Brace-3.*Swing-6.*F.Dip,0,0).Quaternion()*
         FRotator(0,-8.-23.*F.Lift,2.1*Swing+.6*Breath).Quaternion();
     const V GripPoint(0,0,48);
-    Bail->SetRelativeLocationAndRotation(Hand-SwingAxis.RotateVector(GripPoint*Bail->GetRelativeScale3D()),SwingAxis);
-    const FQuat Wrist=SwingAxis*FRotator(-.8*Brace+6.*F.Lift,0,-90.).Quaternion();
+    const FQuat Reverse=D.PailReversed?FQuat(V::UpVector,UE_PI):FQuat::Identity;
+    V Scale(.75);
+    FQuat Wrist=SwingAxis*FRotator(-.8*Brace+6.*F.Lift,0,-90.).Quaternion();
+    if(F.Ground>0.){
+        // The two meshes share the same origin, pins and bail. Match the
+        // actual yard transform, including the slope beneath the pasture.
+        const auto* Yard=Parts.FindChecked(StockPart(TEXT("YardPail"),Home)).Get();
+        const auto Source=Yard->GetComponentTransform().GetRelativeTransform(Eye->GetComponentTransform());
+        const V YardRod=Source.TransformPosition(GripPoint);
+        // If the player turns away, bring the pail up from below the
+        // frame instead of sweeping it through the eye from behind.
+        const double Facing=Ease(.15,.45,YardRod.GetSafeNormal().X);
+        const V Start=FMath::Lerp(V(60.,26.,-98.),YardRod,Facing);
+        const double Travel=F.PickupBlend(Start.X,Rod.X);
+        Rod=FMath::Lerp(Start,Rod,Travel);
+        Rod.Z+=11.*F.Settle;
+        Scale=FMath::Lerp(Source.GetScale3D(),Scale,Travel);
+        SwingAxis=FQuat::Slerp(SwingAxis,Source.GetRotation()*Reverse,Facing*F.Ground);
+
+        // The view-model arm cannot reach two metres. Keep the hand on
+        // the grip's sightline and match the projected shaft across the
+        // fingers, letting the forearm approach from the right.
+        const V Sight=Rod.GetSafeNormal();
+        const V Along=FMath::Lerp(Wrist.GetAxisX(),V(1.,-.43,.42),F.Ground);
+        const V Bar=SwingAxis.GetAxisY();
+        const V Across=Bar-Sight*((Along|Bar)/FMath::Max(.25,Along|Sight));
+        Wrist=FRotationMatrix::MakeFromXZ(Along,-Across).ToQuat();
+    }else Rod.Z+=2.9*F.Settle;
+    Bail->SetRelativeTransform(FTransform(SwingAxis,Rod-SwingAxis.RotateVector(GripPoint*Scale),Scale));
+    const V Hand=F.Ground>0.?FMath::Lerp(V(60,31,-42),Rod.GetClampedToMaxSize(89.),F.Approach):Rod;
+    const double Load=F.Ground>0.?.22*F.Curl:.22+.53*F.Water+.2*F.Lift;
     Poses[1]={Grip::Handle,Hand-Wrist.RotateVector({3.65,-3.1,0}),Wrist.Rotator(),
-        F.Curl,.22+.53*F.Water+.2*F.Lift};
+        F.Curl,Load};
 
     // The pail swings independently around its pins. Slide the free
     // palm under the base before lifting the heel to pour.
     const V Pins(0,0,25);
     const FQuat Turn=FRotator(-86.*F.Tip-16.*F.Dip+1.8*Bob,0,0).Quaternion();
-    Staves->SetRelativeLocationAndRotation(Pins-Turn.RotateVector(Pins),Turn);
+    // Restore the original stave colours about the symmetric handle.
+    // Use the unflipped frame for the supporting hand, water and spout.
+    const V Pivot=Pins-Turn.RotateVector(Pins);
+    Staves->SetRelativeLocationAndRotation(Pivot,Turn*Reverse);
     if(F.Support>0.){
-        const FTransform Body=Staves->GetRelativeTransform()*Bail->GetRelativeTransform();
+        const FTransform Body=FTransform(Turn,Pivot)*Bail->GetRelativeTransform();
         // Keep the pad against the foot as it rolls up. Lighten the
         // forearm as the water leaves, without sliding the fingers off.
         const V Palm=Body.GetLocation()+Body.GetRotation().RotateVector(CradlePalm)+
@@ -105,17 +134,17 @@ void AWalker::ShowBucketMotion(bool Available)
         // Level the water within the stave walls and let the meniscus
         // lag a step as the pail moves. Keep both edges inside the rim.
         const double Level=3.+23.*F.Water;
-        const V Up=Staves->GetComponentQuat().UnrotateVector(V::UpVector);
+        const V Up=(Bail->GetComponentQuat()*Turn).UnrotateVector(V::UpVector);
         V Slope(Up.X+.04*Bob,Up.Y+.065*Swing,0);
         Slope=(Slope/FMath::Max(.25,Up.Z)).GetClampedToMaxSize(
             FMath::Min(Level-2.5,29.8-Level)/16.4);
         const FQuat Plane=FQuat::FindBetweenNormals(V::UpVector,(V::UpVector+Slope).GetSafeNormal());
-        Water->SetRelativeLocationAndRotation(V(0,0,Level),Plane);
+        Water->SetRelativeLocationAndRotation(V(0,0,Level),Reverse.Inverse()*Plane);
         const double Radius=(13.+.12*Level)/16.4;
         Water->SetRelativeScale3D({Radius,Radius,1.});
     }
     if(Stream->IsVisible()){
-        const V Lip=Staves->GetComponentTransform().TransformPosition({17,0,30});
+        const V Lip=Staves->GetComponentTransform().TransformPosition(Reverse.UnrotateVector({17,0,30}));
         const V Target=Parts.FindChecked(StockPart(TEXT("TroughWater"),Motion.Trough))->GetComponentLocation();
         // Tip across the body into the open half of the trough. Keep
         // the end of the arc inside the boards on a side approach too.

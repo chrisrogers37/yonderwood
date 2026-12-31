@@ -10,6 +10,8 @@
 #include "InputKeyEventArgs.h"
 #include "Serialization/JsonSerializer.h"
 #include "Misc/FileHelper.h"
+#include "Misc/CommandLine.h"
+#include "AudioMixerBlueprintLibrary.h"
 
 namespace
 {
@@ -296,6 +298,32 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
                 const auto& Back=ArmMotionState[I].Shapes[J].ForearmBack;
                 State->SetNumberField(TEXT("wrist_bend"),FMath::RadiansToDegrees(FMath::Acos(-Back.X)));
             }
+            if(Shown==Farm::Grip::Cloth&&Day.Ewe.Holding==Farm::Supply::Blanket){
+                auto* Wool=CastChecked<UProceduralMeshComponent>(Parts.FindChecked(TEXT("CarryWool")).Get());
+                auto* Shelf=CastChecked<UProceduralMeshComponent>(Parts.FindChecked(TEXT("Fold")).Get());
+                const auto& Fold=Wool->GetRelativeTransform();
+                const auto& Rest=Shelf->GetProcMeshSection(0)->ProcVertexBuffer;
+                const auto& Carry=Wool->GetProcMeshSection(0)->ProcVertexBuffer;
+                // Read the deformed underside, independently of the motion formula.
+                auto Under=[&](double X){
+                    const FVector Anchor(X,Farm::BlanketFold::SupportY,0.);
+                    for(int K=0;K<Rest.Num()&&K<Carry.Num();++K)
+                        if(Rest[K].Position.Equals(Anchor,.001))
+                            return Shelf->IsVisible()?Rest[K].Position:Carry[K].Position;
+                    return FVector(0.,0.,1000.);
+                };
+                const FVector Support=Fold.TransformPosition(Under((I?1.:-1.)*Day.WoolSide*Farm::BlanketFold::SupportX));
+                const FVector Pad=Part->GetRelativeLocation()+1.65*Fold.GetUnitAxis(EAxis::Z);
+                const auto& Present=Shelf->IsVisible()?Shelf->GetComponentTransform():Wool->GetComponentTransform();
+                const FVector Centre=Eye->GetComponentTransform().InverseTransformPosition(Present.GetLocation());
+                State->SetNumberField(I?TEXT("right_pad_u"):TEXT("left_pad_u"),Pad.Y/FMath::Max(1.,Pad.X));
+                State->SetNumberField(TEXT("wool_elevation"),FMath::Atan2(Centre.Z,Centre.X));
+                State->SetNumberField(TEXT("wool_span"),Present.GetScale3D().X*44./FMath::Max(1.,Centre.X));
+                State->SetNumberField(I?TEXT("wool_right"):TEXT("wool_left"),FVector::Distance(Pad,Support));
+                State->SetNumberField(TEXT("wool_drop"),
+                    -Under(0.).Z*Fold.GetScale3D().Z);
+                State->SetNumberField(TEXT("wool_sway"),FoldMotion.Sway);
+            }
             if(Shown==Farm::Grip::Latch){
                 const auto& Lever=Parts.FindChecked(TEXT("DoorLatch"))->GetComponentTransform();
                 const auto Palm=Part->GetComponentTransform().TransformPosition(Farm::StirAnchor);
@@ -357,6 +385,9 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
                 const auto& Cam=Eye->GetComponentTransform();
                 const FVector Pin=Cam.InverseTransformPosition(Shaft.TransformPosition({129.,0.,-37.}));
                 const FVector Pad=Part->GetRelativeTransform().TransformPosition({3.65,-3.1,0.});
+                const FVector Back=ArmMotionState[I].Shapes[J].ForearmBack;
+                State->SetNumberField(TEXT("crank_wrist_bend"),
+                    FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(-Back.X,-1.,1.))));
                 // Compare rays. The view-model hand is closer than the world prop.
                 State->SetNumberField(TEXT("crank_aim_error"),
                     FVector::Distance(Pin.GetSafeNormal(),Pad.GetSafeNormal()));
@@ -370,6 +401,20 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
                     State->SetNumberField(TEXT("bucket_v"),Rod.X>0?.5-Rod.Z*16./(9.*Width):-1.);
                 }
                 const FVector Fingers=Part->GetRelativeTransform().TransformPosition({3.65,-3.1,0});
+                if(Pail->IsVisible()){
+                    const FVector Up=Part->GetRelativeTransform().GetUnitAxis(EAxis::Z);
+                    State->SetNumberField(TEXT("pail_hand_x"),Up.X);
+                    State->SetNumberField(TEXT("pail_hand_y"),Up.Y);
+                    State->SetNumberField(TEXT("pail_hand_z"),Up.Z);
+                    State->SetNumberField(TEXT("bucket_ray_error"),
+                        FVector::Distance(Rod.GetSafeNormal(),Fingers.GetSafeNormal()));
+                    State->SetNumberField(TEXT("pail_scale"),Pail->GetRelativeScale3D().X);
+                    if(Day.PailHome>=0){
+                        const auto& Yard=Parts.FindChecked(Farm::StockPart(TEXT("YardPail"),Day.PailHome))->GetComponentTransform();
+                        State->SetNumberField(TEXT("pail_travel"),FVector::Distance(
+                            Yard.TransformPosition({0,0,48}),Eye->GetComponentTransform().TransformPosition(Rod)));
+                    }
+                }
                 State->SetNumberField(Pail->IsVisible()?TEXT("bucket_grip_error"):TEXT("handle_error"),FVector::Distance(Rod,Fingers));
             }
             State->SetNumberField(I?TEXT("right_curl"):TEXT("left_curl"),Poses[I].Curl);
@@ -624,6 +669,16 @@ void AWalker::Rehearse(AHands* Hands)
         if(Words.Num()<2)continue;
         const FString& Op=Words[0]; const FString& Arg=Words[1];
         auto Num=[&](int I){return Words.IsValidIndex(I)?FCString::Atod(*Words[I]):0.;};
+        // Render only this game's master mix, offline, in fixed-tick film runs.
+        // Neither the filename nor the destination comes from the script.
+        if(Op==TEXT("mix")&&!TestDir.IsEmpty()&&FParse::Param(FCommandLine::Get(),TEXT("DeterministicAudio"))){
+            if(Arg==TEXT("begin"))
+                UAudioMixerBlueprintLibrary::StartRecordingOutput(this,30.f);
+            else if(Arg==TEXT("end"))
+                UAudioMixerBlueprintLibrary::StopRecordingOutputToAnyPath(
+                    this,EAudioRecordingExportType::WavFile,TEXT("sync"),TestDir);
+            continue;
+        }
         if(Op==TEXT("pointer")){
             int W,H; Hands->GetViewportSize(W,H);
             if(Hands->Down(EKeys::LeftMouseButton))Hands->UpAt={W*Num(1),H*Num(2)};

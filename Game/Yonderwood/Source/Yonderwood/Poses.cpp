@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "CrankGrip.h"
 #include "EttaFrame.h"
 #include "LoftWindow.h"
 #include "FergusFrame.h"
@@ -32,7 +33,7 @@ void AWalker::Present(float Dt)
     Piece(TEXT("Flame"))->SetRelativeScale3D({1.,1.,.94+.14*FMath::Sin(T*10)+.07*FMath::Cos(T*16)});
     PoseSheep(Paused?0:Dt);
     const bool Bundle=D.Ewe.Holding!=Supply::None&&!(D.Ewe.Holding==Supply::Blanket&&D.Inspect>0)&&
-        (D.Touch<=0||(D.Ewe.Holding==Supply::Blanket&&D.Touch<.47));
+        (D.Touch<=0||(D.Ewe.Holding==Supply::Blanket&&(D.Touch<.47||D.Time-D.WoolTakenAt<.85)));
     Piece(TEXT("Fruit"))->SetVisibility(D.Jam.Ripe());
     const bool BowlHeld=D.Find(1)>=0||D.Gesture.Bowl();
     const double Touch=FMath::Sin(UE_PI*FMath::Clamp(D.Touch/.85,0.,1.));
@@ -69,12 +70,19 @@ void AWalker::Present(float Dt)
             auto* Item=Piece(Hay?TEXT("CarryHay"):TEXT("CarryWool"));
             if(Hay)Right={Grip::Hay,Item->GetRelativeLocation()+FVector(-4.5,4.05,1.),FRotator(0,-6.,0)};
             else{
-                const double Hold=Ease(.47,.09,D.Touch);
+                const double Arrive=BlanketFold::Reach(D.Touch);
+                const double Hold=Ease(.55,.09,D.Touch);
                 const auto Fold=Item->GetRelativeTransform();
                 for(int I=0;I<2;++I){
                     const double Side=I?1.:-1.;
-                    Poses[I]={Grip::Cloth,Fold.TransformPosition({-Side*24.,-9.,2.}),
-                        FRotator(6.,-Side*17.,-Side*12.),Hold,.32*Hold};
+                    // Plant the upturned palm under the load. Only the cloth between
+                    // and beyond the hands is free to sag or trail a step.
+                    const FVector Support=Fold.TransformPosition({Side*D.WoolSide*BlanketFold::SupportX,BlanketFold::SupportY,0.});
+                    const FVector Normal=Fold.GetUnitAxis(EAxis::Z);
+                    const FVector Start(36.,Side*23.,-48.);
+                    const FVector Pad=FMath::Lerp(Start,Support-1.65*Normal,Arrive);
+                    Poses[I]={Grip::Cloth,Pad,
+                        FRotator(2.+FoldMotion.Sway*1.5,-Side*17.,Side*(36.+8.*Hold)),Hold,.32*Hold};
                 }
             }
         }else if(D.StrokeLeft>0){
@@ -86,16 +94,11 @@ void AWalker::Present(float Dt)
             const auto& Shaft=Piece(TEXT("TownCrank"))->GetComponentTransform();
             const FVector Pin=Shaft.TransformPosition({129.,0.,-37.});
             const FVector Local=Cam.InverseTransformPosition(Pin);
-            if(Local.X>12.&&Age<.8){
-                // Preserve the line of sight at the edge of interaction range.
-                const FVector Contact=Local.GetClampedToMaxSize(67.);
-                const double Side=D.Road.FromPositiveY?-90.:90.;
-                const FQuat Wrist=Cam.GetRotation().Inverse()*FRotator(0.,Side,-90.).Quaternion();
-                const double Reach=Ease(0.,.2,Age)*(1.-Ease(.53,.8,Age));
-                const double Curl=Ease(.11,.24,Age)*(1.-Ease(.46,.65,Age));
-                const FVector At=Contact-Wrist.RotateVector({3.65,-3.1,0.});
-                Right={Grip::Handle,FMath::Lerp(FVector(36.,26.,-45.),At,Reach),
-                       Wrist.Rotator(),Curl,.56*Curl};
+            const FVector Axis=Cam.InverseTransformVectorNoScale(Shaft.GetUnitAxis(EAxis::X));
+            const auto G=CrankGrip::Solve(Age,D.Road.FromPositiveY,Local,Axis);
+            if(G.Reach>.001){
+                Right={Grip::Handle,G.Palm,FRotationMatrix::MakeFromXY(G.Forward,G.Back).Rotator(),
+                       G.Curl,G.Load};
             }
         }else if(Touch>.02||D.Reach>.07){
             bool Picking=Touch<=.02;

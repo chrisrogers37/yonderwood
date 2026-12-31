@@ -4,6 +4,47 @@
 
 using Farm::BucketMotion;
 
+static void ReachThenLift()
+{
+    BucketMotion Bucket;
+    Bucket.Pickup(0.);
+    auto Prev=Bucket.At(0.,false);
+    for(int I=1;I<=620;++I){
+        const double Now=I*.001;
+        const auto F=Bucket.At(Now,false);
+        assert(F.Approach>=Prev.Approach&&F.Curl>=Prev.Curl&&F.Ground<=Prev.Ground);
+        if(F.Approach<1.)assert(F.Curl==0.);
+        if(F.Curl<1.)assert(F.Ground==1.&&F.Settle==0.);
+        if(I<=270)assert(F.Ground==1.&&F.Settle==0.);
+        // Repeating a paused frame cannot advance the arm or the mesh.
+        const auto Paused=Bucket.At(Now,false);
+        assert(F.Approach==Paused.Approach&&F.Curl==Paused.Curl&&F.Ground==Paused.Ground);
+        Prev=F;
+    }
+    assert(Prev.Ground==0.&&Prev.Curl==1.&&Prev.Settle==0.);
+
+    // At 30 Hz the two yard depths and a closer approach should give the
+    // same eased screen travel and apparent change in size. The grip is
+    // centred on the ground and comes to rest 26 cm right at 60 cm depth.
+    for(double Depth:{90.,195.,215.}){
+        double Progress=0.;
+        for(int I=0;I<=19;++I){
+            const auto F=Bucket.At(I/30.,false);
+            const double U=F.PickupBlend(Depth,60.);
+            const double X=Depth*(1.-U)+60.*U;
+            const double Scale=1.-.25*U;
+            const double Screen=(26.*U/X)/(26./60.);
+            const double Size=(Scale/X-1./Depth)/(.75/60.-1./Depth);
+            assert(std::abs(Size-Screen)<1.e-10);
+            assert(Screen>=Progress&&Screen-Progress<.145);
+            if(I<=8)assert(U==0.&&Scale==1.);
+            if(I>=9&&I<19)assert(Screen>Progress&&F.Curl==1.);
+            if(I==19)assert(U==1.&&Scale==.75);
+            Progress=Screen;
+        }
+    }
+}
+
 static void LiftAndDraw()
 {
     assert(BucketMotion::Reach(95.,48.)==1.);
@@ -14,10 +55,18 @@ static void LiftAndDraw()
     assert(!Bucket.Active(0.)&&!Bucket.Busy(0.));
     Bucket.Pickup(10.);
     assert(!Bucket.Active(9.)&&Bucket.Active(10.)&&!Bucket.Busy(10.));
+    auto Repeat=Bucket;
+    assert(Repeat.QueueWhileLifting(10.09)&&Repeat.ReturnQueued);
+    assert(Repeat.At(10.16,false).Ground==1.);
+    assert(!Repeat.QueueWhileLifting(10.63)&&Repeat.ReturnQueued);
+    Repeat.Return(10.63,false,0);
+    assert(!Repeat.ReturnQueued&&Repeat.Busy(10.64));
     auto Begin=Bucket.At(10.,false);
-    auto Grip=Bucket.At(10.2,false);
-    assert(Begin.Curl==0.&&Begin.Lower==1.);
-    assert(Grip.Curl==1.&&Grip.Lower>0.&&Grip.Lower<1.);
+    auto Grip=Bucket.At(10.25,false);
+    assert(Begin.Approach==0.&&Begin.Curl==0.&&Begin.Ground==1.);
+    assert(Bucket.At(10.1,false).Curl==0.);
+    assert(Grip.Curl==1.&&Grip.Ground==1.);
+    assert(Bucket.At(10.4,false).Ground>0.&&Bucket.At(10.4,false).Ground<1.);
     assert(Bucket.At(10.45,false).Settle>.9);
     assert(!Bucket.Active(10.62)&&Bucket.At(10.62,false).Settle==0.);
 
@@ -110,6 +159,7 @@ static void Interrupt(int Home)
 
 int main()
 {
+    ReachThenLift();
     LiftAndDraw();
     PourAcrossYards();
     for(int Home:{0,1}){

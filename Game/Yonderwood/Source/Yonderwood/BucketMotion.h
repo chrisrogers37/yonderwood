@@ -12,7 +12,14 @@ struct BucketMotion
     Action Kind=Action::None;
     double Start=0.;
     int Home=-1, Trough=-1;
-    bool Loaded=false;
+    bool Loaded=false,ReturnQueued=false;
+
+    bool QueueWhileLifting(double Now)
+    {
+        if(Kind!=Action::Lift||!Active(Now))return false;
+        ReturnQueued=true;
+        return true;
+    }
 
     void Pickup(double Now){*this={Action::Lift,Now};}
     void Draw(double Now){*this={Action::Draw,Now};}
@@ -56,7 +63,18 @@ struct BucketMotion
         double Lower=0., Dip=0., Lift=0., Tip=0., Stream=0.;
         double Water=0., Curl=1., Settle=0.;
         double Support=0., Head=0., Tail=0.;
+        double Approach=1., Ground=0.;
         double HandleHeight()const{return 20.*Lift-35.*Lower;}
+
+        // Ease the visible displacement of the grip. Interpolating the
+        // depth linearly instead concentrates most of the motion near us.
+        double PickupBlend(double YardDepth,double CarryDepth)const
+        {
+            const double Near=std::max(1.,CarryDepth);
+            const double Far=std::max(Near,YardDepth);
+            const double Travel=Far*(1.-Ground);
+            return Travel/(Travel+Near*Ground);
+        }
     };
     Frame At(double Now,bool Full)const
     {
@@ -67,9 +85,12 @@ struct BucketMotion
         auto Ease=[Age](double From,double To){return Smooth(Age,From,To);};
         switch(Kind){
         case Action::Lift:
-            F.Lower=1.-Ease(.05,.46);
-            F.Curl=Ease(0.,.19);
-            F.Settle=Ease(.23,.44)*(1.-Ease(.44,Duration()));
+            // Arrive with the first wooden tap. Let the grip close and
+            // take tension before the pail leaves the ground.
+            F.Approach=Ease(0.,.13);
+            F.Curl=Ease(.13,.24);
+            F.Ground=1.-Ease(.27,Duration());
+            F.Settle=Ease(.27,.44)*(1.-Ease(.44,Duration()));
             break;
         case Action::Draw:
             F.Dip=Ease(0.,.34)*(1.-Ease(.44,.86));

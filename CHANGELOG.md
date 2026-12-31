@@ -1,5 +1,15 @@
 # Playtest notes
 
+## hand-polish-02 · Hands at Work
+
+Try the pail beside the barn and the one in the pasture. Once the ewe is in her pen, take the folded blanket from its shelf, walk a few steps and stop. In Glenoran, turn the well handle from both sides.
+
+Cade closes his fingers on the wooden handle before the pail leaves the yard. At the well his wrist follows his forearm. A folded blanket sags between his palms, sways with his steps and settles as he stops.
+
+A quick second tap queues the return until Cade has lifted the pail. The blanket stays on the shelf until both hands arrive. The capture tools now support Unreal’s offline game mix for fixed-step clips.
+
+Windows needs a playtest. Distant handles align from the player’s view. The wool bends around two supports. After a pour, the pail still leaves view and returns to its spot by the trough.
+
 ## living-village-01 · The Living Village
 
 At the square, try the well from either side. Tip the apple scales, look for test tiles beside Martin’s kiln and follow the skiff sign to the water. Launch the reed boat and watch the thread draw it home.
