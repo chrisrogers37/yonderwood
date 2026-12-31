@@ -1,6 +1,7 @@
 #include "Evening.h"
 #include "Clay.h"
 #include "Stock.h"
+#include "PailWeight.h"
 #include "HandContact.h"
 #include "Camera/CameraComponent.h"
 
@@ -42,7 +43,7 @@ void AWalker::ShowBucketMotion(bool Available)
 {
     const auto& D=Day;
     const auto& Motion=D.Bucket;
-    const auto F=Motion.At(D.Time,D.PailFull);
+    const auto F=Motion.At(D.Time,D.PailFull());
     constexpr double PailClearance=55.; // 51 cm end board plus room for the foot
     const bool Outgoing=Motion.Busy(D.Time);
     const int Home=Outgoing?Motion.Home:D.PailHome;
@@ -52,10 +53,14 @@ void AWalker::ShowBucketMotion(bool Available)
     for(int I=0;I<2;++I){
         auto* Yard=Parts.FindChecked(StockPart(TEXT("YardPail"),I)).Get();
         const auto Rest=D.Pails.At[I];
-        const V Base=Valley::At(PailSpot(Rest));
+        const V Base=Valley::At(PailSpot(Rest),PailHeight(Rest));
         if(!Yard->GetRelativeLocation().Equals(Base,.001))Yard->SetRelativeLocation(Base);
         const bool Parked=Home!=I||Landed;
         if(Yard->IsVisible()!=Parked)Yard->SetVisibility(Parked,true);
+        // Propagating visibility to the bail also affects its sibling water.
+        auto* RestWater=Parts.FindChecked(StockPart(TEXT("RestWater"),I)).Get();
+        const bool Filled=Parked&&D.Pails.Full[I];
+        if(RestWater->IsVisible()!=Filled)RestWater->SetVisibility(Filled);
         // Only the destination fills. The source pail may be from the other yard.
         const double Level=Outgoing&&Motion.Trough==I?Motion.Fill(D.Time):(D.TroughFull[I]?1.:0.);
         Parts.FindChecked(StockPart(TEXT("TroughWater"),I))->SetRelativeLocation(
@@ -74,15 +79,13 @@ void AWalker::ShowBucketMotion(bool Available)
     // Lift at the wood grip. A loaded pail hangs lower, slows the arm's
     // swing and steadies against camera pitch. Keep the fingers on the
     // same axis as the bail throughout the wrist turn.
-    const double Step=D.Travel*.0325;
-    const double Walk=D.Moving?(1.-F.Lift)*(1.-.42*F.Water)*(1.-F.Ground):0.;
-    const double Swing=Walk*FMath::Sin(Step);
-    const double Bob=Walk*FMath::Sin(2.*Step-.6);
+    const auto Weight=PailWeight::At(D.Time,D.Travel,D.Moving,F.Lift,F.Water,F.Ground,F.Settle);
+    const double Swing=Weight.Swing,Bob=Weight.Bob;
     const double Breath=FMath::Sin(2.7*D.Time);
     const double Brace=FMath::Clamp(-Tilt,-18.,32.);
     V Rod(60.+1.6*Swing+7.*F.Dip,
-        26.+1.2*Walk*FMath::Cos(Step)-15.*F.Dip-10.*F.Lift,
-        -8.6+.7*Bob+.36*Breath-2.1*F.Water+F.HandleHeight()-10.*F.Dip);
+        26.+1.2*Weight.Side-15.*F.Dip-10.*F.Lift,
+        -8.6+.7*Bob+.36*Breath-Weight.Load+F.HandleHeight()-10.*F.Dip);
     FQuat SwingAxis=FRotator(Brace-3.*Swing-6.*F.Dip,0,0).Quaternion()*
         FRotator(0,-8.-23.*F.Lift,2.1*Swing+.6*Breath).Quaternion();
     const V GripPoint(0,0,48);
@@ -112,7 +115,7 @@ void AWalker::ShowBucketMotion(bool Available)
         const double Travel=F.PickupBlend(Start.X,Rod.X);
         const V Carried=Rod;
         Rod=FMath::Lerp(Start,Rod,Travel);
-        Rod.Z+=11.*F.Settle;
+        Rod.Z+=Weight.Rise;
         Scale=FMath::Lerp(Source.GetScale3D(),Scale,Travel);
         SwingAxis=FQuat::Slerp(SwingAxis,Source.GetRotation()*Reverse,Facing*F.Ground);
 
@@ -122,14 +125,15 @@ void AWalker::ShowBucketMotion(bool Available)
             // Use world up and ease in projection, as on the way up.
             const auto& Camera=Eye->GetComponentTransform();
             const auto Slot=D.Pails.At[Home];
-            const double Safe=Valley::At(TroughSpot(Slot.Yard)).Z+PailClearance;
+            const double Safe=Slot.Yard==PailPlacement::Well?Yard->GetComponentLocation().Z+18.:
+                Valley::At(TroughSpot(Slot.Yard)).Z+PailClearance;
             const double Clearance=FMath::Max(0.,Safe-Yard->GetComponentLocation().Z);
             const V Raised=YardRod+Camera.InverseTransformVectorNoScale(V::UpVector)*
                 (Clearance*(1.-F.Down));
-            const double Weight=BucketMotion::Frame::CarryWeight(Raised.X,Carried.X,F.Across);
-            const V Route=FMath::Lerp(Raised,Carried,Weight);
+            const double Blend=BucketMotion::Frame::CarryWeight(Raised.X,Carried.X,F.Across);
+            const V Route=FMath::Lerp(Raised,Carried,Blend);
             Rod=FMath::Lerp(Rod,Route,Facing);
-            Scale=FMath::Lerp(Scale,V(1.-.25*Weight),Facing);
+            Scale=FMath::Lerp(Scale,V(1.-.25*Blend),Facing);
         }
     }else Rod.Z+=2.9*F.Settle;
     Bail->SetRelativeTransform(FTransform(SwingAxis,Rod-SwingAxis.RotateVector(GripPoint*Scale),Scale));

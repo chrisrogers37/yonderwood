@@ -139,6 +139,31 @@ void Tuft(Clay& M,V Base,FRandomStream& G)
     }
 }
 
+void PailStand(Clay& M,Color Oak,Color Iron)
+{
+    const V Top=Valley::At(WellRestSpot(),WellRestHeight);
+    for(int S:{-1,1}){
+        M.Box(Top+V(19*S,0,-9),{8,48,8},Oak);
+        for(int T:{-1,1}){
+            const V Peg=Top+V(19*S,19*T,0);
+            M.Box(Peg-V(0,0,29),{8,8,34},Oak);
+            M.Rod(Peg-V(0,0,1),Peg+V(0,0,.3),1.2,1.2,Iron);
+        }
+    }
+    for(int I=-1;I<=1;++I)
+        M.Box(Top+V(0,18*I,-2.5),{54,17.8,5},Dye(I?0xa36c40:0xb47c49));
+
+    // A damp ring at the pail foot, edged by oak rubbed pale with use.
+    const V Center=Top+V(0,0,.15);
+    V A(1,0,0);
+    for(int I=1;I<=32;++I){
+        const V B=FRotator(0,I*11.25,0).Vector();
+        M.Quad(Center+A*14,Center+A*17,Center+B*17,Center+B*14,Surface(Dye(0x583521),.1f));
+        M.Quad(Center+A*17,Center+A*19,Center+B*19,Center+B*17,Surface(Dye(0xe0b77c),.1f));
+        A=B;
+    }
+}
+
 void DiggingFork(Clay& M)
 {
     // Lean the ash shaft across the top rail, beside the first row marker.
@@ -206,6 +231,8 @@ void AWalker::PlantGarden()
         Stakes.Rod(Pail+V(0,0,Ht),Pail+V(0,0,Ht+2),13+Ht*.12,13+Ht*.12,Iron,14);
     for(int Side:{-1,1})
         Stakes.Rod(Pail+V(15*Side,0,22),Pail+V(0,0,39),1,1,Iron);
+    Map.Block(WellRestSpot(),54,54);
+    PailStand(Stakes,Oak,Iron);
     FRandomStream G(Map.Seed+828);
     for(int Row=0;Row<Garden::Rows;++Row){
         Clay Young;

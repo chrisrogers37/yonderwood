@@ -18,7 +18,7 @@
 #include "Errand.h"
 #include "MillVisit.h"
 #include "CottageObjects.h"
-#include "ObjectOffer.h"
+#include "PailOffer.h"
 #include "RoadObjects.h"
 #include "PassingVisit.h"
 #include "Satchel.h"
@@ -65,7 +65,8 @@ struct Life
     double WoolSide=1.;
     int PailHome=-1;
     bool PailReversed=false;
-    bool PailFull=false, TroughFull[2]={false,false};
+    bool TroughFull[2]={false,false};
+    bool PailFull()const{return PailHome>=0&&Pails.Full[PailHome];}
     Lunch Meal;
     Supper Dinner;
     FamilyMemory Memory;
@@ -119,7 +120,6 @@ struct Life
             Bucket={};
             Pails={};
             PailHome=-1;
-            PailFull=false;
             Meal.Dawn();
             Jam.Dawn();
             Trip.Dawn();
@@ -176,9 +176,18 @@ struct Life
     ObjectOffer Offer()const
     {
         const bool Busy=Touch>0 || Gesture.Busy() || Doing!=Aim::None || Pour>0 ||
-            Choice!=Aim::None || Jump>0 || Inspect>0 || PailHome>=0 ||
+            Choice!=Aim::None || Jump>0 || Inspect>0 ||
             Ewe.Holding!=Supply::None || Meal.InHands() || Find(1)>=0;
-        return DecideOffer(Looking,Home,Yard,Moving,Crouched,Busy);
+        // A second tap on the source queues a return after the lift. It must
+        // never transfer the pail to a different support in mid-reach.
+        const bool ReturnHere=(Looking==Aim::Pail&&Row==PailHome)||
+            (Looking==Aim::PailRest&&PailHome>=0&&Pails.At[PailHome].Yard==PailPlacement::Well);
+        const bool LiftingHere=ReturnHere&&Bucket.Kind==BucketMotion::Action::Lift;
+        const auto Pail=DecidePailOffer(Looking,Row,PailHome,PailFull(),
+            Looking==Aim::Trough&&Row>=0&&Row<2&&TroughFull[Row],Pails.Occupant(PailHome),
+            Busy||Lift>0||CanDip>0||Bucket.ReturnQueued||(Bucket.Active(Time)&&!LiftingHere));
+        if(Pail.Managed)return Pail;
+        return DecideOffer(Looking,Home,Yard,Moving,Crouched,Busy||PailHome>=0);
     }
     double SongIn=22,SongTime=0;
     int Songs=0;
