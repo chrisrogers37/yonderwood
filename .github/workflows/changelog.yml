@@ -1,0 +1,33 @@
+name: Changelog
+
+'on':
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  changelog:
+    name: Changelog check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the pull request against its merge base
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          TOPIC: ${{ github.event.pull_request.head.sha }}
+        run: |
+          script=.github/scripts/check_changelog.py
+          source_ref=$BASE
+          # Only the introducing PR may supply the check. Fail if the base
+          # already has the workflow but has lost its validator.
+          existing=$(git ls-tree --name-only "$BASE" -- "$script" .github/workflows/changelog.yml)
+          if [ -z "$existing" ]; then
+            source_ref=$TOPIC
+          fi
+          git show "$source_ref:$script" > "$RUNNER_TEMP/check_changelog.py"
+          python3 -I -B "$RUNNER_TEMP/check_changelog.py" --base "$BASE" --head "$TOPIC"
