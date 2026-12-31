@@ -1,6 +1,7 @@
 #include "Arms.h"
 #include "Evening.h"
 #include "FingerMotion.h"
+#include "HandleFingers.h"
 #include "HandSleeve.h"
 #include "Camera/CameraComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -65,6 +66,14 @@ void ServingFingers(Clay& M,const Anatomy& Shape,bool Under,double Curl)
 
 void Fingers(Clay& M,const Anatomy& Shape,Grip Style,double Closure)
 {
+    if(Style==Grip::Handle){
+        for(int I=0;I<5;++I){
+            Joint Bones[5];
+            const V Width=HandleFingers::Pose(Bones,I,Closure);
+            Digit(M,Bones,Width,I==4?&Shape:nullptr);
+        }
+        return;
+    }
     if(Shape.Serving){
         ServingFingers(M,Shape,Style==Grip::Cradle,Closure);
         return;
@@ -73,8 +82,8 @@ void Fingers(Clay& M,const Anatomy& Shape,Grip Style,double Closure)
     const bool Stroke=Style==Grip::Stroke;
     const bool Hay=Style==Grip::Hay;
     const bool Shaft=Wraps(Style);
-    const double Radius=Style==Grip::Latch?2.:Style==Grip::Handle?1.5:StirRadius;
-    const V Axis=Style==Grip::Handle?V(3.65,-3.1,0):StirAnchor;
+    const double Radius=Style==Grip::Latch?2.:StirRadius;
+    const V Axis=StirAnchor;
     const bool Bowl=Style==Grip::Bowl;
     const bool Cloth=Style==Grip::Cloth;
     const bool Pinch=Style==Grip::Bite||Style==Grip::Pick;
@@ -295,12 +304,14 @@ void Articulate(UProceduralMeshComponent& Mesh,ArmMotion& Motion,const HandPose&
         const double Gap=V::VectorPlaneProject(Cuff,Sight).Size();
         const double Outward=1.-Ease(7.,13.,Gap);
         Target=Aim(FMath::Lerp(Target.Y,.44*Reach,Outward));
-    }else if(Stirring){
+    }else if(Stirring||Pose.Style==Grip::Handle){
         // When stirring, lead with the elbow. Let it travel outward on the
         // sweep without folding the hand back when the handle passes near us.
         // Drop the elbow under the returning handle instead of passing
         // the forearm across the middle of the kettle.
-        Target=ToShoulder-Wrist+Pose.Facing.UnrotateVector(V(0.,13.+4.*Load,-18.+2.*Load));
+        if(Stirring)Target=ToShoulder-Wrist+Pose.Facing.UnrotateVector(V(0.,13.+4.*Load,-18.+2.*Load));
+        // Let the elbow take up the remaining angle on all round grips,
+        // including the free hand reaching for the next rung.
         const double Across=FMath::Sqrt(Sq(Target.Y)+Sq(Target.Z));
         const double Reach=FMath::Max(12.,-Target.X);
         const double Travel=Reach*FMath::Tan(FMath::DegreesToRadians(22.));
@@ -396,6 +407,27 @@ bool Farm::StrokeNails(UProceduralMeshComponent& Arm,FVector (&World)[4])
         World[I]=Arm.GetComponentTransform().TransformPosition(Vertices[First+NailPoint].Position);
     }
     return true;
+}
+
+double Farm::HandleSurfaceError(UProceduralMeshComponent& Arm,bool Left)
+{
+    // Check the finished pose, including the interpolated rings between
+    // joints. Prop position and orientation are checked independently.
+    auto* Section=Arm.GetProcMeshSection(0);
+    if(!Section||Section->ProcVertexBuffer.Num()<5*DigitCount)return UE_BIG_NUMBER;
+    const auto& Vertices=Section->ProcVertexBuffer;
+    const V Bar=HandleGrip::Anchor<V>(Left?-1.:1.);
+    double Worst=0.;
+    for(int I=0;I<5;++I){
+        const int First=Vertices.Num()-(5-I)*DigitCount;
+        double Gap=UE_BIG_NUMBER;
+        for(int J=0;J<DigitSkin;++J){
+            const V Offset=Vertices[First+J].Position-Bar;
+            Gap=FMath::Min(Gap,Offset.Size2D()-HandleGrip::Radius);
+        }
+        Worst=FMath::Max(Worst,FMath::Abs(Gap));
+    }
+    return Worst;
 }
 
 double Farm::StirSurfaceError(UProceduralMeshComponent& Arm,const FTransform& Spoon)

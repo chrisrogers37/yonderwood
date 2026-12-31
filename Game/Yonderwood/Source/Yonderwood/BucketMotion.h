@@ -8,6 +8,9 @@ namespace Farm
 struct BucketMotion
 {
     static constexpr double FlowStart=.33, FlowEnd=.79, Flight=.12;
+    static constexpr double ReturnLanding=.40, TipLanding=1.55, ReleaseDuration=.35;
+    static constexpr double ReturnDuration=ReturnLanding+ReleaseDuration;
+    static constexpr double TipDuration=TipLanding+ReleaseDuration;
     enum class Action { None, Lift, Draw, Tip, Lower };
     Action Kind=Action::None;
     double Start=0.;
@@ -31,8 +34,8 @@ struct BucketMotion
         switch(Kind){
         case Action::Lift:return .62;
         case Action::Draw:return .94;
-        case Action::Tip:return 1.26;
-        case Action::Lower:return .56;
+        case Action::Tip:return TipDuration;
+        case Action::Lower:return ReturnDuration;
         default:return 0.;
         }
     }
@@ -60,20 +63,24 @@ struct BucketMotion
 
     struct Frame
     {
-        double Lower=0., Dip=0., Lift=0., Tip=0., Stream=0.;
+        double Dip=0., Lift=0., Tip=0., Stream=0.;
         double Water=0., Curl=1., Settle=0.;
         double Support=0., Head=0., Tail=0.;
-        double Approach=1., Ground=0.;
-        double HandleHeight()const{return 20.*Lift-35.*Lower;}
+        double Approach=1., Ground=0., Across=0., Down=0.;
+        double HandleHeight()const{return 20.*Lift;}
 
         // Ease the visible displacement of the grip. Interpolating the
         // depth linearly instead concentrates most of the motion near us.
-        double PickupBlend(double YardDepth,double CarryDepth)const
+        static double CarryWeight(double YardDepth,double CarryDepth,double Progress)
         {
             const double Near=std::max(1.,CarryDepth);
             const double Far=std::max(Near,YardDepth);
-            const double Travel=Far*(1.-Ground);
-            return Travel/(Travel+Near*Ground);
+            const double Travel=Far*(1.-Progress);
+            return Travel/(Travel+Near*Progress);
+        }
+        double PickupBlend(double YardDepth,double CarryDepth)const
+        {
+            return CarryWeight(YardDepth,CarryDepth,Ground);
         }
     };
     Frame At(double Now,bool Full)const
@@ -83,6 +90,15 @@ struct BucketMotion
         if(!Active(Now))return F;
         const double Age=Now-Start;
         auto Ease=[Age](double From,double To){return Smooth(Age,From,To);};
+        // Reverse the reach only once the pail is planted. Allow the
+        // weight to come off the bail before uncurling the fingers.
+        auto SetDown=[&](double Landing){
+            F.Ground=Ease(Landing-ReturnLanding,Landing);
+            F.Across=Ease(Landing-ReturnLanding,Landing-.145);
+            F.Down=Ease(Landing-.17,Landing);
+            F.Curl=1.-Ease(Landing+.10,Landing+.21);
+            F.Approach=1.-Ease(Landing+.21,Duration());
+        };
         switch(Kind){
         case Action::Lift:
             // Arrive with the first wooden tap. Let the grip close and
@@ -107,15 +123,11 @@ struct BucketMotion
             F.Tail=std::clamp((Age-FlowEnd)/Flight,0.,1.);
             F.Stream=Ease(FlowStart,.43)*(1.-Ease(FlowEnd,FlowEnd+Flight));
             F.Water=1.-Ease(FlowStart,FlowEnd);
-            // Start down as the lip clears. Spread the descent over the
-            // rest of the gesture so the empty bucket settles gently.
-            F.Lower=Ease(FlowEnd,Duration());
-            F.Curl=1.-Ease(1.14,Duration());
+            SetDown(TipLanding);
             break;
         case Action::Lower:
             F.Water=Loaded?1.:0.;
-            F.Lower=Ease(0.,.49);
-            F.Curl=1.-Ease(.39,Duration());
+            SetDown(ReturnLanding);
             break;
         default:break;
         }

@@ -5,6 +5,7 @@
 #include "HandAction.h"
 #include "Care.h"
 #include "BucketMotion.h"
+#include "PailPlacement.h"
 #include "LoftMotion.h"
 #include "HomesteadSound.h"
 #include "SheepPress.h"
@@ -58,6 +59,7 @@ struct Life
     double ShutterStart=-10.;
     int ShutterIndex=-1;
     BucketMotion Bucket;
+    PailPlacement Pails;
     double WoolTakenAt=-1.;
     double WoolSide=1.;
     int PailHome=-1;
@@ -114,6 +116,7 @@ struct Life
             Ewe.Dawn();
             TroughFull[0]=TroughFull[1]=false;
             Bucket={};
+            Pails={};
             PailHome=-1;
             PailFull=false;
             Meal.Dawn();

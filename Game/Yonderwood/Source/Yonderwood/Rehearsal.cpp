@@ -1,6 +1,7 @@
 #include "Evening.h"
 #include "LoftWindow.h"
 #include "Stock.h"
+#include "HandleGrip.h"
 #include "UnrealClient.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Camera/CameraComponent.h"
@@ -270,6 +271,14 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
             if(!Part||!Part->IsVisible())continue;
             Shown=Farm::Grip(J);
             ++VisibleArms;
+            if(Shown==Farm::Grip::Handle){
+                const auto& Back=ArmMotionState[I].Shapes[J].ForearmBack;
+                const double Bend=FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(-Back.X,-1.,1.)));
+                State->SetNumberField(I?TEXT("right_bend"):TEXT("left_bend"),Bend);
+                State->SetNumberField(I?TEXT("right_skin"):TEXT("left_skin"),Farm::HandleSurfaceError(*Part,!I));
+                const auto Normal=Part->GetRelativeTransform().GetUnitAxis(EAxis::Y)*(I?1.:-1.);
+                State->SetNumberField(I?TEXT("right_back_z"):TEXT("left_back_z"),Normal.Z);
+            }
             if(Shown==Farm::Grip::Stroke){
                 const auto& Hand=Part->GetComponentTransform();
                 const auto Palm=Eye->GetComponentTransform().InverseTransformPosition(Hand.GetLocation());
@@ -377,14 +386,14 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
                 const auto G=Day.Loft.Hand(Day.Time,I);
                 const double Side=I?1.:-1.;
                 const FVector Bar(-355.-Side*18.,-2627.+4.75*G.Rung,41.+28.*G.Rung);
-                const FVector Pad=Part->GetComponentTransform().TransformPosition({3.65,-3.1*Side,0.});
+                const FVector Pad=Part->GetComponentTransform().TransformPosition(Farm::HandleGrip::Anchor<FVector>(Side));
                 State->SetNumberField(I?TEXT("right_rung_error"):TEXT("left_rung_error"),FVector::Distance(Bar,Pad));
             }else if(Shown==Farm::Grip::Handle&&I==1&&Day.Road.Last==Farm::Aim::Well
                      &&Day.Road.Gesture<.8&&Day.Touch>0.){
                 const auto& Shaft=Parts.FindChecked(TEXT("TownCrank"))->GetComponentTransform();
                 const auto& Cam=Eye->GetComponentTransform();
                 const FVector Pin=Cam.InverseTransformPosition(Shaft.TransformPosition({129.,0.,-37.}));
-                const FVector Pad=Part->GetRelativeTransform().TransformPosition({3.65,-3.1,0.});
+                const FVector Pad=Part->GetRelativeTransform().TransformPosition(Farm::HandleGrip::Anchor<FVector>());
                 const FVector Back=ArmMotionState[I].Shapes[J].ForearmBack;
                 State->SetNumberField(TEXT("crank_wrist_bend"),
                     FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(-Back.X,-1.,1.))));
@@ -393,29 +402,32 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
                     FVector::Distance(Pin.GetSafeNormal(),Pad.GetSafeNormal()));
             }else if(Shown==Farm::Grip::Handle){
                 const auto* Pail=Parts.FindChecked(TEXT("HeldPail")).Get();
-                const FVector Rod=Pail->IsVisible()?Pail->GetRelativeTransform().TransformPosition({0,0,48}):
-                    Parts.FindChecked(TEXT("Can"))->GetRelativeTransform().TransformPosition({-4,19,12});
-                if(Pail->IsVisible()){
+                const bool Returning=Day.Bucket.Busy(Day.Time);
+                const int Id=Returning?Day.Bucket.Home:Day.PailHome;
+                const FVector Fingers=Part->GetRelativeTransform().TransformPosition(Farm::HandleGrip::Anchor<FVector>());
+                if(Id>=0){
+                    const auto& Yard=Parts.FindChecked(Farm::StockPart(TEXT("YardPail"),Id))->GetComponentTransform();
+                    const auto& Cam=Eye->GetComponentTransform();
+                    const FTransform Actual=Pail->IsVisible()?Pail->GetRelativeTransform():Yard.GetRelativeTransform(Cam);
+                    const FVector Rod=Actual.TransformPosition({0,0,48});
                     const double Width=2.*FMath::Max(1.,Rod.X)*FMath::Tan(FMath::DegreesToRadians(Eye->FieldOfView*.5));
                     State->SetNumberField(TEXT("bucket_u"),Rod.X>0?.5+Rod.Y/Width:-1.);
                     State->SetNumberField(TEXT("bucket_v"),Rod.X>0?.5-Rod.Z*16./(9.*Width):-1.);
-                }
-                const FVector Fingers=Part->GetRelativeTransform().TransformPosition({3.65,-3.1,0});
-                if(Pail->IsVisible()){
                     const FVector Up=Part->GetRelativeTransform().GetUnitAxis(EAxis::Z);
                     State->SetNumberField(TEXT("pail_hand_x"),Up.X);
                     State->SetNumberField(TEXT("pail_hand_y"),Up.Y);
                     State->SetNumberField(TEXT("pail_hand_z"),Up.Z);
                     State->SetNumberField(TEXT("bucket_ray_error"),
                         FVector::Distance(Rod.GetSafeNormal(),Fingers.GetSafeNormal()));
-                    State->SetNumberField(TEXT("pail_scale"),Pail->GetRelativeScale3D().X);
-                    if(Day.PailHome>=0){
-                        const auto& Yard=Parts.FindChecked(Farm::StockPart(TEXT("YardPail"),Day.PailHome))->GetComponentTransform();
-                        State->SetNumberField(TEXT("pail_travel"),FVector::Distance(
-                            Yard.TransformPosition({0,0,48}),Eye->GetComponentTransform().TransformPosition(Rod)));
-                    }
+                    State->SetNumberField(TEXT("pail_scale"),Actual.GetScale3D().X);
+                    State->SetNumberField(TEXT("pail_travel"),FVector::Distance(
+                        Yard.TransformPosition({0,0,48}),Cam.TransformPosition(Rod)));
+                    State->SetNumberField(TEXT("bucket_grip_error"),FVector::Distance(Rod,Fingers));
+                }else{
+                    const auto& Can=Parts.FindChecked(TEXT("Can"))->GetRelativeTransform();
+                    State->SetNumberField(TEXT("handle_error"),FVector::Distance(
+                        Can.TransformPosition({-4,19,12}),Fingers));
                 }
-                State->SetNumberField(Pail->IsVisible()?TEXT("bucket_grip_error"):TEXT("handle_error"),FVector::Distance(Rod,Fingers));
             }
             State->SetNumberField(I?TEXT("right_curl"):TEXT("left_curl"),Poses[I].Curl);
             if(I==1)State->SetNumberField(TEXT("right_height"),Part->GetRelativeLocation().Z);
@@ -475,9 +487,30 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetBoolField(TEXT("bucket_stream"),Parts.FindChecked(TEXT("PailStream"))->IsVisible());
     const double Up=Parts.FindChecked(TEXT("PailStaves"))->GetUpVector().Z;
     State->SetNumberField(TEXT("bucket_tilt"),FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Up,-1.,1.))));
-    for(int I=0;I<2;++I)
-        State->SetBoolField(I?TEXT("yard_bucket_1"):TEXT("yard_bucket_0"),
-            Parts.FindChecked(Farm::StockPart(TEXT("YardPail"),I))->IsVisible());
+    for(int I=0;I<2;++I){
+        const auto* Yard=Parts.FindChecked(Farm::StockPart(TEXT("YardPail"),I)).Get();
+        const auto Slot=Day.Pails.At[I];
+        State->SetBoolField(I?TEXT("yard_bucket_1"):TEXT("yard_bucket_0"),Yard->IsVisible());
+        State->SetNumberField(I?TEXT("rest_yard_1"):TEXT("rest_yard_0"),Slot.Yard);
+        State->SetNumberField(I?TEXT("edge_1"):TEXT("edge_0"),Slot.Edge);
+        State->SetBoolField(I?TEXT("second_spot_1"):TEXT("second_spot_0"),Slot.Second);
+        if(Yard->IsVisible()){
+            const auto Expected=Farm::Valley::At(Farm::PailSpot(Slot));
+            State->SetNumberField(I?TEXT("rest_error_1"):TEXT("rest_error_0"),
+                FVector::Distance(Expected,Yard->GetComponentLocation()));
+        }
+        if(Day.Bucket.Busy(Day.Time)&&Day.Bucket.Home==I){
+            const auto* Body=Parts.FindChecked(TEXT("PailStaves")).Get();
+            const auto Foot=Body->IsVisible()?Body->GetComponentLocation():Yard->GetComponentLocation();
+            const FVector End=Farm::Valley::At(Farm::TroughSpot(Slot.Yard));
+            State->SetNumberField(TEXT("clearance"),FMath::Max(FMath::Abs(Foot.X-End.X)-80.5,
+                FMath::Abs(Foot.Y-End.Y)-31.));
+            State->SetNumberField(TEXT("above_rim"),Foot.Z-End.Z-51.);
+            State->SetNumberField(TEXT("base_gap"),FVector::Distance(Foot,Yard->GetComponentLocation()));
+            State->SetNumberField(TEXT("base_height"),Foot.Z-Yard->GetComponentLocation().Z);
+            State->SetNumberField(TEXT("visible_pails"),int(Body->IsVisible())+int(Yard->IsVisible()));
+        }
+    }
     // Measure both leaves, independently of the requested hinge state.
     int OpenCount=0,ShutCount=0;
     for(int W=0;W<UE_ARRAY_COUNT(LoftWindow::Windows);++W){

@@ -1,5 +1,13 @@
 # Playtest notes
 
+## setting-down-02 · Setting Down
+
+Take a pail from the barn, fill it at the garden well and pour it into the pasture trough. Look down beside the trough and pick up either pail. Try the same pour from the side or while crouched.
+
+Cade tips the pail, reaches over the rim and sets it down. His thumb lifts first. The same hand model now wraps around the watering can, ladder rungs and well crank.
+
+The pails return to their starting yards at dawn. Distant grips line up from the camera’s viewpoint. Turning away can take the landing out of view. Windows still needs a playtest.
+
 ## hand-polish-02 · Hands at Work
 
 Try the pail beside the barn and the one in the pasture. Once the ewe is in her pen, take the folded blanket from its shelf, walk a few steps and stop. In Glenoran, turn the well handle from both sides.

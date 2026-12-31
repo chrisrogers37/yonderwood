@@ -1,5 +1,6 @@
 #include "Evening.h"
 #include "CrankGrip.h"
+#include "HandContact.h"
 #include "EttaFrame.h"
 #include "LoftWindow.h"
 #include "FergusFrame.h"
@@ -97,8 +98,7 @@ void AWalker::Present(float Dt)
             const FVector Axis=Cam.InverseTransformVectorNoScale(Shaft.GetUnitAxis(EAxis::X));
             const auto G=CrankGrip::Solve(Age,D.Road.FromPositiveY,Local,Axis);
             if(G.Reach>.001){
-                Right={Grip::Handle,G.Palm,FRotationMatrix::MakeFromXY(G.Forward,G.Back).Rotator(),
-                       G.Curl,G.Load};
+                Right=OnHandle({G.Palm,G.Forward,G.Back},G.Curl,G.Load);
             }
         }else if(Touch>.02||D.Reach>.07){
             bool Picking=Touch<=.02;
@@ -150,8 +150,9 @@ void AWalker::Present(float Dt)
             }
         }else if(ShowCan){
             auto Handle=Can->GetRelativeTransform();
-            Right={Grip::Handle,Handle.TransformPosition({-7.65,22.1,12}),Handle.Rotator(),
-                1.,.65*D.CanWater+.25*D.CanDip};
+            const auto Hold=HandleGrip::Upright(Handle.TransformPosition({-4.,19.,12.}),
+                                                 Handle.GetUnitAxis(EAxis::Z));
+            Right=OnHandle(Hold,1.,.65*D.CanWater+.25*D.CanDip);
         }
     }
     ShowLunch(Bobbing);
@@ -199,10 +200,10 @@ void AWalker::ShowHouseHands()
             const FVector GripAt=View.InverseTransformPosition(Bar);
             // Hands approach from below. Aim the grip along the timber,
             // with mirrored fingers around the same horizontal axis.
-            const FQuat Wrist=View.GetRotation().Inverse()*FRotator(0,90.,-90.*Side).Quaternion();
-            const FVector At=GripAt-Wrist.RotateVector({3.65,-3.1*Side,0.});
-            Pose={Grip::Handle,FMath::Lerp(FVector(34.,Side*24.,-46.),At,G.Reach),
-                  Wrist.Rotator(),G.Grip,.7*G.Grip};
+            const auto Axis=View.InverseTransformVectorNoScale(FVector::ForwardVector);
+            const auto Hold=HandleGrip::Solve(GripAt,Axis,Side);
+            Pose=OnHandle(Hold,G.Grip,.7*G.Grip);
+            Pose.At=FMath::Lerp(FVector(34.,Side*24.,-46.),Hold.Palm,G.Reach);
         }
         return;
     }

@@ -7,7 +7,7 @@ SHUT = dict(shutters_closed=1, shutters_open=5, shutters_shut=1, bedroom_shut=Tr
 HOME = dict(pail=-1, pail_full=False, bucket_visible=False, bucket_water=False,
             bucket_busy=False, bucket_stream=False, bucket_fill=0, yard_bucket_0=True, yard_bucket_1=True)
 GRIP = dict(bucket_visible=True, right_grip='handle', bucket_grip_error=(0, .01), show_can=False)
-WATERED = 'Fresh water. The bucket is back in its place.'
+WATERED = 'Fresh water. I’ll leave the bucket here.'
 REACH = dict(shutter_reach=True, visible_arms=2, left_grip='reach', right_grip='reach')
 LANDED = dict(climbing=False, ladder_phase=-1, inside=True)
 TOP = dict(x=-104, y=-2748, z=344, target=42, **LANDED)
@@ -17,6 +17,17 @@ BOTTOM = dict(x=-338, y=-2765, z=22, **LANDED)
 def tipping(home):
     # The moving bucket owns its home until it settles. No return cue yet.
     return dict(target=0, bucket_busy=True, hint='', yard_bucket_0=home != 0, yard_bucket_1=home != 1, **GRIP)
+
+
+def setting_down(home, landed=False, withdrawing=False):
+    # A short view arm follows the grip ray beyond its physical reach.
+    state = tipping(home)
+    del state['bucket_grip_error']
+    if not withdrawing:
+        state['bucket_ray_error'] = (0., .001)
+    if landed:
+        state.update(bucket_visible=False, yard_bucket_0=True, yard_bucket_1=True)
+    return state
 
 
 def carrying(home, full):
@@ -61,7 +72,7 @@ def homestead_walk():
                 left_grip='cradle', bucket_stream=True, **tipping(0))
     w.key().wait(.4).shot('pour', bucket_fill=(.001, .2), bucket_tilt=(25, 120), **pour)
     w.wait(.08).shot('tip', bucket_fill=(.2, .8), bucket_tilt=(60, 120), **pour)
-    return w.wait(1).shot('done', hud=False, barn_full=True, pasture_full=False,
+    return w.wait(1.55).shot('done', hud=False, barn_full=True, pasture_full=False,
                           hint=WATERED, water_left=0, **HOME)
 
 
@@ -74,13 +85,14 @@ def homestead_details():
     can = dict(water=1, water_left=14, can_full=True)
     well = (-1180, -3030)
     w.at(*well).look(-90, -23).mark('can_well', target=5, **HOME).key('E', 2.6).wait(1.6)
-    w.mark('can_filled', barn_full=False, pasture_full=False, show_can=True, **can, **HOME)
+    w.mark('can_filled', right_grip='handle', right_skin=(0., .08), right_bend=(0., 22.),
+           barn_full=False, pasture_full=False, show_can=True, **can, **HOME)
 
     # Both cross-trough trips and a refill with nowhere left to pour.
     barn, pasture = (940, -1280), (328, -487)
     for name, home, spot, trough in (('first', 0, barn, (223, -487)),
                                      ('second', 1, pasture, (835, -1280)),
-                                     ('spare', 0, barn, (835, -1280))):
+                                     ('spare', 1, barn, (835, -1280))):
         w.at(*spot).look(-90, -42).mark(name + '_bucket', target=45, **HOME)
         w.key().wait(.8).at(*well).look(-90, -23)
         w.mark(name + '_well', target=46, **carrying(home, False))
@@ -90,20 +102,20 @@ def homestead_details():
             w.key().down('LeftShift').down('S').wait(.39)
             w.mark('step_away', pasture_full=False, barn_full=False, bucket_stream=False,
                    bucket_fill=(.001, .2), y=(-320, 0), **tipping(home), **can)
-            w.up('S').up('LeftShift').wait(1.)
+            w.up('S').up('LeftShift').wait(1.6)
         elif name == 'second':
             w.key().wait(.54).mark('second_tip', bucket_fill=(.2, .8), bucket_stream=True,
                                    pasture_full=True, barn_full=False, **tipping(home), **can)
-            w.wait(.9)
+            w.wait(1.45)
         else:
             w.key().wait(1.5)
         after = carrying(home, True) if name == 'spare' else HOME
         hint = 'Enough water for today.' if name == 'spare' else WATERED
         w.mark(name + '_result', pasture_full=True, barn_full=name != 'first', hint=hint, **after, **can)
-    w.at(*pasture).look(-90, -42).key().wait(.8).mark('wrong_home', **carrying(0, True))
+    w.at(*pasture).look(-90, -42).key().wait(.8).mark('wrong_home', **carrying(1, True))
     w.at(*barn).look(-90, -42).mark('return_here', target=45).down('E').wait(.01).up('E')
-    w.mark('lower_start', **tipping(0), **can).wait(.22)
-    w.mark('lowering', bucket_stream=False, bucket_fill=0, **tipping(0), **can).wait(.62)
+    w.mark('lower_start', **tipping(1), **can).wait(.22)
+    w.mark('lowering', bucket_stream=False, bucket_fill=0, **setting_down(1), **can).wait(.62)
     w.mark('returned', hint='Bucket returned.', barn_full=True, pasture_full=True, show_can=True, **can, **HOME)
     w.at(1100, -1290).look(-90, -27).mark('shelf', sheep='settled', target=16)
     w.key('H').key().wait(1.15).shot('blanket', hud=False, supply='blanket', carry_wool=True,

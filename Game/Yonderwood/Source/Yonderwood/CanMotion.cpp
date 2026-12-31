@@ -1,6 +1,7 @@
 #include "Evening.h"
 #include "Clay.h"
 #include "Stock.h"
+#include "HandContact.h"
 #include "Camera/CameraComponent.h"
 
 using namespace Farm;
@@ -42,11 +43,19 @@ void AWalker::ShowBucketMotion(bool Available)
     const auto& D=Day;
     const auto& Motion=D.Bucket;
     const auto F=Motion.At(D.Time,D.PailFull);
+    constexpr double PailClearance=55.; // 51 cm end board plus room for the foot
     const bool Outgoing=Motion.Busy(D.Time);
     const int Home=Outgoing?Motion.Home:D.PailHome;
+    // Transfer to the stationary pail on contact, while the hand is
+    // still closed. Both meshes use the same world grip and pin heights.
+    const bool Landed=Outgoing&&F.Ground>=1.;
     for(int I=0;I<2;++I){
         auto* Yard=Parts.FindChecked(StockPart(TEXT("YardPail"),I)).Get();
-        if(Yard->IsVisible()!=(Home!=I))Yard->SetVisibility(Home!=I,true);
+        const auto Rest=D.Pails.At[I];
+        const V Base=Valley::At(PailSpot(Rest));
+        if(!Yard->GetRelativeLocation().Equals(Base,.001))Yard->SetRelativeLocation(Base);
+        const bool Parked=Home!=I||Landed;
+        if(Yard->IsVisible()!=Parked)Yard->SetVisibility(Parked,true);
         // Only the destination fills. The source pail may be from the other yard.
         const double Level=Outgoing&&Motion.Trough==I?Motion.Fill(D.Time):(D.TroughFull[I]?1.:0.);
         Parts.FindChecked(StockPart(TEXT("TroughWater"),I))->SetRelativeLocation(
@@ -56,9 +65,9 @@ void AWalker::ShowBucketMotion(bool Available)
     auto* Staves=Parts.FindChecked(TEXT("PailStaves")).Get();
     auto* Water=Parts.FindChecked(TEXT("PailWater")).Get();
     auto* Stream=Parts.FindChecked(TEXT("PailStream")).Get();
-    Bail->SetVisibility(Available);
-    Staves->SetVisibility(Available);
-    Water->SetVisibility(Available&&F.Water>.01);
+    Bail->SetVisibility(Available&&!Landed);
+    Staves->SetVisibility(Available&&!Landed);
+    Water->SetVisibility(Available&&!Landed&&F.Water>.01);
     Stream->SetVisibility(Available&&F.Stream>.01);
     if(!Available)return;
 
@@ -71,15 +80,24 @@ void AWalker::ShowBucketMotion(bool Available)
     const double Bob=Walk*FMath::Sin(2.*Step-.6);
     const double Breath=FMath::Sin(2.7*D.Time);
     const double Brace=FMath::Clamp(-Tilt,-18.,32.);
-    V Rod(60.+1.6*Swing+7.*F.Dip-3.*F.Lower,
-        26.+1.2*Walk*FMath::Cos(Step)-15.*F.Dip-10.*F.Lift+5.*F.Lower,
+    V Rod(60.+1.6*Swing+7.*F.Dip,
+        26.+1.2*Walk*FMath::Cos(Step)-15.*F.Dip-10.*F.Lift,
         -8.6+.7*Bob+.36*Breath-2.1*F.Water+F.HandleHeight()-10.*F.Dip);
     FQuat SwingAxis=FRotator(Brace-3.*Swing-6.*F.Dip,0,0).Quaternion()*
         FRotator(0,-8.-23.*F.Lift,2.1*Swing+.6*Breath).Quaternion();
     const V GripPoint(0,0,48);
     const FQuat Reverse=D.PailReversed?FQuat(V::UpVector,UE_PI):FQuat::Identity;
     V Scale(.75);
-    FQuat Wrist=SwingAxis*FRotator(-.8*Brace+6.*F.Lift,0,-90.).Quaternion();
+    double InView=1.;
+    if(Outgoing&&Motion.Trough>=0){
+        // With a low eye the carry pose can already be below the rim.
+        // Take up the extra lift while tipping, before reaching across.
+        const auto& Camera=Eye->GetComponentTransform();
+        const V Foot=Camera.TransformPosition(Rod-SwingAxis.RotateVector(GripPoint*Scale));
+        const double Gap=Valley::At(TroughSpot(Motion.Trough)).Z+PailClearance-Foot.Z;
+        Rod+=Camera.InverseTransformVectorNoScale(V::UpVector)*
+            (FMath::Max(0.,Gap)*Ease(0.,.32,D.Time-Motion.Start));
+    }
     if(F.Ground>0.){
         // The two meshes share the same origin, pins and bail. Match the
         // actual yard transform, including the slope beneath the pasture.
@@ -89,36 +107,58 @@ void AWalker::ShowBucketMotion(bool Available)
         // If the player turns away, bring the pail up from below the
         // frame instead of sweeping it through the eye from behind.
         const double Facing=Ease(.15,.45,YardRod.GetSafeNormal().X);
+        InView=1.-F.Ground*(1.-Facing);
         const V Start=FMath::Lerp(V(60.,26.,-98.),YardRod,Facing);
         const double Travel=F.PickupBlend(Start.X,Rod.X);
+        const V Carried=Rod;
         Rod=FMath::Lerp(Start,Rod,Travel);
         Rod.Z+=11.*F.Settle;
         Scale=FMath::Lerp(Source.GetScale3D(),Scale,Travel);
         SwingAxis=FQuat::Slerp(SwingAxis,Source.GetRotation()*Reverse,Facing*F.Ground);
 
-        // The view-model arm cannot reach two metres. Keep the hand on
-        // the grip's sightline and match the projected shaft across the
-        // fingers, letting the forearm approach from the right.
-        const V Sight=Rod.GetSafeNormal();
-        const V Along=FMath::Lerp(Wrist.GetAxisX(),V(1.,-.43,.42),F.Ground);
-        const V Bar=SwingAxis.GetAxisY();
-        const V Across=Bar-Sight*((Along|Bar)/FMath::Max(.25,Along|Sight));
-        Wrist=FRotationMatrix::MakeFromXZ(Along,-Across).ToQuat();
+        if(Outgoing){
+            // Approach the spot above the end board. The last few inches
+            // of downward travel overlap the reach, rounding the corner.
+            // Use world up and ease in projection, as on the way up.
+            const auto& Camera=Eye->GetComponentTransform();
+            const auto Slot=D.Pails.At[Home];
+            const double Safe=Valley::At(TroughSpot(Slot.Yard)).Z+PailClearance;
+            const double Clearance=FMath::Max(0.,Safe-Yard->GetComponentLocation().Z);
+            const V Raised=YardRod+Camera.InverseTransformVectorNoScale(V::UpVector)*
+                (Clearance*(1.-F.Down));
+            const double Weight=BucketMotion::Frame::CarryWeight(Raised.X,Carried.X,F.Across);
+            const V Route=FMath::Lerp(Raised,Carried,Weight);
+            Rod=FMath::Lerp(Rod,Route,Facing);
+            Scale=FMath::Lerp(Scale,V(1.-.25*Weight),Facing);
+        }
     }else Rod.Z+=2.9*F.Settle;
     Bail->SetRelativeTransform(FTransform(SwingAxis,Rod-SwingAxis.RotateVector(GripPoint*Scale),Scale));
-    const V Hand=F.Ground>0.?FMath::Lerp(V(60,31,-42),Rod.GetClampedToMaxSize(89.),F.Approach):Rod;
-    const double Load=F.Ground>0.?.22*F.Curl:.22+.53*F.Water+.2*F.Lift;
-    Poses[1]={Grip::Handle,Hand-Wrist.RotateVector({3.65,-3.1,0}),Wrist.Rotator(),
-        F.Curl,Load};
+
+    // Hold the cylinder until the load is resting. Let the fingers open
+    // there, then pull the empty palm below the frame. Match distant
+    // handles on their camera ray within the shorter view arm's reach.
+    const double Reach=F.Approach*InView;
+    if(Reach>.001||!Outgoing){
+        const auto Hold=HandleGrip::Pail(Rod.GetClampedToMaxSize(89.),SwingAxis.GetAxisY(),F.Ground);
+        const double Effort=(.22+.53*F.Water+.2*F.Lift)*F.Curl*(1.-.88*F.Ground);
+        Poses[1]=OnHandle(Hold,F.Curl,Effort);
+        // The open hand should relax on withdrawal, not keep turning to
+        // track a bar it has already released.
+        if(Reach<1.){
+            const auto Free=OnHandle(HandleGrip::Solve(V(57,34,-48),V::RightVector),0.,0.);
+            Poses[1].At=FMath::Lerp(Free.At,Poses[1].At,Reach);
+            Poses[1].Facing=FQuat::Slerp(Free.Facing.Quaternion(),Poses[1].Facing.Quaternion(),Reach).Rotator();
+        }
+    }else Poses[1]={};
 
     // The pail swings independently around its pins. Slide the free
     // palm under the base before lifting the heel to pour.
     const V Pins(0,0,25);
     const FQuat Turn=FRotator(-86.*F.Tip-16.*F.Dip+1.8*Bob,0,0).Quaternion();
-    // Restore the original stave colours about the symmetric handle.
-    // Use the unflipped frame for the supporting hand, water and spout.
+    // The staves repeat every half-turn. Keep the water, spout and
+    // supporting palm in the same frame as the moving bail.
     const V Pivot=Pins-Turn.RotateVector(Pins);
-    Staves->SetRelativeLocationAndRotation(Pivot,Turn*Reverse);
+    Staves->SetRelativeLocationAndRotation(Pivot,Turn);
     if(F.Support>0.){
         const FTransform Body=FTransform(Turn,Pivot)*Bail->GetRelativeTransform();
         // Keep the pad against the foot as it rolls up. Lighten the
@@ -139,12 +179,12 @@ void AWalker::ShowBucketMotion(bool Available)
         Slope=(Slope/FMath::Max(.25,Up.Z)).GetClampedToMaxSize(
             FMath::Min(Level-2.5,29.8-Level)/16.4);
         const FQuat Plane=FQuat::FindBetweenNormals(V::UpVector,(V::UpVector+Slope).GetSafeNormal());
-        Water->SetRelativeLocationAndRotation(V(0,0,Level),Reverse.Inverse()*Plane);
+        Water->SetRelativeLocationAndRotation(V(0,0,Level),Plane);
         const double Radius=(13.+.12*Level)/16.4;
         Water->SetRelativeScale3D({Radius,Radius,1.});
     }
     if(Stream->IsVisible()){
-        const V Lip=Staves->GetComponentTransform().TransformPosition(Reverse.UnrotateVector({17,0,30}));
+        const V Lip=Staves->GetComponentTransform().TransformPosition(V(17,0,30));
         const V Target=Parts.FindChecked(StockPart(TEXT("TroughWater"),Motion.Trough))->GetComponentLocation();
         // Tip across the body into the open half of the trough. Keep
         // the end of the arc inside the boards on a side approach too.

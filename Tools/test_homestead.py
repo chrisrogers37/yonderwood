@@ -62,7 +62,7 @@ class Homestead(unittest.TestCase):
 
     def test_frame_sequence(self):
         walk = homestead_motion()
-        for direction, length in (('up', CLIMB_FRAMES), ('down', CLIMB_FRAMES), ('pour', 38)):
+        for direction, length in (('up', CLIMB_FRAMES), ('down', CLIMB_FRAMES), ('pour', 57)):
             for i in range(length):
                 name = f'{direction}_{i:02}'
                 if 'shot ' + name in walk.steps:

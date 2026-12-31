@@ -4,19 +4,21 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## Hands at Work
+## Setting Down
 
-**`hand-polish-02` · Unreal Engine 5.9 · tested on Apple silicon**
+**`setting-down-02` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
-Cade closes his fingers on the wooden handle before the pail leaves the yard. At the well his wrist follows his forearm. A folded blanket sags between his palms, sways with his steps and settles as he stops.
+Cade tips the pail, reaches over the rim and sets it down. His thumb lifts first. The same hand model now wraps around the watering can, ladder rungs and well crank.
+
+A folded blanket sags between his palms, sways with his steps and settles as he stops.
 
 Scuffed stalls, patched linen and glaze samples tell you who works in Glenoran. The well handle turns in Cade’s hand. Each drop sounds as it hits the pool. A skiff sign and a coil of rope lead to the willows, where the live kingfisher dives.
 
 Cade takes the ladder hand over hand. The shutter leaves move with his reach. The trough rises as the stream lands, and the return cue waits until the bucket is back. Listen for boots on timber and straw. Look for drying bundles, a worn threshold and the herb bench.
 
-Try the ladder beside the crockery shelf. Open and close the shutters, climb down and head out to the barn. Use **E or click** to take a bucket beside either trough. Fill it at the garden well. Both troughs take either bucket. After a pour the bucket goes back where you found it. You can also return it to that spot by hand, even when full. The watering can keeps its own supply.
+Try the ladder beside the crockery shelf. Open and close the shutters, climb down and head out to the barn. Use **E or click** to take a bucket beside either trough. Fill it at the garden well. Both troughs take either bucket. After a pour the bucket stays beside that trough. From the short end Cade sets it alongside the trough. If another bucket is already there, aim at the one you want. Both return to their own yards at dawn. To put a bucket back without pouring, face the spot you took it from and use **E or click** again. The watering can keeps its own supply.
 
 Head into the woods for chamomile, yarrow and marigold. Open the satchel with **Q**. Bring chamomile back to the workbench in the herb shed.
 
@@ -132,3 +134,9 @@ For the full test suite, quit the game and run `Tools/game verify --resume`. The
 | [Scenarios](Tools/scenarios.py) and [game runner](Tools/game) | Repeatable playthroughs, measurements and release checks |
 
 See the [playtest notes](CHANGELOG.md) for what changed and what still needs work.
+
+### Adding a round handle
+
+Give [HandleGrip](Game/Yonderwood/Source/Yonderwood/HandleGrip.h) the centre of the grip and the direction of the shaft in camera space. For a horizontal bar use `Solve(point, axis, side)` with −1 for the left hand or +1 for the right. Pass the result to [OnHandle](Game/Yonderwood/Source/Yonderwood/HandContact.h) with independent finger curl and effort. See the ladder and watering can in [Poses.cpp](Game/Yonderwood/Source/Yonderwood/Poses.cpp). The shared [finger shape](Game/Yonderwood/Source/Yonderwood/HandleFingers.h) fits a 3 cm diameter grip at hand scale. Check the fit before using a different size.
+
+Keep motion, sound and world position with the object. [BucketMotion](Game/Yonderwood/Source/Yonderwood/BucketMotion.h) controls when the pail touches down and when the hand opens. [PailPlacement](Game/Yonderwood/Source/Yonderwood/PailPlacement.h) remembers where each one rests. For a new tool, check both approaches, contact, a paused turn and release. The [placement walk](Tools/placement_walks.py) checks the displayed pail through the handoff. Its skin test measures finger fit around a nominal handle, while separate checks measure alignment with the actual prop.

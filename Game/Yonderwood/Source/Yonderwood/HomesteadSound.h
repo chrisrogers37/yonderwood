@@ -133,6 +133,7 @@ inline double Contact(HomesteadSound::Cue Sound,double T,double Low,double Mid)
 {
     using Cue=HomesteadSound::Cue;
     const double Dry=Mid-Low;
+    constexpr double HandleLag=.04;
     switch(Sound){
     case Cue::Up:case Cue::Down:{
         constexpr double Wood[]={259,311,287,348};
@@ -172,11 +173,13 @@ inline double Contact(HomesteadSound::Cue Sound,double T,double Low,double Mid)
             +Splash*(.22*Low+.089*Mid)*(.83+.17*Tone(13,T))
             +.062*Droplet(T-Hit,317)+.04*Droplet(T-.521,605)+.043*Droplet(T-.617,421)
             +.031*Droplet(T-.76,839)+.036*Droplet(T-.864,683)
-            +.058*Tap(T-1.118,206,.026,Mid)+.032*Tap(T-1.15,1021,.02,Dry);
+            +.058*Tap(T-BucketMotion::TipLanding,206,.026,Mid)
+            +.032*Tap(T-BucketMotion::TipLanding-HandleLag,1021,.02,Dry);
     }
     case Cue::Lower:case Cue::ReturnFull:
         return (Sound==Cue::ReturnFull?.19*Low*Envelope(T-.09,.36):0.)
-            +.072*Tap(T-.415,169,.023,Mid)+.038*Tap(T-.46,852,.019,Dry);
+            +.072*Tap(T-BucketMotion::ReturnLanding,169,.023,Mid)
+            +.038*Tap(T-BucketMotion::ReturnLanding-HandleLag,852,.019,Dry);
     case Cue::Fold:case Cue::Tuck:case Cue::Stroke:{
         const double Rub=Sound==Cue::Fold?Envelope(T-.32,.23)+.58*Envelope(T-.55,.19):
             Sound==Cue::Tuck?Envelope(T,.21)+.7*Envelope(T-.19,.21):

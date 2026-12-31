@@ -79,6 +79,12 @@ int main()
         assert(G.Back.Z>.5&&G.Forward.X>0.);
         if(std::abs(I)>=60)assert(G.Reach==0.&&G.Curl==0.&&G.Load==0.);
     }
+    // The same shaft described from the opposite endpoint retains the
+    // chosen approach and the exact same hand pose.
+    const V Pin{73.,9.,-13.},Axis{.6,.8,0.};
+    const auto A=Farm::CrankGrip::Solve(.35,true,Pin,Axis);
+    const auto B=Farm::CrankGrip::Solve(.35,false,Pin,Axis*(-1.));
+    assert((A.Palm-B.Palm).Size()<1.e-8&&(A.Back-B.Back).Size()<1.e-8);
     // Step across the end of the pin without swapping the original grip.
     V Last{};
     for(int I=-100;I<=100;++I){

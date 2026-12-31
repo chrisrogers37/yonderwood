@@ -24,7 +24,7 @@ def pickup(w, prefix, home):
         elif i == 6:
             grip.update(right_curl=(.15, .95))
         elif i >= 8:
-            grip.update(right_curl=1.)
+            grip.update(right_curl=1., right_skin=(0., .08), right_bend=(0., 22.))
         w.shot(f'{prefix}_{i:02}', hud=False, **grip)
     w.wait(.15).mark(prefix + '_carried', **carrying(home, False))
 

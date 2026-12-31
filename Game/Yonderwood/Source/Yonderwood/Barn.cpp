@@ -413,7 +413,9 @@ void AWalker::Barn()
     for(int J=0;J<20;++J){
         auto Radial=[](int K){double A=K*UE_PI/10.;return V(FMath::Cos(A),FMath::Sin(A),0);};
         V A=Radial(J),B=Radial(J+1);
-        const Color Wood=Dye(J%3==0?0x965f38:J%3==1?0x875331:0x754425);
+        // Either bail end can lead on landing. Match opposite staves.
+        const int Shade=(J%10)%3;
+        const Color Wood=Dye(Shade==0?0x965f38:Shade==1?0x875331:0x754425);
         Pail.Quad(A*14,B*14,B*18+Up*30,A*18+Up*30,Wood);
         Pail.Quad(A*13,A*16.6+Up*30,B*16.6+Up*30,B*13,Dye(0x56301d));
         Pail.Quad(A*18+Up*30,B*18+Up*30,B*16.6+Up*30,A*16.6+Up*30,Dye(0xc28e57));
@@ -469,7 +471,7 @@ void AWalker::Barn()
         Level->SetRelativeLocation(T+Up*28);
         Parts.Add(StockPart(TEXT("TroughWater"),I),Level);
         auto* Bucket=Pail.Mount(FarmRoot,Lit,Land);
-        Bucket->SetRelativeLocation(Valley::At(PailSpot(I)));
+        Bucket->SetRelativeLocation(Valley::At(PailSpot({I})));
         Bail.Mount(FarmRoot,Lit,Bucket);
         Parts.Add(StockPart(TEXT("YardPail"),I),Bucket);
     }
