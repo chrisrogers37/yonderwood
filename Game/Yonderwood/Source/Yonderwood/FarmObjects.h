@@ -5,7 +5,7 @@ namespace Farm
 {
 // Existing identifiers are also used in saved rehearsal observations.
 enum class Aim {None,Shelf,Near,Far,Berries,Lake,Door,Greet,Pat,Garden,Post,Barn,Pot,Table,Occupied,Hay,Blanket,Parcel,Eat,Join,Seeds,Pantry,Crock,Potter,Fergus,Lantern,Workbox,Lavender,Bench,
-                Spinner,Bell,Stone,Badge,Hollow,Rustle,Chimes,Scales,Well,Boat,Chamomile,HerbBench,ClimbLoft,LeaveLoft,Marigold,Yarrow,Pail,DrawWater,Trough};
+                Spinner,Bell,Stone,Badge,Hollow,Rustle,Chimes,Scales,Well,Boat,Chamomile,HerbBench,ClimbLoft,LeaveLoft,Marigold,Yarrow,Pail,DrawWater,Trough,PailRest};
 inline bool IsFarmObject(Aim Item)
 {
     return Item==Aim::Spinner||Item==Aim::Bell||Item==Aim::Stone||Item==Aim::Badge||Item==Aim::Hollow;

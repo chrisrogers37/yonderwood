@@ -4,11 +4,15 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## A Prompt You Can Trust
+## A Free Hand
 
-**`prompts-01` · Unreal Engine 5.9 · tested on Apple silicon**
+**`free-hand-01` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
+
+Take a bucket from the barn or pasture. Face the garden well to fill it, then look down at the ring on the low oak stand. Press E or click to set it down. Water a garden bed and come back from the other side. Pick up the same bucket and pour it into either trough.
+
+The stand has room for one bucket. Returning a full bucket by hand keeps its water, too. Dawn and restart put both empty buckets back in their yards. The walk and supper are still optional.
 
 Try the bench while walking or crouched. Stop and stand to see “Sit a while”. At the dried lavender, little bird and yard bell, the prompt comes back when the object is ready. Use E or click. A blocked attempt leaves a line of dialogue alone.
 

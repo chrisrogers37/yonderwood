@@ -488,7 +488,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
         ArmMeshes[int(Farm::Grip::Count)+int(Farm::Grip::Reach)]->IsVisible());
     State->SetNumberField(TEXT("bucket_fill"),Day.Bucket.Fill(Day.Time));
     State->SetNumberField(TEXT("pail"),Day.PailHome);
-    State->SetBoolField(TEXT("pail_full"),Day.PailFull);
+    State->SetBoolField(TEXT("pail_full"),Day.PailFull());
     State->SetBoolField(TEXT("barn_full"),Day.TroughFull[0]);
     State->SetBoolField(TEXT("pasture_full"),Day.TroughFull[1]);
     State->SetNumberField(TEXT("oak_door"),Day.Yard.Door);
@@ -497,27 +497,36 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetBoolField(TEXT("bucket_busy"),Day.Bucket.Active(Day.Time));
     State->SetBoolField(TEXT("bucket_water"),Parts.FindChecked(TEXT("PailWater"))->IsVisible());
     State->SetBoolField(TEXT("bucket_stream"),Parts.FindChecked(TEXT("PailStream"))->IsVisible());
-    const double Up=Parts.FindChecked(TEXT("PailStaves"))->GetUpVector().Z;
+    const auto* Body=Parts.FindChecked(TEXT("PailStaves")).Get();
+    const bool BucketBusy=Day.Bucket.Busy(Day.Time);
+    const int MovingId=BucketBusy?Day.Bucket.Home:Day.PailHome;
+    const double Up=Body->GetUpVector().Z;
     State->SetNumberField(TEXT("bucket_tilt"),FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Up,-1.,1.))));
     for(int I=0;I<2;++I){
         const auto* Yard=Parts.FindChecked(Farm::StockPart(TEXT("YardPail"),I)).Get();
         const auto Slot=Day.Pails.At[I];
+        const bool MovingBody=MovingId==I&&Body->IsVisible();
+        State->SetNumberField(I?TEXT("copies_1"):TEXT("copies_0"),int(Yard->IsVisible())+int(MovingBody));
+        State->SetBoolField(I?TEXT("stored_1"):TEXT("stored_0"),Day.Pails.Full[I]);
+        State->SetBoolField(I?TEXT("rest_water_1"):TEXT("rest_water_0"),
+            Parts.FindChecked(Farm::StockPart(TEXT("RestWater"),I))->IsVisible());
         State->SetBoolField(I?TEXT("yard_bucket_1"):TEXT("yard_bucket_0"),Yard->IsVisible());
         State->SetNumberField(I?TEXT("rest_yard_1"):TEXT("rest_yard_0"),Slot.Yard);
         State->SetNumberField(I?TEXT("edge_1"):TEXT("edge_0"),Slot.Edge);
         State->SetBoolField(I?TEXT("second_spot_1"):TEXT("second_spot_0"),Slot.Second);
         if(Yard->IsVisible()){
-            const auto Expected=Farm::Valley::At(Farm::PailSpot(Slot));
+            const auto Expected=Farm::Valley::At(Farm::PailSpot(Slot),Farm::PailHeight(Slot));
             State->SetNumberField(I?TEXT("rest_error_1"):TEXT("rest_error_0"),
                 FVector::Distance(Expected,Yard->GetComponentLocation()));
         }
-        if(Day.Bucket.Busy(Day.Time)&&Day.Bucket.Home==I){
-            const auto* Body=Parts.FindChecked(TEXT("PailStaves")).Get();
+        if(BucketBusy&&Day.Bucket.Home==I){
             const auto Foot=Body->IsVisible()?Body->GetComponentLocation():Yard->GetComponentLocation();
-            const FVector End=Farm::Valley::At(Farm::TroughSpot(Slot.Yard));
-            State->SetNumberField(TEXT("clearance"),FMath::Max(FMath::Abs(Foot.X-End.X)-80.5,
-                FMath::Abs(Foot.Y-End.Y)-31.));
-            State->SetNumberField(TEXT("above_rim"),Foot.Z-End.Z-51.);
+            if(Slot.Yard!=Farm::PailPlacement::Well){
+                const FVector End=Farm::Valley::At(Farm::TroughSpot(Slot.Yard));
+                State->SetNumberField(TEXT("clearance"),FMath::Max(FMath::Abs(Foot.X-End.X)-80.5,
+                    FMath::Abs(Foot.Y-End.Y)-31.));
+                State->SetNumberField(TEXT("above_rim"),Foot.Z-End.Z-51.);
+            }
             State->SetNumberField(TEXT("base_gap"),FVector::Distance(Foot,Yard->GetComponentLocation()));
             State->SetNumberField(TEXT("base_height"),Foot.Z-Yard->GetComponentLocation().Z);
             State->SetNumberField(TEXT("visible_pails"),int(Body->IsVisible())+int(Yard->IsVisible()));

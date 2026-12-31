@@ -388,9 +388,6 @@ void AFarmHUD::DrawHUD()
         case Aim::Well:Verb=TEXT("Turn the well crank");break;
         case Aim::Boat:Verb=TEXT("Launch the reed boat");break;
         case Aim::Stone:Verb=TEXT("Flick a pebble");break;
-        case Aim::Pail:Verb=D.PailHome<0?TEXT("Take the bucket"):TEXT("Return the bucket");break;
-        case Aim::DrawWater:Verb=D.PailFull?TEXT("Bucket full"):TEXT("Fill bucket at well");break;
-        case Aim::Trough:Verb=D.TroughFull[D.Row]?TEXT("Trough full"):D.PailFull?TEXT("Pour water into trough"):TEXT("Check water");break;
         case Aim::Hollow:Verb=D.Yard.Open?TEXT("Close the little door"):TEXT("Open the little door");break;
         case Aim::Lantern:Verb=D.Home.Lit?TEXT("Shade the lantern"):TEXT("Open the lantern hood");break;
         case Aim::Workbox:Verb=D.Home.TinOpen?TEXT("Close the sewing tin"):TEXT("Open the sewing tin");break;

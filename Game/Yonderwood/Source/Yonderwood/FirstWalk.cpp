@@ -489,10 +489,9 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     };
     auto LowerPail=[&](){
         ChooseBailEnd();
-        D.Bucket.Return(D.Time,D.PailFull,D.PailHome);
+        D.Bucket.Return(D.Time,D.PailFull(),D.PailHome);
         D.Looking=Aim::None;
         D.PailHome=-1;
-        D.PailFull=false;
         D.Hint.Reset(); D.HintTime=0.;
     };
     if(D.Bucket.ReturnQueued){
@@ -507,7 +506,7 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
             D.TroughFull[D.Bucket.Trough]=true;
             Tell(TEXT("Fresh water. I’ll leave the bucket here."));
         }else if(D.Bucket.Kind==BucketMotion::Action::Lower){
-            Tell(TEXT("Bucket returned."));
+            if(D.Pails.At[D.Bucket.Home].Yard!=PailPlacement::Well)Tell(TEXT("Bucket returned."));
         }
         D.Bucket={};
     }
@@ -548,6 +547,10 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     if(D.Inside && P.Y < -3424)return;
     if(AnswerVisit(H,Press))return;
     if(!CarryingPail&&!D.Gesture.Busy()&&LunchAction(H,Press||H->Click)){D.SpeechTime=D.CookTime=0;return;}
+    auto IsPailTarget=[](Aim Item){
+        return Item==Aim::Pail||Item==Aim::Trough||Item==Aim::DrawWater||Item==Aim::PailRest;
+    };
+    bool MissedWaterTool=false;
     double Best=.65;
     auto Test=[&](Aim Item,FVector Spot,double Reach,int Row=-1)
     {
@@ -555,6 +558,12 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         FVector Ray=(Spot-Head).GetSafeNormal();
         double Score=Ray|View;
         if(HasPointer && (Ray|Pointer)>.905)Score=1+(Ray|Pointer);
+        else if(HasPointer&&(IsPailTarget(Item)||Item==Aim::Lake)){
+            // The can and the pail share this well. Neither may fall back
+            // to the centre of the view when the pointer missed both.
+            if(Score>.65)MissedWaterTool=true;
+            return;
+        }
         if(Score>Best){D.Looking=Item; D.Row=Row; Best=Score; D.Target=Spot;}
     };
     // Use a narrow cone on the small objects. In particular the lamp must
@@ -676,6 +685,11 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
             if(P.X>-13764)Detail(Aim::Well,WellSpot(),177,.923);
             if(P.Y>3500&&P.Y<Glenoran::Bank(P.X)+7)Detail(Aim::Boat,BoatSpot(),191,.923);
         }
+        // Rank the stand even when occupied. A blocked attempt must not
+        // silently draw well water or operate a garden tool behind the pail.
+        const int Resting=D.Pails.Occupant(D.PailHome);
+        if(CarryingPail||Resting>=0)
+            Test(Aim::PailRest,Valley::At(WellRestSpot(),WellRestHeight+(Resting>=0?28.:2.)),185,Resting);
         if(D.PailHome>=0)Test(Aim::DrawWater,Valley::At(CropWell(),99),CropWellReach);
         else if(D.Plot.Level()<1. && D.Jump<=0)Test(Aim::Lake,Valley::At(CropWell(),99),CropWellReach);
         double Shore=Valley::Lake(P);
@@ -699,12 +713,13 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     if(D.Inside && P.X < -240 && P.Y > -2840 && !D.Gesture.Busy())
         Test(Aim::ClimbLoft,{-352,-2592,184},224);
     if(D.Looking==Aim::None && HandleWindow(1,5))return;
+    if(MissedWaterTool&&D.Looking==Aim::None)H->Click=false;
     // Keep the door usable, but don't let other tools displace a carried bucket.
-    if(CarryingPail && D.Looking!=Aim::Door && D.Looking!=Aim::Pail &&
-       D.Looking!=Aim::DrawWater && D.Looking!=Aim::Trough){
+    if(CarryingPail && D.Looking!=Aim::Door && !IsPailTarget(D.Looking)){
         D.SheepInput.Cancel();
         D.Looking=Aim::None;
-        if(Press||H->Click)Tell(TEXT("I'll put the bucket back where I found it."));
+        if((Press||H->Click)&&D.SpeechTime<=0&&D.HintTime<=0)
+            Tell(TEXT("I can leave the bucket by the well."));
         return;
     }
     const bool Ask=D.Looking==Aim::Pat&&D.CanAskSheep();
@@ -919,25 +934,24 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
                         TEXT("Onions browning in butter. I know that smell."));
             break;
         case Aim::Pail:
-            if(D.Ewe.Holding!=Supply::None||HeldID>=0){Tell(TEXT("I need a free hand."));break;}
+        case Aim::PailRest:
             if(CarryingPail){
+                if(D.Looking==Aim::PailRest&&!D.Pails.RestAtWell(D.PailHome))break;
                 if(!D.Bucket.QueueWhileLifting(D.Time))LowerPail();
             }else{
                 D.Inspect=D.Touch=0;
                 ChooseBailEnd();
                 D.Bucket.Pickup(D.Time);
                 D.PailHome=D.Row;
-                Tell(TEXT("I can fill this at the garden well."));
+                if(!D.PailFull())Tell(TEXT("I can fill this at the garden well."));
             }
             break;
         case Aim::DrawWater:
-            if(!D.PailFull)D.Bucket.Draw(D.Time);
-            D.PailFull=true;
-            Tell(TEXT("A full bucket for either trough."));
+            if(D.Pails.Fill(D.PailHome))D.Bucket.Draw(D.Time);
             break;
         case Aim::Trough:
             if(D.TroughFull[D.Row])Tell(TEXT("Enough water for today."));
-            else if(!D.PailFull)Tell(TEXT("I can top this up with a bucket from the well."));
+            else if(!D.Pails.Empty(D.PailHome))Tell(TEXT("I can top this up with a bucket from the well."));
             else{
                 ChooseBailEnd();
                 const Point From=P-TroughSpot(D.Row);
@@ -945,7 +959,6 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
                 D.Bucket.Pour(D.Time,D.Row,D.PailHome);
                 D.Looking=Aim::None;
                 D.Hint.Reset(); D.HintTime=0.;
-                D.PailFull=false;
                 D.PailHome=-1;
             }
             break;

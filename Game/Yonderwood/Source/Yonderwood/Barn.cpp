@@ -473,6 +473,9 @@ void AWalker::Barn()
         auto* Bucket=Pail.Mount(FarmRoot,Lit,Land);
         Bucket->SetRelativeLocation(Valley::At(PailSpot({I})));
         Bail.Mount(FarmRoot,Lit,Bucket);
+        auto* RestWater=SurfaceWater.Mount(FarmRoot,Lit,Bucket,false);
+        RestWater->SetRelativeLocation({0,0,26});
+        Parts.Add(StockPart(TEXT("RestWater"),I),RestWater);
         Parts.Add(StockPart(TEXT("YardPail"),I),Bucket);
     }
     FRandomStream Wear(Map.Seed+8719);

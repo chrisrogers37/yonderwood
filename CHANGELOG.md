@@ -1,5 +1,11 @@
 # Playtest notes
 
+## free-hand-01 · A Free Hand
+
+Leave either bucket on the oak stand beside the garden well. Walk away and come back for it. The bucket keeps its water until you pour, even after a manual return to the yard. The full bucket hangs lower and swings less than the empty one.
+
+The well and stand share the same control but respond to where you aim. A second bucket cannot displace the first. The hand stays on the handle until the bucket lands. Try the same action from the other side with E or a click. Tested on Apple silicon. Windows playtesting remains open.
+
 ## prompts-01 · A Prompt You Can Trust
 
 Walk up to the garden bench and hold C. Release C and stand still to sit. Brush the lavender indoors, then try again right away. Spin the little bird and ring the bell by the barn. Try E on one pass and click on the next.
