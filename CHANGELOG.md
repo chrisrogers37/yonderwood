@@ -1,5 +1,11 @@
 # Playtest notes
 
+## prompts-01 · A Prompt You Can Trust
+
+Walk up to the garden bench and hold C. Release C and stand still to sit. Brush the lavender indoors, then try again right away. Spin the little bird and ring the bell by the barn. Try E on one pass and click on the next.
+
+The bench, lavender, bird spinner and yard bell now use one rule for the prompt and the action. If you try to sit while crouching or brush the lavender again too soon, Etta can finish her line. Other objects keep their own rules. Tested on Apple silicon. Windows playtesting remains open.
+
 ## human-touch-01 · A Human Touch
 
 Hold E at the lake, water a garden bed and pick up the barn pail. Watch the fingers settle at different heights on the two handles. Climb the ladder beside the blue bowls and look at both wrists on the way back down.

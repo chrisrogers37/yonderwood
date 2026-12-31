@@ -642,6 +642,9 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("acknowledged_s"),Day.Acknowledged);
     State->SetNumberField(TEXT("seated_s"),Day.SeatedAt);
     State->SetNumberField(TEXT("target"),int(Day.Looking));
+    const auto Offer=Day.Offer();
+    State->SetBoolField(TEXT("offer_ready"),Offer.Available);
+    State->SetStringField(TEXT("offer_verb"),UTF8_TO_TCHAR(Offer.Verb));
     State->SetNumberField(TEXT("doing"),int(Day.Doing));
     State->SetNumberField(TEXT("assistant"),Prefs.Assist);
     State->SetNumberField(TEXT("menu"),Menu);
