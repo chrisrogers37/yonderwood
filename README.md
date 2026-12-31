@@ -4,11 +4,13 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## The Living Homestead
+## The Living Village
 
-**`living-homestead-02` · Unreal Engine 5.9 · tested on Apple silicon**
+**`living-village-01` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
+
+Scuffed stalls, patched linen and glaze samples tell you who works in Glenoran. The well handle turns in Cade’s hand. Each drop sounds as it hits the pool. A skiff sign and a coil of rope lead to the willows, where the live kingfisher dives.
 
 Cade takes the ladder hand over hand. The shutter leaves move with his reach. The trough rises as the stream lands, and the return cue waits until the bucket is back. Listen for boots on timber and straw. Look for drying bundles, a worn threshold and the herb bench.
 

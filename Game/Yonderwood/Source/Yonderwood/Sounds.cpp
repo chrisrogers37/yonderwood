@@ -1,5 +1,6 @@
 #include "Evening.h"
 #include "HomesteadSound.h"
+#include "VillageSound.h"
 #include "Glenoran.h"
 #include "Components/AudioComponent.h"
 #include "Sound/SoundWaveProcedural.h"
@@ -76,13 +77,20 @@ double CrankCreak(double Age,double Span,double Low,double Dry)
 
 double WellDraw(double T,double Low,double Mid)
 {
-    const double Crank=.064*Tap(T-.2,362,.022,Mid)+CrankCreak(T-.2,1.35,Low,Mid-Low)
-        +.046*Tap(T-1.54,254,.03,Mid)+.037*Tap(T-2.45,396,.016,Mid)
-        +.82*CrankCreak(T-2.45,1.2,Low,Mid-Low);
-    // The first bead leaves the rim at 1.15. Allow for the fall from ShowWell.
-    const double Drips=.016*Droplet(T-1.15,1583)+.074*Droplet(T-1.60,873)
-        +.061*Droplet(T-1.95,1142)+.068*Droplet(T-2.26,768)+.047*Droplet(T-2.57,1276);
-    const double U=T-3.65;
+    using namespace Farm::Windlass;
+    const double Crank=.064*Tap(T-Rise,362,.022,Mid)+CrankCreak(T-Rise,Top-Rise,Low,Mid-Low)
+        +.046*Tap(T-Top,254,.03,Mid)+.037*Tap(T-Release,396,.016,Mid)
+        +.82*CrankCreak(T-Release,Splash-Release,Low,Mid-Low);
+    // Four distinct falling beads echo briefly against the stone lining.
+    constexpr double Pitch[]={873.,1142.,768.,1276.};
+    static const double Hit[]={Impact(0),Impact(1),Impact(2),Impact(3)};
+    static_assert(UE_ARRAY_COUNT(Pitch)==Beads&&UE_ARRAY_COUNT(Hit)==Beads);
+    double Drips=0.;
+    for(int I=0;I<Beads;++I){
+        const double Age=T-Hit[I];
+        Drips+=(.074-.009*I)*(Droplet(Age,Pitch[I])+.21*Droplet(Age-.031,Pitch[I]*.97));
+    }
+    const double U=T-Splash;
     return Crank+Drips+.099*Droplet(U,218)+.076*Droplet(U-.042,437)
         +(.32*Low+.10*Mid)*(Envelope(U,.19)+.45*Envelope(U-.13,.29)+.16*Envelope(U-.38,.27))
         +.059*Droplet(U-.212,953)+.04*Droplet(U-.319,678)+.025*Droplet(U-.469,1387);

@@ -49,36 +49,43 @@ void Shards(Clay& M)
     }
 }
 
-// An unsigned bird study pinned just around the corner of the stall.
+// An unsigned study of the landing. Keep the nail in the wall and draw
+// in local coordinates so the pencil marks travel with the paper.
+const V SheetUp=(Z+Y*.065).GetSafeNormal();
+const V Nail=V(-13070,540,-416)+SheetUp*18;
+const FName RiverStudy(TEXT("RiverStudy"));
+
 void Charcoal(Clay& M)
 {
-    V P(-13070,540,-416);
-    V Up=(Z+Y*.065).GetSafeNormal(),Right=Up^X;
-    auto Paper=[&](double U,double H){return P+Right*U+Up*H;};
-    M.Quad(Paper(-18,-18),Paper(17,-16),Paper(17,22),Paper(-18,21),Surface(Dye(0xe0c389),.8f));
-    M.Tri(Paper(-18,-18)-X*.35,Paper(-9,-17.6)-X*.35,Paper(-17,-10)-X*2,Dye(0xc3a364));
+    const V Right=SheetUp^X;
+    auto Paper=[&](double U,double H){return Right*U+SheetUp*(H-18);};
+    M.Quad(Paper(-18,-18),Paper(-18,21),Paper(17,22),Paper(17,-16),Surface(Dye(0xe0c389),.8f));
+    M.Tri(Paper(-18,-18),Paper(-17,-10)-X*2,Paper(-9,-17.6)-X*.35,Dye(0xc3a364));
     const Color Ink=Surface(Dye(0x382f29),.8f);
-    M.Rod(P+Up*18+X*6,P+Up*18-X*1.6,.6,.88,Ink);
     FRandomStream Scratch(244);
     auto Line=[&](double A,double B,double C,double D,double R=.22){
         V L=Paper(A,B)-X*.31,Q=Paper(C,D)-X*.31;
         M.Rod(L,Q,R,R*.62,Ink,5);
-        M.Rod(L+Up*Scratch.FRandRange(-.4,.4),Q+Up*.32,R*.56,.022,Ink,4);
+        M.Rod(L+SheetUp*Scratch.FRandRange(-.4,.4),Q+SheetUp*.32,R*.56,.022,Ink,4);
     };
-    Line(-15,-8,15,-5,.43); Line(-7,-7,-13,-4); Line(4,-7,11,-9);
-    Line(-7,3,-11,-5); Line(-11,-5,-5,-2); Line(-6,-1,-3,-3);
-    Line(-7,3,-4,8); Line(-4,8,-3,12); Line(-3,12,1,14);
-    Line(1,14,5,13); Line(5,13,7,10); Line(7,10,15,8,.32);
-    Line(15,8,6,8); Line(6,8,5,2); Line(5,2,2,-2); Line(2,-2,-3,-3);
-    Line(-2,-3,-3,-7); Line(-3,-7,0,-6); Line(0,-2,0,-6); Line(0,-6,3,-6);
-    for(int I=0;I<8;++I){
-        double U=I*.75;
-        Line(-6+U,4+U*.4,-9+U,-3+U*.28,.17);
-        Line(-4+.48*I,10+.2*I,-2+.48*I,11+.17*I,.12);
+    // A low skiff tied to a post, an oar resting across the gunwales.
+    Line(-12,1,-6,-5,.4); Line(-6,-5,6,-5,.4); Line(6,-5,12,2,.4);
+    Line(-12,1,0,-1,.32); Line(0,-1,12,2,.34);
+    Line(-12,1,-2,3); Line(-2,3,12,2);
+    Line(-6,0,-2,2); Line(1,-.5,5,2);
+    Line(-5,5,9,-8,.34); Line(7,-6,11,-9,.54);
+    Line(-15,-3,-15,6,.45); Line(-13,-3,-13,5); Line(-15,6,-13,5);
+    Line(-15,3,-12,1); Line(-15,2,-12,1);
+    for(int I=0;I<8;++I)Line(-9+I*2,-1,-6.5+I*2,-4.7,.16);
+    // The far bank disappears beneath a leaning willow.
+    Line(-15,6,-5,5); Line(1,5,14,6);
+    Line(13,6,10,12,.43); Line(10,12,3,15,.32); Line(15,6,12,13);
+    Line(12,13,7,16); Line(7,16,-4,14);
+    for(int I=0;I<6;++I)Line(-3+I*2.,14,-4+I*2.,7+I%3*1.5,.16);
+    for(int I=0;I<7;++I){
+        double U=I%2?3-I:-11+I*.7,H=-7-I;
+        Line(U,H,U+Scratch.FRandRange(4,10),H+.4,.18);
     }
-    Line(-3,8,3,9,.4); Line(3,9,4,8);
-    M.Egg(Paper(3.6,10.6)-X*.32,{.2,.85,.88},Ink,8,5);
-    M.Egg(Paper(3.8,10.94)-X*.55,{.12,.2,.18},Dye(0xfbe6b9),6,4);
 }
 
 void Tracks(Clay& M,FRandomStream& G)
@@ -114,9 +121,14 @@ void AWalker::MarketBreeze()
     Clay Details;
     Flour(Details,G);
     Shards(Details);
-    Charcoal(Details);
+    Details.Rod(Nail+X*6,Nail-X*1.6,.6,.88,Surface(Dye(0x382f29),.8f));
     Tracks(Details,G);
     Details.Mount(Root,Grain,Land,false);
+    Clay Drawing;
+    Charcoal(Drawing);
+    auto* Sheet=Drawing.Mount(Root,Grain,Land,false);
+    Sheet->SetRelativeLocation(Nail);
+    Parts.Add(RiverStudy,Sheet);
     Clay Valance;
     for(int I=-5;I<5;++I){
         Color Canvas=Surface(Dye(I%2?0xc18a40:0xf5dfab),.8f);
@@ -174,6 +186,12 @@ void AWalker::ShowMarketBreeze()
     Parts.FindChecked(TEXT("AppleValance"))->SetRelativeRotation(FQuat(X,HemAngle));
 
     const auto Air=ValleyAir::Sample(T);
+    // Stepping close shelters the sheet. The bottom edge lifts away
+    // from the wall in a gust, rotating about the fixed pin.
+    const double Exposure=Ease(170.,280.,V::Dist2D(Position,Nail));
+    const double Lift=Exposure*(.06+.13*Air.Gust+.05*Air.Sway);
+    Parts.FindChecked(RiverStudy)->SetRelativeRotation(FQuat(Y,Lift));
+
     for(int I=0;I<MarketLeaves.Num();++I){
         // Keep the loop ends buried. Integrated travel slows the tumbling
         // during a lull without reversing or skipping a leaf.

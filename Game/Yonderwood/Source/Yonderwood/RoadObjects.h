@@ -14,6 +14,7 @@ struct RoadObjects
 {
     double MouseAge=10,ChimeAge=10,ScaleAge=10,WellAge=10,BoatAge=10,Gesture=10;
     Aim Last=Aim::None;
+    bool FromPositiveY=false; // Keep the same wrist if the player steps across the pin.
 
     bool CanUse(Aim Item) const
     {

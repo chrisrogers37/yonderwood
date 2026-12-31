@@ -755,6 +755,7 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         case Aim::Rustle:case Aim::Chimes:case Aim::Scales:case Aim::Well:case Aim::Boat:
             if(D.Road.Use(D.Looking)){
                 Touch();
+                if(D.Looking==Aim::Well)D.Road.FromPositiveY=Position.Y>WellSpot().Y;
                 if(D.Looking==Aim::Scales)D.TouchPoint+=FVector(37,15,0);
                 if(D.Looking==Aim::Boat)D.TouchPoint+=FVector(0,-14,-19);
                 CottageSound(D.Looking);

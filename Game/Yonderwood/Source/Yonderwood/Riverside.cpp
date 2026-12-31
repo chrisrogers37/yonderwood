@@ -147,10 +147,38 @@ void RiverStone(Clay& Rocks,FRandomStream& G,V Foot,double R,double Rise)
             int K=(J+1)%Sides;
             if(I){
                 double Shade=Next[J].Z<WaterZ+7?.49:.71+.07*I;
-                Rocks.Quad(Ring[J],Ring[K],Next[K],Next[J],Dye(Rock,Shade*G.FRandRange(.82,1.12)));
+                Rocks.Quad(Ring[J],Ring[K],Next[K],Next[J],Surface(Dye(Rock,Shade*G.FRandRange(.82,1.12)),.5f));
             }
             if(I==UE_ARRAY_COUNT(Levels)-1)
-                Rocks.Tri(Next[J],Next[K],Foot+V(.14*R,0,Rise),Dye(Rock,G.FRandRange(.91,1.15)));
+                Rocks.Tri(Next[J],Next[K],Foot+V(.14*R,0,Rise),Surface(Dye(Rock,G.FRandRange(.91,1.15)),.5f));
+        }
+        for(int J=0;J<Sides;++J)Ring[J]=Next[J];
+    }
+}
+
+// Let the flutes in the bark widen into the root collar. Each willow has
+// its own twist without advancing the stream used for branch positions.
+void Trunk(Clay& Bark,V Base,V Fork,double H)
+{
+    constexpr int Sides=16;
+    V Ring[Sides];
+    const double Phase=Base.X*.031;
+    for(double T:{-.32,.04,.41,1.}){
+        V Center=FMath::Lerp(Base,Fork,T);
+        double Radius=H*(.043+.018*(1.-T)+.024*Ease(.4,0.,T));
+        V Next[Sides];
+        for(int J=0;J<Sides;++J){
+            double A=J*2*UE_PI/Sides+Phase;
+            double Ridge=.12*FMath::Sin(7*A)+.08*FMath::Cos(3*A);
+            A+=.19*T;
+            Next[J]=Center+V(FMath::Cos(A),FMath::Sin(A),0)*(Radius*(1.+Ridge));
+        }
+        if(T>0)for(int J=0;J<Sides;++J){
+            int K=(J+1)%Sides;
+            double Shade=.82+.18*FMath::Sin(Phase+J*2.3)+.21*T;
+            Color Wood=Surface(Dye(T<.1?0x514531:0x624e39,Shade),.3f);
+            Bark.Quad(Ring[J],Ring[K],Next[K],Next[J],Wood);
+            if(T==1.)Bark.Tri(Next[J],Next[K],Fork,Wood);
         }
         for(int J=0;J<Sides;++J)Ring[J]=Next[J];
     }
@@ -163,11 +191,11 @@ void Willow(Clay& Bark,Clay& Crown,FRandomStream& G,Point P,double H,double Lean
     V Fork=Base+.23*Up+.48*Bend;
     Color Wood=Dye(0x574734);
     uint32 Sunlit=H>650?0x798d45:H>500?0x6d8438:0x809752;
-    Bark.Rod(Base-.08*Up,Fork,.066*H,.043*H,Wood,10);
+    Trunk(Bark,Base,Fork,H);
     for(int I=0;I<7;++I){
         V Out=FRotator(0,I*137.5,0).Vector(),Side(-Out.Y,Out.X,0);
         V Foot=Valley::At(P+XY(Out)*(.19*H),-8);
-        Bark.Rod(Base+.09*Up+.14*Bend,Foot,.042*H,.008*H,Wood);
+        Bark.Rod(Base+.09*Up+.14*Bend,Foot,.042*H,.008*H,Lumber(Wood,Out));
         double Spread=G.FRandRange(.17,.38);
         V Joint=Fork+Up*G.FRandRange(.19,.37)+Out*(Spread*.44*H)+Bend*.42;
         V Tip=Joint+Up*G.FRandRange(.13,.30)+Out*(Spread*.55*H);

@@ -47,20 +47,34 @@ void Clump(Clay& M,FRandomStream& G,V Foot,double Height,uint32 Flowers)
 // A short potter's run of coiled earthenware jars outside the houses.
 void Tub(Clay& Pots,Clay& Green,FRandomStream& G,V Base,double R,uint32 Bloom)
 {
-    const Color ClayRed=Surface(Dye(0xa55932),.8f),Slip=Surface(Dye(0x185b60),.8f);
-    auto Turn=[&](double Low,double High,double R0,double R1,Color Tint){
-        Pots.Rod(Base+Up*(R*Low),Base+Up*(R*High),R0*R,R1*R,Tint,18);
+    // Roll the lip back into the soil. The smaller pots are dipped in ochre.
+    const bool Small=R<20;
+    const Color ClayRed=Dye(Small?0x984f35:0xb26643),Glaze=Dye(Small?0xb47835:0x315c56);
+    const Color Slip=Dye(0xeac991);
+    struct Course { double Radius,Height; Color Tint; };
+    const Course Profile[]={
+        {.66,-.09,ClayRed},{.72,.11,ClayRed*.53f},{.69,.16,ClayRed*.75f},
+        {.91,.57,ClayRed},{.99,.85,ClayRed},{1,.89,Slip},{1,1.06,Glaze},
+        {.98,1.11,Slip},{.91,1.26,ClayRed},{1,1.31,Glaze*.72f},
+        {1.01,1.4,Glaze},{.95,1.45,Slip},{.87,1.43,Glaze},{.85,1.28,ClayRed*.6f}
     };
-    Turn(-.09,.12,.66,.68,ClayRed*.65f);
-    Turn(.12,.93,.68,1.,ClayRed);
-    Turn(.93,1.12,1.,.97,Slip);
-    Turn(1.12,1.28,.97,.90,ClayRed);
-    Turn(1.28,1.43,1.01,1.01,Slip);
-    for(double H:{.91,1.36})Turn(H,H+.04,1.02,1.02,Dye(0xeac991));
-    Turn(1.42,1.45,.91,.91,Dye(0x3d3022));
+    constexpr int Sides=18;
+    const double Phase=Base.X*.019;
+    for(int I=0;I<Sides;++I){
+        auto At=[&](int J,int K){
+            const double A=2*UE_PI*J/Sides;
+            const double H=Profile[K].Height+.017*FMath::Sin(3*A+Phase);
+            return Base+V(FMath::Cos(A)*Profile[K].Radius,FMath::Sin(A)*Profile[K].Radius,H)*R;
+        };
+        const float Heat=1.f+.12f*FMath::Sin(float(2*UE_PI*I/Sides+Phase));
+        constexpr int Last=UE_ARRAY_COUNT(Profile)-1;
+        for(int K=1;K<=Last;++K)
+            Pots.Quad(At(I,K-1),At(I+1,K-1),At(I+1,K),At(I,K),Surface(Profile[K].Tint*Heat,.8f));
+        Pots.Tri(At(I,Last),At(I+1,Last),Base+Up*(R*1.42),Dye(0x3d3022));
+    }
     for(int J=0;J<5;++J){
         V Off=FRotator(0,90*J,0).Vector()*(J==4?0.:R*.64);
-        Clump(Green,G,Base+Off+Up*(R*1.43),R*(J==4?2.47:1.37),J==3?0xf4dabb:Bloom);
+        Clump(Green,G,Base+Off+Up*(R*1.24),R*(J==4?2.47:1.37),J==3?0xf4dabb:Bloom);
     }
 }
 
@@ -76,12 +90,13 @@ void MarketLine(AWalker& Walker,Clay& Work,FRandomStream& G)
         Work.Egg(P,{7,11,5},Dye(0x312825));
     }
     for(int I=0;I<36;++I)Work.Rod(Line(I/36.),Line((I+1)/36.),1.14,1.14,Cord,6);
-    const uint32 Dyes[]={0x296563,0xb15b38,0xe3c389,0x3f6570,0xc98836};
+    const uint32 Dyes[]={0x516953,0xa34d37,0xd8b780,0x455869,0xbc8238};
     for(int I=0;I<15;++I){
         const double T=(I+1)/16.,H=G.FRandRange(32,43),W=G.FRandRange(18,24);
         V Pin=Line(T);
         Clay Cloth;
-        Color DyeLot=Surface(Dye(Dyes[I%5]),.8f);
+        const Color DyeLot=Dye(Dyes[I%5],.89f+.09f*(I%3));
+        const Color Faded=FMath::Lerp(DyeLot,Braid,.09f);
         auto At=[&](double U,double F){
             return Across*(W*U+F*2)-Up*(H*F)+Normal*(F*9+2*FMath::Sin(5*U+F+I));
         };
@@ -89,7 +104,7 @@ void MarketLine(AWalker& Walker,Clay& Work,FRandomStream& G)
             double U=-1.+S/3.,J=U+1./3.;
             V L=At(U,.75),R=At(J,.75);
             Cloth.Quad(At(U,0),At(J,0),R,L,DyeLot);
-            Cloth.Quad(L,R,At(J,1.-.25*FMath::Abs(J)),At(U,1.-.25*FMath::Abs(U)),DyeLot);
+            Cloth.Quad(L,R,At(J,1.-.25*FMath::Abs(J)),At(U,1.-.25*FMath::Abs(U)),Faded);
             for(double Side:{-1.,1.}){
                 V Pad=Normal*(Side*.36);
                 Cloth.Quad(At(U,.09)+Pad,At(J,.09)+Pad,At(J,.14)+Pad,At(U,.14)+Pad,Braid);
@@ -105,7 +120,9 @@ void MarketLine(AWalker& Walker,Clay& Work,FRandomStream& G)
                 Cloth.Rod(Mid,At(0,F+.11)+Normal*(S*2.4),.58,.58,Braid,4);
             }
         }
-        auto* Panel=Cloth.Mount(Walker.Land->GetOwner(),Walker.Grain,Walker.Land);
+        // Local weave stays fixed to the panel as it swings about the pin.
+        Cloth.Finish(.1f);
+        auto* Panel=Cloth.Mount(Walker.Land->GetOwner(),Walker.Handwork,Walker.Land,true,true);
         Panel->SetRelativeLocation(Pin);
         Walker.MarketFlags.Add(Panel);
     }
