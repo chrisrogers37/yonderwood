@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "PlaceRehearsal.h"
 #include "LoftWindow.h"
 #include "ValleyAir.h"
 #include "Components/AudioComponent.h"
@@ -42,6 +43,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
 {
     auto State=MakeShared<FJsonObject>();
     State->SetStringField(TEXT("build"),Version);
+    Farm::Places::RecordTrial(*this,*State);
     State->SetBoolField(TEXT("marigold_packed"),Day.Contents().Find(Farm::Pocket::Marigold)>=0);
     State->SetBoolField(TEXT("yarrow_packed"),Day.Contents().Find(Farm::Pocket::Yarrow)>=0);
     State->SetBoolField(TEXT("marigold_visible"),Parts.FindChecked(TEXT("MeadowMarigold"))->IsVisible());
@@ -861,6 +863,10 @@ void AWalker::Rehearse(AHands* Hands)
         if(Op==TEXT("survey")){
             SurveyEye=FVector(Num(1),Num(2),Num(3));
             if(SurveyEye.Z<=0.)Eye->SetRelativeLocation(FVector(0,0,Day.Stance));
+            return;
+        }
+        if(Op==TEXT("places") && FParse::Param(FCommandLine::Get(),TEXT("Rehearsal"))){
+            Farm::Places::ConfigureTrial(*this,Words);
             return;
         }
         if(Op==TEXT("fixture")){

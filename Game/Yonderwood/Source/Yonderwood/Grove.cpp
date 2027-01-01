@@ -516,12 +516,11 @@ void AWalker::Grove()
     // cover. Discard newly displaced meshes without shifting the seeds for
     // the rest of the valley, including colliders along the other trails.
     Valley Layout;
-    Layout.Trails=Map.Trails;
-    const auto RiverLane=Layout.Trails.Pop();
-    const auto MillRoute=Layout.Trails.Pop();
-    const auto Spur=Layout.Trails.Pop();
-    const auto Road=Layout.Trails.Pop();
-    Layout.Trails.Add({Road[0],Point(-9300,-342)});
+    Layout.Trails=Map.MeadowTrails();
+    const auto& RiverLane=Map.Trail(TEXT("riverLane"));
+    const auto& MillRoute=Map.Trail(TEXT("millRoute"));
+    const auto& Spur=Map.Trail(TEXT("pottersSpur"));
+    const auto& Road=Map.Trail(TEXT("villageRoad"));
     // Layer the south bank, leaving a broad gap for the village track.
     FRandomStream South(Map.Seed+85);
     Clay Bank, Boughs;

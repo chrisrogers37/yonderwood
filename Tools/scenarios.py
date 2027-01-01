@@ -15,6 +15,7 @@ from landscape_walk import landscape_views
 from medieval_walk import medieval_views
 from footing_walk import footing_walk, installed_footing, footing_jump
 from world_reacts_walk import world_reacts_walk, installed_reacts
+from place_walk import place_walk
 from free_hand_walk import free_hand_walk, installed_pail
 from resident_walks import resident_walk, installed_residents
 from weight_walks import weight_walk

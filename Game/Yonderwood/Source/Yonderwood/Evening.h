@@ -10,6 +10,7 @@
 #include "ResidentVisit.h"
 #include "SoftCarry.h"
 #include "Evening.generated.h"
+struct FPlaceTrial;
 namespace Farm
 {
 struct Clay;
@@ -326,6 +327,7 @@ public:
     int Menu=-1;
     bool Sketch=false,BindingKey=false;
     TArray<FString> OptionsList() const;
+    TSharedPtr<FPlaceTrial> PlaceTrial;
     FString Version,TestDir;
     FVector SurveyEye=FVector::ZeroVector;
     TArray<FString> Commands;

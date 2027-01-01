@@ -1,5 +1,13 @@
 # Playtest notes
 
+## place-identity-01 · A Place of Its Own
+
+Walk from Etta’s gate toward the bridge. Follow the bend past the trees, cross the planks and turn back. The farm, the village and the way home should all feel familiar.
+
+We tested that walk with two extra yards in a separate rehearsal. One yard is rotated 90 degrees. Reversing the order of the yards preserves the original paths and obstacles. Each bell remembers its own last ring, even when its cord moves. Both bells need the same free hand. The rehearsal adds no settlements or saves to ordinary play.
+
+The [guide to adding a place](docs/adding-a-place.md) shows how to join another road and check both ends of a crossing. Tested on Apple silicon. Windows and physical input still need a playtest.
+
 ## people-notice-01 · People Who Notice
 
 Visit Martin at the pottery. Leave the jar at home if you like. After his first glance, linger beside the wheel, then step back and come close again. He keeps working. Walk well away and come back to catch a small nod, with his hands still on the clay.
