@@ -4,13 +4,32 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## A Place of Its Own
+## What’s Nearby
 
-**`place-identity-01` · Unreal Engine 5.9 · tested on Apple silicon**
+**`nearby-queries-01` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
 Walk from Etta’s gate to the bridge. Watch the curve of the road and listen for the change from grass to planks. Turn around and head home. You can also go straight inside for supper.
+
+### Ring two bells
+
+The [rehearsal](Tools/nearby_walk.py) places two bell posts beside the water. Approach from behind and the cord stays out of reach. Face the first rope and press **E**. Jog across and click the second while the first is still ringing. Follow the slope down to the shallows, then step onto the wooden deck and come back. We keep these fixtures and any test data out of the ordinary walk.
+
+### Add nearby objects in another town
+
+1. [Register the place](docs/adding-a-place.md). Compose each pose once in centimetres. Give each bell the full `Places::Join(place.Id, object.Id)` key and register `BellTarget(place.Pose, object)` in the same [Queries](Game/Yonderwood/Source/Yonderwood/NearbyQueries.h) object. Use the actual registry, including when a place is rotated.
+2. Call `AddScreen` with the world pose and **half** the authored block size. Add the slope, step or deck with `AddPatch` using local bounds, height and gradients. Use distinct region IDs. Keep the handles for removal and check every insertion for failure.
+3. Pass the current foreground score to `Pick`. Use the player’s single `FarmObjects` hand for every `Ready` and `Ring`. Advance the hand and queries once each with the same active seconds. Play the voice belonging to the returned key. When removing a bell, cancel its reach and stop its voice. Remove its key, post and any surfaces that went with it.
+4. Run the [rotated crossing checks](Tools/test_nearby_queries.cpp) in both registration orders. Compare new paths against a full scan before and after removal. Measure [insertion and lookup](Tools/test_nearby_scale.cpp) separately on an idle machine.
+
+```sh
+clang++ -std=c++17 -O2 Tools/test_nearby_queries.cpp -o /tmp/yw-queries && /tmp/yw-queries
+clang++ -std=c++17 -O2 Tools/test_nearby_scale.cpp -o /tmp/yw-scale && /tmp/yw-scale
+/tmp/yw-scale --timing
+```
+
+The index covers 256 cm cells. Each insert or search can touch up to 65,536 cells within ±10¹¹ cm. Place definitions have tighter bounds. A dense group of objects in the same cells still costs more to search. The scale check uses synthetic distant walls and measures CPU time for queries alone.
 
 ### Register a place
 

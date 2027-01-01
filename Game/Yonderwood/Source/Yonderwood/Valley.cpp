@@ -1,4 +1,5 @@
 #include "Valley.h"
+#include "NearbyQueries.h"
 #include "GroundSurface.h"
 #include "FootingPath.h"
 #include "StockLane.h"
@@ -298,13 +299,7 @@ bool Valley::CanStand(Point P,double R,const Point* From)const
         double Width=310.+310.*Ease(2600,3480,P.Y);
         if(P.Y>Glenoran::Bank(P.X) || TrailDistance(P,Glenoran::Lane())>Width)return false;
     }
-    for(const auto& Wall:Walls)
-    {
-        if(Wall.ComputeSquaredDistanceToPoint(P)<R*R)return false;
-        // Even a seven-centimeter step can graze a corner between clear endpoints.
-        if(From && !FootingPath::ClearsBox({From->X,From->Y},{P.X,P.Y},
-            {Wall.Min.X,Wall.Min.Y},{Wall.Max.X,Wall.Max.Y},R))return false;
-    }
-    return true;
+    if(From)return Nearby::ClearPath(WallIndex,{From->X,From->Y},{P.X,P.Y},R);
+    return !WallIndex.Blocked(P.X,P.Y,R);
 }
 }

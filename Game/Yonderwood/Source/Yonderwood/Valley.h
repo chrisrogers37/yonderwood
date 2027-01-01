@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "NearbyIndex.h"
 #include "Footing.h"
 #include "Dom/JsonObject.h"
 
@@ -30,6 +31,7 @@ struct Valley
     const TArray<Point>& Trail(const FString& Key) const;
     TArray<TArray<Point>> MeadowTrails() const;
     TArray<FBox2D> Walls;
+    Nearby::Index WallIndex;
     Point Step,Berry,Stray,Gate,Bridge,Shelf,Places[2],Chair,Mending;
     double ShelfZ=154,TableZ=103;
     int Seed=0;
@@ -53,6 +55,9 @@ struct Valley
     {
         const Point Half(W*.5,L*.5);
         Walls.Add(FBox2D(P-Half,P+Half));
+        const auto& box=Walls.Last();
+        const auto handle=WallIndex.Insert({box.Min.X,box.Min.Y,box.Max.X,box.Max.Y});
+        if(!handle)UE_LOG(LogTemp,Fatal,TEXT("Invalid wall extents"));
     }
     bool CanStand(Point P,double Radius=26,const Point* From=nullptr) const;
     double Depth(Point P) const;

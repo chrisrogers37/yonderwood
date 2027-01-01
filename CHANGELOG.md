@@ -1,5 +1,13 @@
 # Playtest notes
 
+## nearby-queries-01 · What’s Nearby
+
+Ring the bell at the barn. Try the door beside it, then follow the road across the bridge. A new lookup checks nearby walls as you walk. Movement speeds and the order of the prompts stay the same.
+
+In a separate rehearsal, ring the bell at the red post with E. Jog over and click the other rope. The first bell is still ringing when the second starts. Try each from behind. Walk down the sloping bank, step onto the boards and come home. These two posts only appear in the rehearsal.
+
+On the player and sheep test routes, adding 1,000 distant settlements left the number of nearby walls to check unchanged. The test uses simple obstacles without rendering a town. Tested on Apple silicon. Windows and physical controls still need a playtest.
+
 ## place-identity-01 · A Place of Its Own
 
 Walk from Etta’s gate toward the bridge. Follow the bend past the trees, cross the planks and turn back. The farm, the village and the way home should all feel familiar.

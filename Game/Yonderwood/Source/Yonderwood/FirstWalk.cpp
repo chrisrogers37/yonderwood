@@ -1,4 +1,5 @@
 #include "Stock.h"
+#include "NearbyTarget.h"
 #include "FootingPath.h"
 #include "LoftWindow.h"
 #include "ShutterContact.h"
@@ -97,6 +98,7 @@ void AWalker::SetUp()
 void AWalker::ResetEvening()
 {
     if(PlaceTrial)Places::ClearTrial(*this);
+    ClearNearby();
     Day=Life{};
     // Restart can come from anywhere, outside the nearby hinge update.
     for(int W=0;W<UE_ARRAY_COUNT(LoftWindow::Windows);++W)
@@ -273,6 +275,7 @@ void AWalker::Play(float Dt,AHands* H)
     SeatPlayer(H,Dt);
     RestOutside(H,Dt);
     Day.Yard.Advance(Dt);
+    if(NearScene)AdvanceNearby(Dt);
     Day.Road.Advance(Dt);
     // Write a final settled pose, then leave idle components untouched.
     if(Day.Road.MouseAge<3.5)ShowMouseLog();
@@ -329,11 +332,12 @@ void AWalker::MovePlayer(float Dt,AHands* H)
     // Re-arm once per frame. Every committed substep still sees JumpDown.
     if(Pressed)Day.Feet.JumpHeld=false;
     const bool CanJump=Pressed&&!Upstairs&&!Day.Crouched;
-    const auto Ground=[Upstairs](Footing::XY At){
+    const auto Ground=[this,Upstairs](Footing::XY At){
+        if(NearScene)return NearbyFloor(At);
         return Upstairs?Footing::Support{344.,-1,1}:Valley::Ground(At);
     };
     Point P=XY(Position);
-    const bool Wade=Map.Depth(P)>3;
+    const bool Wade=(NearScene?NearbyDepth(P):Map.Depth(P))>3;
     auto Axis=[&](const TCHAR* Pos,const TCHAR* Neg){return int(Action(H,Pos))-int(Action(H,Neg));};
     FVector Dir(Axis(TEXT("Forward"),TEXT("Back")),Axis(TEXT("Right"),TEXT("Left")),0);
     Dir=FRotator(0,Heading,0).RotateVector(Dir.GetSafeNormal());
@@ -348,6 +352,7 @@ void AWalker::MovePlayer(float Dt,AHands* H)
        ((P.X<=-430&&P.X>-502&&Dir.X>.4)||(P.X>-430&&P.X<-252&&Dir.X<-.4)))
         Day.DoorOpen=true;
     auto CanMove=[&](Point To){
+        if(NearScene)return NearbyStep(P,To);
         if(Upstairs){
             if(To.Y < -3300 || To.Y > -2600 || To.X < -208 || To.X > 36)return false;
             if(To.X < -159 && To.Y < -2950)return false;
@@ -627,7 +632,11 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         if(Rank>Best){D.Looking=Item; D.Row=-1; Best=Rank; D.Target=Spot;}
     };
     int HeldID=D.Find(1);
-    if(D.Inside)
+    D.NearBell=NearScene.IsValid();
+    D.NearBellBlocked=false;
+    if(NearScene){
+        AimNearby(Head,View,HasPointer?Pointer:FVector::ZeroVector,PointerAction);
+    }else if(D.Inside)
     {
         if(HeldID>=0||D.Find(0)>=0)Test(Aim::Shelf,FVector(Map.Shelf,Map.ShelfZ+6),192);
         if(HeldID>=0)
@@ -721,7 +730,13 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         // Avoid reaching through the oak or interrupting an offer of hay.
         if(D.Ewe.Holding==Supply::None){
             if(P.Y<-2600)Detail(Aim::Spinner,SpinnerSpot(),174,.927);
-            if(P.X<560&&P.Y>-1130&&P.Y<-837)Detail(Aim::Bell,BellSpot(),178,.936);
+            if(D.Jump<=0 && D.Inspect<=0){
+                const FVector spot=BellSpot();
+                const Nearby::Target bell{{{spot.X,spot.Y,spot.Z},0}};
+                const auto vec=[](FVector v){return Places::Vec{v.X,v.Y,v.Z};};
+                const double rank=Nearby::Rank(bell,{vec(Head),vec(View),vec(Pointer),HasPointer});
+                if(rank>Best){D.Looking=Aim::Bell;D.Row=-1;Best=rank;D.Target=spot;}
+            }
             if(Valley::IsBridge(P)&&P.Y<-904)Detail(Aim::Stone,StoneSpot(),173,.939);
 
             if(P.Y>-5280&&FMath::Abs(P.X+3460)<128)Detail(Aim::Hollow,HollowSpot(),171,.952);
@@ -853,7 +868,10 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
                 CottageSound(D.Looking);
             }
             break;
-        case Aim::Spinner:case Aim::Bell:case Aim::Stone:case Aim::Badge:case Aim::Hollow:
+        case Aim::Bell:
+            if(NearScene){if(PullNearby())Touch();break;}
+            [[fallthrough]];
+        case Aim::Spinner:case Aim::Stone:case Aim::Badge:case Aim::Hollow:
             if(D.Yard.Use(D.Looking)){Touch(); CottageSound(D.Looking);}
             break;
         case Aim::Lantern:

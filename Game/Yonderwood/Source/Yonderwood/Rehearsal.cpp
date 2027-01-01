@@ -806,6 +806,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetStringField(TEXT("woman"),Women[int(Day.WomanState)]);
     State->SetStringField(TEXT("sheep"),Pets[int(Day.Pet)]);
     State->SetStringField(TEXT("use_key"),Binding(TEXT("Use")));
+    RecordNearby(*State);
     return State;
 }
 
@@ -865,7 +866,11 @@ void AWalker::Rehearse(AHands* Hands)
             if(SurveyEye.Z<=0.)Eye->SetRelativeLocation(FVector(0,0,Day.Stance));
             return;
         }
-        if(Op==TEXT("places") && FParse::Param(FCommandLine::Get(),TEXT("Rehearsal"))){
+        if(Op==TEXT("nearby") && !PlaceTrial && FParse::Param(FCommandLine::Get(),TEXT("Rehearsal"))){
+            ConfigureNearby(Arg);
+            return;
+        }
+        if(Op==TEXT("places") && !NearScene && FParse::Param(FCommandLine::Get(),TEXT("Rehearsal"))){
             Farm::Places::ConfigureTrial(*this,Words);
             return;
         }
