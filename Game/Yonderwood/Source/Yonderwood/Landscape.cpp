@@ -2,6 +2,7 @@
 #include "ValleyAir.h"
 #include "StockLane.h"
 #include "Clay.h"
+#include "RiverBanks.h"
 #include "Glenoran.h"
 #include "LandscapeGrid.h"
 #include "TerrainRidges.h"
@@ -263,6 +264,10 @@ void AWalker::Landscape()
                 float(Ease(.04,.92,Wave(Y*.51,X*.54)+.19*Wave(X*2,Y*2)+Bank)));
             Albedo=FMath::Lerp(Albedo,Fell,float(Far));
         }
+        if(River::NearCrossings(X,Y)){
+            const auto Tint=River::BankTint(X,Y,Valley::Water(P)-Z);
+            Albedo=FMath::Lerp(Albedo,Dye(Tint.Hex),float(Tint.Weight));
+        }
         int K=Dirt.Add(V(X,Y,Z),N,Surface(Albedo*Variation,.7f));
         if(I==-WestCells||J==0)continue;
         int A=K-W-2;
@@ -281,6 +286,7 @@ void AWalker::Landscape()
     Clay Litter,Fronds;
     WornPaths::Scatter(Litter,Map);
     VergeLife::Scatter(Litter,Fronds,Map);
+    River::Shingle(Litter);
     Litter.Mount(Root,Lit,Land,false);
     Fronds.Mount(Root,Wind,Land,false);
     Pasture();

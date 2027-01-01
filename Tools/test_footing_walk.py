@@ -104,8 +104,6 @@ class FootingWalk(unittest.TestCase):
         states['dry_hit']['hit_time'] = 2.723461
         states['dry_rise_rendered']['eye_z'] = 243.33
         states['dry_held']['foot_phase'] = .15
-        states['creek_stop']['z'] += 17
-        states['creek_fall']['z'] += 8
         for load, pail in [('free', -1), ('pail', 0)]:
             for mode, speed in [('walk', 328), ('run', 452), ('sprint', 630)]:
                 prefix = f'{load}_{mode}_'
@@ -139,10 +137,12 @@ class FootingWalk(unittest.TestCase):
                                   ('dry_repress', 'takeoffs', 1),
                                   ('dry_rest', 'landings', 1),
                                   ('creek_sprint', 'depth', 40),
-                                  ('creek_air', 'sprinting', False),
-                                  ('creek_fall', 'x', -5681),
-                                  ('creek_fall', 'z', 39),
-                                  ('creek_landed', 'landings', 2),
+                                  ('creek_refused', 'sprinting', False),
+                                  ('creek_refused', 'takeoffs', 1),
+                                  ('creek_refused', 'river_reject', ''),
+                                  ('creek_hold', 'x', -5681),
+                                  ('creek_hold', 'z', 39),
+                                  ('creek_rest', 'landings', 1),
                                   ('shelf_landed', 'hit_y', -3200),
                                   ('shelf_air', 'sprinting', True),
                                   ('lane_air', 'y', 3751),

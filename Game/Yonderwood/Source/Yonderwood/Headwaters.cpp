@@ -1,5 +1,6 @@
 #include "Evening.h"
 #include "Clay.h"
+#include "RiverBanks.h"
 #include "ValleyAir.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -116,7 +117,8 @@ void AWalker::Headwaters(FRandomStream& G)
                                float(Ease(-.88,.72,Bend+.44*(J==2))));
             C*=G.FRandRange(.83,1.1); C.A=G.FRand();
             int K=Water.Add(V(P,Valley::Water(P)+G.FRandRange(-1.2,1.2)-16*(1-Ease(-130,0,Valley::Lake(P)))),V(0,0,1),C);
-            if(I&&J){Water.Face(K-6,K-5,K); Water.Face(K-6,K,K-1);}
+            River::ShapeWater(Water,K);
+            if(I&&J&&!River::OpenWaterRow(Y-20.)){Water.Face(K-6,K-5,K); Water.Face(K-6,K,K-1);}
         }
         if(I%2==0 && Valley::Lake({X,Y})>0){
             // Preserve the landscape stream's draw even in the flat outlet.
@@ -134,6 +136,7 @@ void AWalker::Headwaters(FRandomStream& G)
         }
     }
     Lakeside();
+    River::FordRipples(Water);
     Water.Mount(Root,Flow,Land,false);
     for(int I=0;I<UE_ARRAY_COUNT(CreekRuns);++I)for(int J=0;J<3;++J){
         auto* Mesh=Foam[I][J].Mount(Root,Lit,Land,false);

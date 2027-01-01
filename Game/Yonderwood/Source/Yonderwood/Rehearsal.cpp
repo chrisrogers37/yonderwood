@@ -750,6 +750,15 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("berries"),Day.Harvests);
     State->SetNumberField(TEXT("fill_level"),Day.CanWater);
     State->SetNumberField(TEXT("depth"),Map.Depth(Farm::XY(Position)));
+    const auto& Crossing=Day.Stream;
+    const auto RouteKey=Farm::River::RouteAt(Day.Feet.At);
+    State->SetStringField(TEXT("river_route"),UTF8_TO_TCHAR(RouteKey.c_str()));
+    State->SetStringField(TEXT("river_reject"),UTF8_TO_TCHAR(Farm::River::Reason(Crossing.Last)));
+    State->SetBoolField(TEXT("river_flight"),Crossing.Plan.Active);
+    State->SetNumberField(TEXT("river_segments"),Crossing.Accepted);
+    State->SetNumberField(TEXT("river_span"),2*Farm::River::HalfWidth);
+    State->SetNumberField(TEXT("river_airtime"),Crossing.Airtime);
+    State->SetNumberField(TEXT("river_landing_depth"),Crossing.LandingDepth);
     State->SetNumberField(TEXT("stray_x"),Day.Animal.X);
     State->SetNumberField(TEXT("stray_y"),Day.Animal.Y);
     State->SetNumberField(TEXT("woman_x"),Day.Woman.X);

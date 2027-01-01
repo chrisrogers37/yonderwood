@@ -3,6 +3,7 @@
 #include "InputCoreTypes.h"
 #include "Valley.h"
 #include "Footfall.h"
+#include "RiverCrossings.h"
 #include "Footing.h"
 #include "Garden.h"
 #include "GardenDawn.h"
@@ -77,12 +78,14 @@ struct Life
     HomesteadSound Foley;
     Footing::State Feet;
     Footfall StepsTaken;
+    River::Traversal Stream;
     void SetFooting(Point P,bool LoftFloor=false)
     {
         const Footing::XY At{P.X,P.Y};
         Feet=Footing::Spawn(At,LoftFloor?Footing::Support{344.,-1,1}:Valley::Ground(At));
         Feet.Time=Time;
         StepsTaken={};
+        Stream={};
         Jump=VZ=Travel=0.;
         Foley.StepEnd=0.;
     }
