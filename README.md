@@ -4,13 +4,19 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## One Menu, One Definition
+## One Clock for Cooking
 
-**`menu-contract-01` · Unreal Engine 5.9 · tested on Apple silicon**
+**`cooking-action-01` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
 Walk from Etta’s gate to the bridge. Watch the curve of the road and listen for the change from grass to planks. Turn around and head home. You can also go straight inside for supper.
+
+### Step away from the pot
+
+Bring two kinds of vegetables home. Face the pot and press E. Pick one bunch, pause halfway through the stir, then resume and take a step back. The spoon and sound stop. The vegetables stay in the broth. Use the rest when you come back, then look by the window in the morning for seeds from the first crop.
+
+The [cooking guide](Tools/cooking-action.md) shows how to follow the same stir when adding another motion or sound.
 
 ### Reset the clock and keep your pace
 

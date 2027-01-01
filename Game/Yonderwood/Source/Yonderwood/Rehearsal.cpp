@@ -67,7 +67,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("recipe"),Day.Plot.Recipe);
     State->SetNumberField(TEXT("served_recipe"),Day.Dinner.Recipe);
     State->SetNumberField(TEXT("seed_type"),Day.Memory.SeedType());
-    State->SetNumberField(TEXT("cook_time"),Day.CookTime);
+    State->SetNumberField(TEXT("cook_time"),Day.Cooking.Remaining());
     State->SetBoolField(TEXT("cook_voice"),CookingVoice);
     auto VisibleMask=[&](FName A,FName B,FName C){
         return int(Parts.FindChecked(A)->IsVisible())+2*int(Parts.FindChecked(B)->IsVisible())
@@ -94,7 +94,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     }
     State->SetNumberField(TEXT("hand_age"),Day.Gesture.Age);
     State->SetBoolField(TEXT("contact"),Day.Gesture.Committed);
-    State->SetNumberField(TEXT("broth_turn"),Day.BrothTurn);
+    State->SetNumberField(TEXT("broth_turn"),Day.Cooking.BrothTurn());
     State->SetNumberField(TEXT("can_dip"),Day.CanDip);
     const auto& CanPose=Parts.FindChecked(TEXT("Can"))->GetComponentTransform();
     auto* Fill=CastChecked<UProceduralMeshComponent>(Parts.FindChecked(TEXT("Fill")).Get());

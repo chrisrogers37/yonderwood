@@ -238,7 +238,8 @@ void AWalker::Play(float Dt,AHands* H)
     if(!Day.Loft.Active()&&Action(H,TEXT("Inspect"),true)&&Prefs.HUD&&Day.Choice==Aim::None&&
         Day.PailHome<0&&!Day.Bucket.Busy(Day.Time)&&!Day.Meal.InHands()&&!Day.Dinner.Seated&&Day.Dinner.Blend<=0&&!Day.Home.Resting()&&
         Day.Doing==Aim::None&&!Day.Gesture.Busy()&&Day.Pour<=0&&Day.Jump<=0){
-        Day.Inspect=Day.ParcelLift=Day.CookTime=0;
+        Day.Inspect=Day.ParcelLift=0;
+        Day.Cooking.Cancel();
         Day.Preview=Pocket::None;
         Day.PackOpen=true;
         const auto List=Day.Contents();
@@ -292,7 +293,7 @@ void AWalker::Play(float Dt,AHands* H)
     AdvancePotterAttention(Dt);
     // Keep the return independent of the spoon. A step or a glance away
     // cancels cooking immediately, but the player still eases back down.
-    const bool LeanIn=Day.CookTime>.46;
+    const bool LeanIn=Day.Cooking.Remaining()>.46;
     Day.HearthLean=FMath::FInterpConstantTo(Day.HearthLean,LeanIn?1.:0.,double(Dt),1./(LeanIn?.86:.70));
     SeatPlayer(H,Dt);
     RestOutside(H,Dt);
@@ -509,14 +510,10 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
             InterruptStroke();
     }
     AdvanceHands(Dt,Head,View);
-    if(D.CookTime>0){
+    if(D.Cooking.Active()){
         const FVector Toward=(FVector(-6,-3272,120)-Head).GetSafeNormal();
-        if(!D.Inside||D.Moving||D.Jump>0||(View|Toward)<.65)D.CookTime=0;
-        else{
-            const double Age=2.4-D.CookTime;
-            D.BrothTurn+=2.8*Dt*Ease(1.,1.45,Age)*(1.-Ease(1.65,2.4,Age));
-            D.CookTime=FMath::Max(0.,D.CookTime-Dt);
-        }
+        if(!D.Inside||D.Moving||D.Jump>0||(View|Toward)<.65)D.Cooking.Cancel();
+        else D.Cooking.Advance(Dt);
     }
     auto Tell=[&](const TCHAR* Words){D.Hint=Words; D.HintTime=2.1;};
     AdvanceGardenPour(Dt);
@@ -627,7 +624,7 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     }
     if(D.Inside && P.Y < -3424)return;
     if(AnswerVisit(H,Press))return;
-    if(!CarryingPail&&!D.Gesture.Busy()&&LunchAction(H,Press||H->Click)){D.SpeechTime=D.CookTime=0;return;}
+    if(!CarryingPail&&!D.Gesture.Busy()&&LunchAction(H,Press||H->Click)){D.SpeechTime=0;D.Cooking.Cancel();return;}
     auto IsPailTarget=[](Aim Item){
         return Item==Aim::Pail||Item==Aim::Trough||Item==Aim::DrawWater||Item==Aim::PailRest;
     };
@@ -846,8 +843,8 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     if(IsRoadObject(D.Looking)&&(D.Touch>0||!D.Road.CanUse(D.Looking)))Activate=false;
     if(Activate&&!D.Gesture.Busy()&&D.Doing==Aim::None&&D.Pour<=0&&!Reaching)
     {
-        if(D.CookTime>0&&D.Looking==Aim::Pot)return;
-        D.CookTime=0;
+        if(D.Cooking.Active()&&D.Looking==Aim::Pot)return;
+        D.Cooking.Cancel();
         D.HintTime=D.SpeechTime=0; D.Hint.Reset();
         if(D.Preview!=Pocket::None){D.Inspect=0;D.Preview=Pocket::None;}
         auto Touch=[&](){D.TouchPoint=D.Target; D.Touch=.85;};

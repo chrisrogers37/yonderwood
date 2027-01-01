@@ -20,6 +20,7 @@
 #include "Lunch.h"
 #include "Supper.h"
 #include "FamilyMemory.h"
+#include "CookingAction.h"
 #include "Preserves.h"
 #include "Errand.h"
 #include "MillVisit.h"
@@ -67,8 +68,9 @@ struct Life
     uint64 GardenUpdates=0,BakerUpdates=0;
     // Ingredient selection pauses time. Only confirmation changes the pot.
     bool KitchenOpen=false;
-    int KitchenPick=0, CookMask=0, CookPrior=0;
-    double CookTime=0,BrothTurn=0,HearthLean=0,HearthStartHeight=StandingEyeHeight;
+    int KitchenPick=0;
+    CookingAction Cooking;
+    double HearthLean=0,HearthStartHeight=StandingEyeHeight;
     Care Ewe;
     TSet<int> ClosedShutters;
     LoftMotion Loft;
@@ -170,7 +172,8 @@ struct Life
             Tuck=Chew=Welcome=Petting=0;
             Hint.Reset();
             // Let the camera return to the player's stance on resume.
-            HintTime=Touch=Pour=CookTime=0;
+            HintTime=Touch=Pour=0;
+            Cooking.Cancel();
             Gesture={};
             HarvestEndedAt=-1.;
             Doing=Aim::None;
