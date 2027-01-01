@@ -778,6 +778,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("hit_x"),Day.StepsTaken.Hit.X);
     State->SetNumberField(TEXT("hit_y"),Day.StepsTaken.Hit.Y);
     State->SetNumberField(TEXT("hit_time"),Day.StepsTaken.HitTime);
+    CanopyDetail.Record(*State);
     State->SetNumberField(TEXT("seed"),Map.Seed);
     State->SetNumberField(TEXT("blocked"),Blocked);
     State->SetNumberField(TEXT("audio_sources"),Sounds.Num());

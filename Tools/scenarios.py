@@ -1475,3 +1475,7 @@ def pointer(width=1280, height=720):
     w.at(2125,5734).look(65,-22).do('pointer',.5,.5).key('LeftMouseButton',.5).wait(.62)
     w.mark('cancel',water=0,fill_level=0,**free).key('LeftMouseButton',1.95)
     return w.shot('water_click',water=1,can_full=True,**free)
+
+def canopy_walk():
+    from canopy_walk import canopy_walk as matched_groves
+    return matched_groves()

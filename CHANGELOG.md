@@ -1,5 +1,13 @@
 # Playtest notes
 
+## living-canopy-02 · The Living Canopy
+
+1 January 2027 · Hold C beneath the hollow oak and look for light between the branches. Walk through the meadow pines and follow the river to a willow. At dusk, turn back and see if you can still pick out the track.
+
+The 24 trial crowns use 39,356 triangles at distance, down from 141,048. The sampled pine costs more on its own, rising from 448 to 1,298 up close. Its lower branches now leave a view of the lane. The original 1,435 blockers and 2,123 route samples matched.
+
+All 100 Mac checks passed, including the installed walk. We compared 96 views at noon and dusk. Recovery, 87 C++ suites and 139 Python tests passed. Try the accessible side of the riverbank. Windows and the feel of the breeze still need a human playtest.
+
 ## interaction-ids-01 · Stable Interaction IDs
 
 1 January 2027 · Ring the yard bell, open the cottage door and take the pail to the garden well. Try the village crank and the cooking pot too. The controls and sounds should feel familiar.

@@ -20,6 +20,7 @@
 #include "Footing.h"
 #include "GardenMeshes.h"
 #include "GardenSelection.h"
+#include "LivingCanopy.h"
 #include "Evening.generated.h"
 
 class FJsonObject;
@@ -98,6 +99,7 @@ public:
     void Landscape();
     void StockFarm();
     void Cottage();
+    Farm::LivingCanopy CanopyDetail;
     void Grove();
     void Lakeside();
     void LayTable();
