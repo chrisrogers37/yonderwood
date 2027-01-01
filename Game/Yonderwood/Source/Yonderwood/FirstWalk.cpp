@@ -5,6 +5,7 @@
 #include "ShutterContact.h"
 #include "FarmWell.h"
 #include "Evening.h"
+#include "PortableRehearsal.h"
 #include "PlaceRehearsal.h"
 #include "BakerFrame.h"
 #include "BakerSight.h"
@@ -100,6 +101,7 @@ void AWalker::ResetEvening()
 {
     if(PlaceTrial)Places::ClearTrial(*this);
     ClearNearby();
+    if(PortableTrial)Portable::Clear(*this);
     Day=Life{};
     Day.Hour=StartHour;
     Day.Dawns=Distant::DawnSchedule(StartHour);
@@ -267,7 +269,7 @@ void AWalker::Play(float Dt,AHands* H)
             }
         }
     }
-    Day.AdvanceBy(StepTime.WorldHours);
+    if(!PortableTrial)Day.AdvanceBy(StepTime.WorldHours);
     const bool Climbing=Day.Loft.Active();
     UpdateDoor(Dt);
     if(Climbing){
@@ -747,8 +749,11 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         if(D.Ewe.Holding==Supply::None){
             if(P.Y<-2600)Detail(Aim::Spinner,SpinnerSpot(),174,.927);
             if(D.Jump<=0 && D.Inspect<=0){
-                const FVector spot=BellSpot();
-                const Nearby::Target bell{{{spot.X,spot.Y,spot.Z},0}};
+                const auto* visiting=PortableTrial?Portable::VisitingBell(*this):nullptr;
+                const auto contact=visiting?visiting->Pose.Origin:Places::Vec{};
+                const FVector spot=visiting?FVector(contact.X,contact.Y,contact.Z):BellSpot();
+                const Nearby::Target bell=visiting?*visiting:
+                    Nearby::Target{{{spot.X,spot.Y,spot.Z},0}};
                 const auto vec=[](FVector v){return Places::Vec{v.X,v.Y,v.Z};};
                 const double rank=Nearby::Rank(bell,{vec(Head),vec(View),vec(Pointer),HasPointer});
                 if(rank>Best){D.Looking=Aim::Bell;D.Row=-1;Best=rank;D.Target=spot;}
@@ -770,7 +775,7 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         // silently draw well water or operate a garden tool behind the pail.
         const int Resting=D.Pails.Occupant(D.PailHome);
         if(CarryingPail||Resting>=0)
-            Test(Aim::PailRest,Valley::At(WellRestSpot(),WellRestHeight+(Resting>=0?28.:2.)),185,Resting);
+            Test(Aim::PailRest,Portable::RestPoint(*this)+FVector(0,0,Resting>=0?28.:2.),185,Resting);
         if(D.PailHome>=0)Test(Aim::DrawWater,Valley::At(CropWell(),99),CropWellReach);
         else if(D.Plot.Level()<1. && D.Jump<=0)Test(Aim::Lake,Valley::At(CropWell(),99),CropWellReach);
         double Shore=Valley::Lake(P);
@@ -888,7 +893,10 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
             if(NearScene){if(PullNearby())Touch();break;}
             [[fallthrough]];
         case Aim::Spinner:case Aim::Stone:case Aim::Badge:case Aim::Hollow:
-            if(D.Yard.Use(D.Looking)){Touch(); CottageSound(D.Looking);}
+            if(D.Yard.Use(D.Looking)){
+                if(PortableTrial&&D.Looking==Aim::Bell)Portable::Rang(*this);
+                Touch(); CottageSound(D.Looking);
+            }
             break;
         case Aim::Lantern:
             if(D.Home.Slide()){Touch(); CottageSound(D.Looking);}

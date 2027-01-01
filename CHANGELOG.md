@@ -1,5 +1,13 @@
 # Playtest notes
 
+## portable-world-state-01 · A World That Remembers
+
+1 January 2027 · In a test outing, carry a full pail from the farm to a second well. Put it down, ring the bell and keep that morning. Lift it, try a damaged record, then open the good one. The full pail is back on the stone. Carry it home and each yard still remembers its own bell.
+
+The rehearsal opens a version 1 record in a two-yard world. It rejects a restore while the pail is moving and never repeats a dawn. A normal restart still empties the pails. No player saves are written. [Run the checks](Tools/portable-world.md).
+
+Tested on Apple silicon. Windows and the feel of the handoff with physical controls still need a playtest.
+
 ## distant-time-01 · While You’re Away
 
 1 January 2027 · Water the first row, then go to the market. Watch Mabel work the loaf. Wait until seven in the morning and walk back. The watered row is ready. The dry one can wait. Pick once and take another look after a second visit.

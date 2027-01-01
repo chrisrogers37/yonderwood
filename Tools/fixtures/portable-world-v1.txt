@@ -1,0 +1,6 @@
+world 1
+second 60120
+player fixture.home 3
+pail fixture.home.pail.0 / 1
+area fixture.home 2 1 fixture.home.yard.bell/dawn/25200 fixture.home.yard.bell/dawn/111600
+check 2905361677

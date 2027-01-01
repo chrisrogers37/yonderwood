@@ -4,13 +4,21 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## While You’re Away
+## A World That Remembers
 
-**`distant-time-01` · Unreal Engine 5.9 · tested on Apple silicon**
+**`portable-world-state-01` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
 Walk from Etta’s gate to the bridge. Watch the curve of the road and listen for the change from grass to planks. Turn around and head home. You can also go straight inside for supper.
+
+### Take a pail across the road
+
+In an ordinary outing, take the barn pail to the farm well. Draw water, set the pail on the low oak stand beside the well, then take it again. You can still go straight in for supper. Restarting or quitting clears the outing.
+
+The [test journey](Tools/portable-world.md) opens a one-yard record after a second yard has been added. Carry the same full pail across, put it on the second rim and ring the bell. Restore the morning with the pail on the stone, then lift it and head home. Each bell keeps its own count. Only the rehearsal has the crossing and in-memory checkpoint.
+
+The [fixture test](Tools/test_portable_fixture.cpp) checks real object identities, rotated approaches and the exact dawn boundary. The [recovery test](Tools/test_portable_recovery.cpp) corrupts the bytes and checks that the last good copy and live state survive. See the [second-yard recipe](Tools/portable-world.md#stage-a-different-second-yard) for the local contacts and test commands.
 
 ### Come home in the morning
 

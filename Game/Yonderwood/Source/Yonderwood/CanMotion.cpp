@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "PortableRehearsal.h"
 #include "Clay.h"
 #include "Stock.h"
 #include "RigidCarry.h"
@@ -53,7 +54,8 @@ void AWalker::ShowBucketMotion(bool Available)
     for(int I=0;I<2;++I){
         auto* Yard=Parts.FindChecked(StockPart(TEXT("YardPail"),I)).Get();
         const auto Rest=D.Pails.At[I];
-        const V Base=Valley::At(PailSpot(Rest),PailHeight(Rest));
+        const V Base=PortableTrial&&I==0&&Rest.Yard==PailPlacement::Well ?
+            Portable::RestPoint(*this) : Valley::At(PailSpot(Rest),PailHeight(Rest));
         if(!Yard->GetRelativeLocation().Equals(Base,.001))Yard->SetRelativeLocation(Base);
         const bool Parked=Home!=I||Landed;
         if(Yard->IsVisible()!=Parked)Yard->SetVisibility(Parked,true);

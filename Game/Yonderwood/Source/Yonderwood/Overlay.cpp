@@ -58,6 +58,7 @@ TArray<FString> AWalker::OptionsList()const
 }
 void AWalker::WaitUntil(int Hour)
 {
+    if(PortableTrial)return; // Only explicit trial steps may advance this clock.
     Day.Choice=Aim::None;
     Day.SpeechTime=0;
     Day.AdvanceTo(Garden::NextHour(Day.Hour,Hour));
