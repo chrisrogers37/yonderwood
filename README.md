@@ -4,13 +4,17 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## The Sound of a Place
+## Beyond the Bend
 
-**`sound-of-place-04` · Unreal Engine 5.9 · tested on Apple silicon**
+**`beyond-the-bend-01` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
 Walk from Etta’s gate to the bridge. Watch the curve of the road and listen for the change from grass to planks. Turn around and head home. You can also go straight inside for supper.
+
+### Twenty trips between two wells
+
+The [west road rehearsal](Tools/bend.md) checks what happens to a place when you turn away and come back. Run `python3 -B Tools/playtest.py bend_walk` against a matching Mac package. Look for the flowers beside the sign and the trays under the awning. After twenty trips the full pail still sits across the second well. These two test yards appear only in rehearsal.
 
 ### Hearing the mill from the path
 

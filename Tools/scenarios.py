@@ -20,6 +20,7 @@ from landscape_walk import landscape_views
 from medieval_walk import medieval_views
 from footing_walk import footing_walk, installed_footing, footing_jump
 from world_reacts_walk import world_reacts_walk, installed_reacts
+from bend_walk import bend_walk
 from settlement_walk import settlement_walk, settlement_reverse
 from river_walk import readable_river
 from nearby_walk import nearby_walk

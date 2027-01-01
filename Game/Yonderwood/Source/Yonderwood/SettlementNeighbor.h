@@ -13,8 +13,29 @@ inline Places::Place Neighbor(Places::Frame pose)
 }
 
 // The road runs along +Y. The caller rotates the entire frontage and supplies the bell.
+// The window planter and three market trays can arrive separately.
+// The sill, boxes, posts, counter and their footprints remain in place.
 template<class Painter>
-void PaintNeighbor(Painter& p)
+void PaintMarketDetail(Painter& p,int part)
+{
+    if(part==0)
+    {
+        for(int i=0;i<5;++i)
+        {
+            double y=188.+15*i;
+            p.Egg({-215,y,102},{13,12,11},0x668349);
+            p.Egg({-210,y,111.+(i%2)*4},{5,5,6},i%2 ? 0xf4da84 : 0xd64c44);
+        }
+        return;
+    }
+    const int i=part-1;
+    const double y=351.+54*i;
+    for(int j=0;j<5;++j)
+        p.Egg({-271.+10*j,y+(j%2 ? 10 : -10),107},{11,10,11},i==1 ? 0x94ad4a : 0xd17330);
+}
+
+template<class Painter>
+void PaintNeighbor(Painter& p,bool complete=true)
 {
     constexpr unsigned oak=0x503529, wash=0xe4c995, stone=0x817b70, slate=0x40536b;
     constexpr unsigned teal=0x326061, amber=0xffbc58;
@@ -60,12 +81,7 @@ void PaintNeighbor(Painter& p)
     p.Box({-227,218,143},{5,6,80},oak);
     p.Box({-227,218,143},{5,65,6},oak);
     p.Box({-223,218,91},{32,86,13},0x935539);
-    for(int i=0;i<5;++i)
-    {
-        double y=188.+15*i;
-        p.Egg({-215,y,102},{13,12,11},0x668349);
-        p.Egg({-210,y,111.+(i%2)*4},{5,5,6},i%2 ? 0xf4da84 : 0xd64c44);
-    }
+
 
     // Open produce stall. The alternating canvas pitches down towards the lane.
     p.Block({-351,405,111},{304,198,222});
@@ -91,8 +107,8 @@ void PaintNeighbor(Painter& p)
     {
         const double y=351.+54*i;
         p.Box({-251,y,94},{70,51,12},0xbb8450);
-        for(int j=0;j<5;++j)
-            p.Egg({-271.+10*j,y+(j%2 ? 10 : -10),107},{11,10,11},i==1 ? 0x94ad4a : 0xd17330);
     }
+    if(complete)
+        for(int part=0;part<4;++part) PaintMarketDetail(p,part);
 }
 }

@@ -375,12 +375,13 @@ public:
     void UpdateNearVoices(float Dt);
     void RecordNearby(FJsonObject& State) const;
     TSharedPtr<FSettlementTrial> RoadTrial;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     void ResetSettlement();
     void SettlementCommand(const TArray<FString>& Words,double Now);
     void SettlementInput(ERoadEvent Event,double Now);
     bool ClearSettlement(Farm::Point From,Farm::Point To) const;
     void StepSettlement(Farm::Point From,Farm::Point To);
-    void AimSettlement(FVector Head,FVector View,FVector Pointer,bool Click);
+    bool AimSettlement(FVector Head,FVector View,FVector Pointer,bool Click,bool Activate);
     bool PullSettlement();
     void AdvanceSettlement(double Dt);
     void PoseSettlement();
