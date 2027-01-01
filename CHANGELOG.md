@@ -1,5 +1,13 @@
 # Playtest notes
 
+## beyond-the-bend-01 · Beyond the Bend
+
+1 January 2027 · In the optional west road rehearsal, ring the bell by the flowers and leave the full pail at the far well. Turn around by the blue door, sprint back and walk the road again. On the twentieth return the pail is still there. Each bell rings only when you pull it.
+
+Flowers and fruit can appear within a step. Back up a little and they stay in view. Keep walking away and the game releases their mesh sections. The two yards and checkpoint are for testing. The ordinary farm walk and supper are unchanged.
+
+[Run the twenty trips](Tools/bend.md) and compare both approaches.
+
 ## sound-of-place-04 · The Sound of a Place
 
 1 January 2027 · Cross the bridge and stop at the blue wheel sign. Can you pick out the hollow tap between the bird calls? Follow the path until you see the boards catch the water. Listen from the loading doors and again as you leave for the village bend.

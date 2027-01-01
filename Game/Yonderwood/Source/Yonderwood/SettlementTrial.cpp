@@ -1,4 +1,5 @@
 #include "SettlementTrial.h"
+#include "BendTrial.h"
 #include "FixtureBell.h"
 #include "SettlementTiming.h"
 #include "HandContact.h"
@@ -26,7 +27,7 @@ const FName PailTag(TEXT("SettlementPail"));
 
 struct Counts
 {
-    int All=0,Trial=0,Objects=0,Pails=0;
+    int All=0,Trial=0,Objects=0,Pails=0,Fine=0;
     explicit Counts(UWorld* world)
     {
         for(TActorIterator<AActor> it(world);it;++it)
@@ -34,6 +35,7 @@ struct Counts
             {
                 if(!component || !component->IsRegistered())continue;
                 ++All;
+                if(component->ComponentHasTag(TEXT("BendDetail")))++Fine;
                 if(!component->ComponentHasTag(TrialTag))continue;
                 ++Trial;
                 if(component->ComponentHasTag(ObjectTag))++Objects;
@@ -70,7 +72,7 @@ struct Painter
     }
 };
 
-void WaterStand(AWalker& w,const Places::Place& place,const Places::Instance& item)
+void WaterStand(AWalker& w,const Places::Place& place,const Places::Instance& item,Farm::Bend::Window* window)
 {
     Painter p({place.Pose.World(item.At),place.Pose.Heading(item.Yaw)});
     if(item.Type==Places::Kind::Pail)
@@ -80,7 +82,9 @@ void WaterStand(AWalker& w,const Places::Place& place,const Places::Instance& it
         p.Rod({0,0,100},{0,0,101},15,15,0x537986);
         for(double x:{-16.,16.})p.Rod({x,0,95},{x,0,118},1.2,1.2,0x473c31);
         p.Rod({-16,0,118},{16,0,118},2,2,0x643c23);
-        p.Mount(w,true)->ComponentTags.Add(PailTag);
+        auto* pail=p.Mount(w,true);
+        pail->ComponentTags.Add(PailTag);
+        if(window)window->Pail=pail;
         return;
     }
     for(int j=0;j<4;++j)
@@ -91,7 +95,7 @@ void WaterStand(AWalker& w,const Places::Place& place,const Places::Instance& it
                   (i+j)%2?0x94856e:0x796e61,a);
         }
     p.Rod({0,0,43},{0,0,46},28,28,0x405d68);
-    if(item.Type==Places::Kind::GardenWell)
+    if(window || item.Type==Places::Kind::GardenWell)
         p.Box({0,0,68},{78,38,4},0x76472b);
     p.Mount(w,true);
 }
@@ -103,12 +107,7 @@ void Flowers(AWalker& w,Frame pose,int detail)
     for(int i=0;i<detail;++i)
     {
         Painter p(pose);
-        for(int j=0;j<12;++j)
-        {
-            const double x=50.+i*85.+(j%4)*8, y=92.+(j/4)*9, z=18.+(j*7)%16;
-            p.Rod({x,y,-2},{x+4,y,z},1,.5,0x59763f);
-            p.Egg({x+4,y,z},{4,4,3},j%2?0xffbd52:0xe9d5ae);
-        }
+        Farm::Bend::Flowers(p,i);
         p.Mount(w);
     }
 }
@@ -117,11 +116,13 @@ void Flowers(AWalker& w,Frame pose,int detail)
 struct FSettlementTrial
 {
     Farm::Settlement::Trial Walk;
+    TUniquePtr<Farm::Bend::Window> Stream;
     Farm::Settlement::Timing Timer;
     Farm::Nearby::Hit Focus;
     struct Display
     {
         Farm::FixtureBell Rig;
+        std::string Area;
         TWeakObjectPtr<UProceduralMeshComponent> Flag;
     };
     TArray<Display> Displays;
@@ -139,16 +140,17 @@ struct FSettlementTrial
             if(area.Id==Farm::Portable::HomeId)
             {
                 Farm::Settlement::PaintHome(p);
-                Flowers(w,area.Pose,Detail);
+                if(!Stream)Flowers(w,area.Pose,Detail);
             }
-            else Farm::Settlement::PaintNeighbor(p);
+            else Farm::Settlement::PaintNeighbor(p,!Stream);
             p.Mount(w);
             for(const auto& item:area.Objects)
-                if(item.Type!=Farm::Places::Kind::Bell)WaterStand(w,area,item);
+                if(item.Type!=Farm::Places::Kind::Bell)WaterStand(w,area,item,Stream.Get());
         }
         for(const auto& bell:Walk.Street.Bells)
         {
             auto& display=Displays.AddDefaulted_GetRef();
+            display.Area=bell.Area;
             auto& rig=display.Rig;
             const auto pose=bell.Target.Pose;
             rig.Mount(w,pose,bell.Post(),bell.PostSize,bell.Area!=Farm::Portable::HomeId);
@@ -165,6 +167,12 @@ struct FSettlementTrial
     }
 };
 
+void AWalker::EndPlay(const EEndPlayReason::Type reason)
+{
+    if(RoadTrial && RoadTrial->Stream)RoadTrial->Stream->Pool.Clear();
+    Super::EndPlay(reason);
+}
+
 void AWalker::ResetSettlement()
 {
     using namespace RoadView;
@@ -178,9 +186,10 @@ void AWalker::ResetSettlement()
     });
     if(!s.Ok)return;
     if(s.Displays.IsEmpty())s.Mount(*this);
+    if(s.Stream)s.Ok=s.Stream->Reset(s.Walk);
     for(auto& display:s.Displays)
     {
-        display.Rig.Strikes=0;
+        display.Rig.Strikes=display.Rig.Plays=0;
         if(display.Rig.Voice.IsValid())display.Rig.Voice->Stop();
         display.Flag->SetVisibility(false);
     }
@@ -197,12 +206,15 @@ void AWalker::SettlementCommand(const TArray<FString>& words,double now)
     const auto& arg=words[1];
     if(words[0]==TEXT("settlement"))
     {
-        if(RoadTrial || PlaceTrial || NearScene || words.Num()!=4)return;
+        const bool bend=words.Num()==5 && words[4]==TEXT("bend");
+        if(RoadTrial || PlaceTrial || NearScene || (words.Num()!=4 && !bend))return;
         const int count=FCString::Atoi(*words[2]);
         const int detail=FCString::Atoi(*words[3]);
         if(detail!=1 && detail!=4)return;
+        if(bend && (count!=1 || detail!=4))return;
         if(count==0 ? arg!=TEXT("host") : (arg!=TEXT("home-first") && arg!=TEXT("neighbor-first")))return;
         RoadTrial=MakeShared<FSettlementTrial>();
+        if(bend)RoadTrial->Stream=MakeUnique<Farm::Bend::Window>();
         RoadTrial->Order=arg;
         RoadTrial->Count=count;
         RoadTrial->Detail=detail;
@@ -216,8 +228,10 @@ void AWalker::SettlementCommand(const TArray<FString>& words,double now)
         const Counts counts(GetWorld());
         s.Ok &= counts.Objects==s.Walk.Street.Instances && counts.Pails==1 &&
                 counts.Trial==s.ExpectedComponents;
+        if(s.Stream && s.Timer.Running)
+            s.Stream->Record(s.Walk,s.Displays,counts.Pails,counts.Fine,s.Timer.Phases.back().Name);
         s.Timer.Boundary(TCHAR_TO_UTF8(*arg),now,FPlatformMemory::GetStats().UsedPhysical,
-                         counts.All,counts.Trial,counts.Objects,s.Walk.Crossings(),GFrameCounter);
+                         counts.All,counts.Trial+counts.Fine,counts.Objects,s.Walk.Crossings(),GFrameCounter);
     }
     else if(arg==TEXT("dawn"))
     {
@@ -260,18 +274,20 @@ void AWalker::SettlementInput(ERoadEvent event,double now)
     }
 }
 
-void AWalker::AimSettlement(FVector head,FVector view,FVector pointer,bool click)
+bool AWalker::AimSettlement(FVector head,FVector view,FVector pointer,bool click,bool activate)
 {
     using namespace RoadView;
     auto& s=*RoadTrial;
     s.Focus={};
-    if(!s.Ok || Day.Jump>0 || Day.Inspect>0)return;
+    if(!s.Ok || Day.Jump>0 || Day.Inspect>0)return false;
+    if(s.Stream && s.Stream->Handle(s.Walk,head,click?pointer:view,activate,Day.Moving))return true;
     const auto& q=s.Walk.Street.Queries;
     s.Focus=q.Pick({Read(head),Read(view),Read(pointer),click});
-    if(!s.Focus)return;
+    if(!s.Focus)return false;
     Day.Looking=Aim::Bell;
     Day.Target=World(s.Focus.Spot);
     Day.NearBellBlocked=!q.Ready(s.Focus,Day.Yard);
+    return false;
 }
 
 bool AWalker::PullSettlement()
@@ -301,7 +317,9 @@ void AWalker::AdvanceSettlement(double dt)
         const auto area=s.Walk.State().Areas.find(bell.Area);
         const bool raised=area!=s.Walk.State().Areas.end() && area->second.Rings%2!=0;
         if(display.Flag->IsVisible()!=raised)display.Flag->SetVisibility(raised);
-        if(strike==bell.Id && rig.Voice.IsValid())PlayNearStrike(rig.Voice.Get());
+        if(strike==bell.Id && rig.Voice.IsValid() && PlayNearStrike(rig.Voice.Get()))++rig.Plays;
+        if(s.Stream && rig.Voice.IsValid() && rig.Voice->IsPlaying() &&
+           (bells.Age(bell.Id)>=2.8 || Prefs.Volume<=0))rig.Voice->Stop();
     }
 }
 
@@ -309,6 +327,8 @@ void AWalker::PoseSettlement()
 {
     using namespace Farm;
     auto& s=*RoadTrial;
+    if(s.Stream && s.Ok)
+        s.Ok=s.Stream->Present<RoadView::Painter>(*this,s.Walk,Menu>=0 || Sketch || Day.PackOpen || Day.KitchenOpen);
     for(int i=0;i<s.Displays.Num();++i)
     {
         const auto& id=s.Walk.Street.Bells[i].Id;
@@ -406,7 +426,8 @@ void AWalker::RecordSettlement(FJsonObject& state)const
     trial->SetBoolField(TEXT("full"),world.Bucket.Full);
     trial->SetNumberField(TEXT("copies"),counts.Pails);
     trial->SetNumberField(TEXT("instances"),counts.Objects);
-    trial->SetNumberField(TEXT("components"),counts.Trial);
+    trial->SetNumberField(TEXT("components"),counts.Trial+counts.Fine);
+    if(s.Stream)s.Stream->Write(*trial,s.Walk,s.Displays,counts.Pails,counts.Fine);
     trial->SetBoolField(TEXT("saved"),s.Walk.HasSave());
     auto areas=MakeShared<FJsonObject>();
     for(const auto& entry:world.Areas)

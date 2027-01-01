@@ -695,7 +695,7 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     D.NearBell=NearScene.IsValid() || RoadTrial.IsValid();
     D.NearBellBlocked=false;
     if(RoadTrial){
-        AimSettlement(Head,View,HasPointer?Pointer:FVector::ZeroVector,PointerAction);
+        if(AimSettlement(Head,View,HasPointer?Pointer:FVector::ZeroVector,PointerAction,Press||H->Click))return;
     }else if(NearScene){
         AimNearby(Head,View,HasPointer?Pointer:FVector::ZeroVector,PointerAction);
     }else if(D.Inside)

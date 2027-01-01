@@ -120,6 +120,18 @@ public:
         return Journey.AdvanceTo({false,false,!Gesture.empty()},second);
     }
 
+    // The road rehearsal owns one full pail. The portable ledger remains
+    // authoritative even when the supporting place has no detail resident.
+    bool UsePail(bool moving)
+    {
+        if(!Settled() || !Journey.Expanded()) return false;
+        PailPlacement pails;
+        pails.Full[0]=State().Bucket.Full;
+        const bool held=State().Bucket.Rest.empty();
+        if(held && !pails.RestAtWell(0)) return false;
+        return Journey.Observe({moving,false,false},held?-1:0,pails);
+    }
+
     bool Save(bool moving)
     {
         if (!Settled() || !Journey.Record({moving,false,false})) return false;
