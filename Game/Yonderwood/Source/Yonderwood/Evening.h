@@ -21,6 +21,7 @@
 #include "GardenMeshes.h"
 #include "GardenSelection.h"
 #include "LivingCanopy.h"
+#include <string_view>
 #include "Evening.generated.h"
 
 class FJsonObject;
@@ -87,6 +88,7 @@ class AWalker : public APawn
     GENERATED_BODY()
 public:
     AWalker();
+    std::string_view ClimatePlace() const;
     virtual void BeginPlay() override;
     virtual void Tick(float Delta) override;
     void Play(float Dt,AHands* Hands);

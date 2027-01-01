@@ -15,7 +15,7 @@ from build import ROOT, ENV, version, inputs
 from install import fingerprint, Releases, recovery_trial
 from probe import CODES, check
 
-CASES = ('bend_walk','place_sound_walk','place_sound_mix','place_sound_controls','village_kit','readable_river','canopy_walk','menu_walk','settlement_walk','settlement_reverse','portable_walk','distant_walk','nearby_walk','place_walk','world_reacts_walk','footing_walk','footing_jump_60','footing_jump_120','weight_walk','weight_walk_60','weight_walk_120','resident_walk','free_hand_walk','offer_walk','placement_walk','contact_walk','village_motion','village_views','homestead_motion','homestead_walk','homestead_details','homestead_views','weather_views','weather_motion','medieval_views','landscape_views','road_walk','travel_pace','pasture_stay','pasture_controls','hands_stress','spoon_angles','living_kitchen','kitchen_choices','living_garden','garden_return','garden_binding_walk','chamomile','herb_details','market_life','wild_banks','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','borrowed_jar','potter_visit','jar_choices','preserves','jam_clock','berry_trail','seeds','seeds_lunch','shared_supper','candlelight','arms','lunch','picnic','lunch_clock','care','woodland','supplies','pasture','garden_clock','garden','garden_field','supper','homefront','pointer','first','bridge','lake','west','sheep','mixed','reverse','interruptions',
+CASES = ('climate_walk','bend_walk','place_sound_walk','place_sound_mix','place_sound_controls','village_kit','readable_river','canopy_walk','menu_walk','settlement_walk','settlement_reverse','portable_walk','distant_walk','nearby_walk','place_walk','world_reacts_walk','footing_walk','footing_jump_60','footing_jump_120','weight_walk','weight_walk_60','weight_walk_120','resident_walk','free_hand_walk','offer_walk','placement_walk','contact_walk','village_motion','village_views','homestead_motion','homestead_walk','homestead_details','homestead_views','weather_views','weather_motion','medieval_views','landscape_views','road_walk','travel_pace','pasture_stay','pasture_controls','hands_stress','spoon_angles','living_kitchen','kitchen_choices','living_garden','garden_return','garden_binding_walk','chamomile','herb_details','market_life','wild_banks','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','borrowed_jar','potter_visit','jar_choices','preserves','jam_clock','berry_trail','seeds','seeds_lunch','shared_supper','candlelight','arms','lunch','picnic','lunch_clock','care','woodland','supplies','pasture','garden_clock','garden','garden_field','supper','homefront','pointer','first','bridge','lake','west','sheep','mixed','reverse','interruptions',
          'movement','outskirts','options','quiet','keys','navigation','market_time','performance','window')
 ISSUES = [
     'The test yards and west road extension appear only in rehearsals. Distant definitions have no rendered town. Normal play has no extra settlement or save.',
@@ -71,7 +71,9 @@ def candidate():
 
 def harness_id():
     return hashlib.sha256(b''.join((ROOT/'Tools'/f).read_bytes() for f in
-        ('place_sound_walk.py','place_sound_levels.py','test_place_sound_walk.py',
+        ('climate_walk.py','test_climate_walk.py','climate_proof.py','test_climate_proof.py',
+         'test_climate_catalog.cpp','test_climate_import.cpp',
+         'place_sound_walk.py','place_sound_levels.py','test_place_sound_walk.py',
          'test_place_emitters.cpp','test_sound_screen.cpp','test_wheel_sound.cpp','test_place_voices.cpp',
          'test_mill_sound_site.cpp','village_walk.py','test_village_walk.py','test_village_kit.cpp','test_village_plans.cpp',
          'test_village_contacts.cpp','test_village_foundation.cpp',
@@ -92,7 +94,7 @@ def harness_id():
 def check_rules(log):
     rules={}
     with tempfile.TemporaryDirectory(prefix='yw-rules-') as tmp:
-        for name in ('place_emitters','sound_screen','wheel_sound','place_voices','mill_sound_site',
+        for name in ('climate_catalog','climate_import','place_emitters','sound_screen','wheel_sound','place_voices','mill_sound_site',
                      'village_kit','village_plans','village_contacts','village_foundation',
                      'river_site','river_passage','river_landing','river_banks','river_routes',
                      'canopy','canopy_species','canopy_placement','canopy_distance','canopy_crown',
@@ -103,9 +105,11 @@ def check_rules(log):
             source=ROOT/'Tools'/('test_'+name+'.cpp')
             exe=Path(tmp)/name
             print('Checking',source.name,file=log,flush=True)
-            sp.run(['xcrun','clang++','-std=c++20','-Wall','-Wextra','-Werror',source,'-o',exe],
+            extra = [build.PROJECT/'Source/Yonderwood/ClimateImport.cpp'] if name=='climate_import' else []
+            sp.run(['xcrun','clang++','-std=c++20','-Wall','-Wextra','-Werror',source,*extra,'-o',exe],
                    cwd=ROOT,env=ENV,stdout=log,stderr=sp.STDOUT,check=True,timeout=60)
-            sp.run([exe],cwd=tmp,env=ENV,stdout=log,stderr=sp.STDOUT,check=True,timeout=15)
+            data = [build.PROJECT/'Content/Tuning/climates.json'] if name=='climate_import' else []
+            sp.run([exe,*data],cwd=tmp,env=ENV,stdout=log,stderr=sp.STDOUT,check=True,timeout=15)
             rules[name]='pass'
     return rules
 
@@ -175,6 +179,8 @@ def measurements(report,runs):
     report['footing_jump']=[runs['footing_jump_'+str(fps)]['footing_jump'] for fps in (60,120)]
     report['weight']={name:run['weight'] for name,run in runs.items() if name.startswith('weight_walk')}
     verify_rates(report['weight'])
+    from climate_walk import PLACES
+    report['climate']={label:state(runs['climate_walk'],label)['climate'] for label in PLACES}
     report['hand_contacts']={label:{k:sample[k] for k in ('right_grip','left_grip','right_curl','finger_gap',
         'spoon_error','spoon_length','spoon_depth','wrist_bend','wrist_drop','hand_back',
         'can_dip','can_rim','hand_age','contact','stem_error',
@@ -286,7 +292,7 @@ def measurements(report,runs):
 def verify(folder,evidence,info,stamp,resume):
     from playtest import test
     import scenarios
-    report=dict(milestone='Beyond the Bend, The Sound of a Place, The Village Builder’s Kit, A River You Can Read, The Living Canopy, Stable Interaction IDs, Garden Component Lifetimes, One Clock for Cooking, One Menu, One Definition, Unreal Build Boundaries, The Second Settlement, A World That Remembers, While You’re Away, What’s Nearby, A Place of Its Own, People Who Notice, A World That Reacts, The Ground Beneath Us, A World With Weight, A Free Hand, A Prompt You Can Trust, A Human Touch, Setting Down, The Living Village, The Living Homestead, The Joined Homestead, Light, Water & Weather, A Medieval World, The Living Landscape, The road to Claera’s farm, The Living Pasture, A Farmer’s Hands, The Living Kitchen, The Living Garden, chamomile and the satchel, a living Glenoran, discoveries on the road and farm, cottage discoveries, market to the river, Fergus at the mill, the borrowed jar, woodland preserves, a second morning at home, shared supper, first-person arms, packed lunch, sheep care, woodland walk, working garden and cottage supper',build_id=version(),scenario='farm',
+    report=dict(milestone='A Climate for Each Region, Beyond the Bend, The Sound of a Place, The Village Builder’s Kit, A River You Can Read, The Living Canopy, Stable Interaction IDs, Garden Component Lifetimes, One Clock for Cooking, One Menu, One Definition, Unreal Build Boundaries, The Second Settlement, A World That Remembers, While You’re Away, What’s Nearby, A Place of Its Own, People Who Notice, A World That Reacts, The Ground Beneath Us, A World With Weight, A Free Hand, A Prompt You Can Trust, A Human Touch, Setting Down, The Living Village, The Living Homestead, The Joined Homestead, Light, Water & Weather, A Medieval World, The Living Landscape, The road to Claera’s farm, The Living Pasture, A Farmer’s Hands, The Living Kitchen, The Living Garden, chamomile and the satchel, a living Glenoran, discoveries on the road and farm, cottage discoveries, market to the river, Fergus at the mill, the borrowed jar, woodland preserves, a second morning at home, shared supper, first-person arms, packed lunch, sheep care, woodland walk, working garden and cottage supper',build_id=version(),scenario='farm',
         revision=info['revision'],harness=harness_id(),host=host(),seed=scenarios.DATA['seed'],
         settings=scenarios.DATA,artifact=dict(package_path=str(folder),**stamp),
         timings_seconds=dict(build=info['seconds']),checks=[],result='not_run',rollback_checked=False,
@@ -311,6 +317,8 @@ def verify(folder,evidence,info,stamp,resume):
     save(path,report)
     with (evidence/'runner.log').open('w') as log:
         report['rules']=check_rules(log)
+        sp.run([sys.executable,'-B','-m','unittest','discover','-s','Tools','-p','test_climate*.py'],
+               cwd=ROOT,stdout=log,stderr=sp.STDOUT,check=True,timeout=45)
         sp.run([sys.executable,'-B','-m','unittest','discover','-s','Tools','-p','test_bend*.py'],
                cwd=ROOT,stdout=log,stderr=sp.STDOUT,check=True,timeout=45)
         sp.run([sys.executable,'-B',ROOT/'Tools/test_place_sound_walk.py'],stdout=log,stderr=sp.STDOUT,check=True,timeout=45)

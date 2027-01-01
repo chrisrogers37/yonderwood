@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "ClimateObservation.h"
 #include "PortableRehearsal.h"
 #include "PlaceRehearsal.h"
 #include "LoftWindow.h"
@@ -46,6 +47,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     auto State=MakeShared<FJsonObject>();
     if(!TestDir.IsEmpty())Farm::Portable::Describe(*this,*State);
     State->SetStringField(TEXT("build"),Version);
+    if(!TestDir.IsEmpty())Farm::Climate::Observe(*State,ClimatePlace());
     Farm::Places::RecordTrial(*this,*State);
     State->SetBoolField(TEXT("marigold_packed"),Day.Contents().Find(Farm::Pocket::Marigold)>=0);
     State->SetBoolField(TEXT("yarrow_packed"),Day.Contents().Find(Farm::Pocket::Yarrow)>=0);

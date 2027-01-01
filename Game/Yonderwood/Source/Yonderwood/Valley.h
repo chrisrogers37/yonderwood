@@ -44,6 +44,7 @@ struct Valley
     static double Bed(Point P);
     static Footing::Support Ground(Footing::XY P);
     static double Height(Point P);
+    static const char* PlaceId(Point P);
     static bool Indoors(Point P);
     static bool IsBridge(Point P);
     static double Deck(Point P);

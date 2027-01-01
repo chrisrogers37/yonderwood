@@ -93,6 +93,12 @@ double RiverWalk(Point P,double Hill)
 }
 }
 
+const char* Valley::PlaceId(Point P)
+{
+    // Follow the existing village terrace. Both valley places share one forecast.
+    return VillageEdge(P)<=0. ? "valley.glenoran" : "valley.farm";
+}
+
 void Valley::Read(const FJsonObject& D)
 {
     const auto PointAt=[&](const TCHAR* Key){return ReadPoint(D.GetArrayField(Key));};

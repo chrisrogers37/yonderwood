@@ -173,6 +173,12 @@ void AWalker::EndPlay(const EEndPlayReason::Type reason)
     Super::EndPlay(reason);
 }
 
+std::string_view AWalker::ClimatePlace() const
+{
+    if(RoadTrial)return RoadTrial->Walk.State().Visitor.Place;
+    return Farm::Valley::PlaceId(Farm::XY(Position));
+}
+
 void AWalker::ResetSettlement()
 {
     using namespace RoadView;
