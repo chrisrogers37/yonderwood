@@ -12,6 +12,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Engine/World.h"
 #include "Engine/GameViewportClient.h"
+#include "Dom/JsonObject.h"
 #include "InputKeyEventArgs.h"
 #include "Serialization/JsonSerializer.h"
 #include "Misc/FileHelper.h"

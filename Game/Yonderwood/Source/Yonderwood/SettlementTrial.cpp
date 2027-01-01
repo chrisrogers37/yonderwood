@@ -3,6 +3,8 @@
 #include "SettlementTiming.h"
 #include "HandContact.h"
 #include "Camera/CameraComponent.h"
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
 #include "Engine/World.h"
 #include "CoreGlobals.h"
 #include "EngineUtils.h"

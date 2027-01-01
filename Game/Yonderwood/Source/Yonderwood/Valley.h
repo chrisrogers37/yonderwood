@@ -2,7 +2,8 @@
 #include "CoreMinimal.h"
 #include "NearbyIndex.h"
 #include "Footing.h"
-#include "Dom/JsonObject.h"
+
+class FJsonObject;
 
 namespace Farm
 {
@@ -19,10 +20,6 @@ inline double Wave(double X,double Y)
 }
 inline Point XY(FVector A){return {A.X,A.Y};}
 inline Point Pixel(double U,double V){return Point((512-V)*15.625,(U-768)*15.625);}
-inline Point ReadPoint(const TArray<TSharedPtr<FJsonValue>>& A)
-{
-    return {A[0]->AsNumber(),A[1]->AsNumber()};
-}
 
 struct Valley
 {

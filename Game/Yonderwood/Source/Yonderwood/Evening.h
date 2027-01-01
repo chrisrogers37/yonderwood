@@ -1,16 +1,30 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "InputCoreTypes.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/HUD.h"
 #include "Life.h"
+#include "Valley.h"
+#include "Garden.h"
+#include "FarmObjects.h"
+#include "PassingVisit.h"
 #include "Arms.h"
 #include "BakerBehavior.h"
 #include "ResidentWork.h"
 #include "ResidentVisit.h"
 #include "SoftCarry.h"
+#include "BlanketFold.h"
+#include "CarryResponse.h"
+#include "Footing.h"
 #include "Evening.generated.h"
+
+class FJsonObject;
+class UMaterialInterface;
+class UProceduralMeshComponent;
+class USceneComponent;
+struct FInputKeyEventArgs;
 struct FPortableTrial;
 struct FPlaceTrial;
 struct FNearbyTrial;
@@ -123,7 +137,6 @@ public:
     void Village();
     void Riverside();
     void ShowRiver();
-    void Wayfinding();
     double RiverLevel=0;
     void Watermill();
     void PrepareMillWheel();

@@ -4,6 +4,7 @@
 #include "PlaceBehavior.h"
 #include "PlaceExamples.h"
 #include "PlaceRegistry.h"
+#include "Dom/JsonObject.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/Crc.h"
 

@@ -3,6 +3,7 @@
 #include "FixtureBell.h"
 #include "Clay.h"
 #include "Components/AudioComponent.h"
+#include "Dom/JsonObject.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include <limits>
 

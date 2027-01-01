@@ -1,7 +1,9 @@
 #pragma once
-#include "Dom/JsonObject.h"
+#include "CoreMinimal.h"
+#include "InputCoreTypes.h"
 #include "Valley.h"
 #include "Footfall.h"
+#include "Footing.h"
 #include "Garden.h"
 #include "GardenDawn.h"
 #include "DawnSchedule.h"
@@ -22,10 +24,15 @@
 #include "Errand.h"
 #include "MillVisit.h"
 #include "CottageObjects.h"
+#include "FarmObjects.h"
+#include "ObjectOffer.h"
 #include "PailOffer.h"
 #include "RoadObjects.h"
 #include "PassingVisit.h"
 #include "Satchel.h"
+
+class FJsonObject;
+
 namespace Farm
 {
 inline bool IsCottageObject(Aim Item)

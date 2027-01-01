@@ -1,5 +1,13 @@
 # Playtest notes
 
+## build-boundaries-02 · Unreal Build Boundaries
+
+1 January 2027 · From the well in Glenoran, follow the wooden signs to the river. Restart the evening and walk it again. The signs, ground heights and both 44 cm obstacles matched the previous build exactly. Supper and the outdoor walk stay optional.
+
+The sign builder now works without the player header. Five dependencies moved behind the module’s public interface. Editing the player header no longer recompiles the sign builder. See the [scenery guide](Tools/scenery-builders.md) for the pattern and checks.
+
+All 97 Mac checks passed, including a fresh launch from the installed shortcut. The separate recovery test passed too. The game and editor also compiled with unity builds and precompiled headers disabled. Occasional stutters remain. Windows and physical controls still need a playtest.
+
 ## second-settlement-01 · The Second Settlement
 
 1 January 2027 · In a test outing, follow the stones along the west road. Ring the bell by the pail, then walk through to the blue door and ring the bell at the fruit stall. Turn back at the boundary. Each yard keeps its own red marker, even when you revisit the same morning.
