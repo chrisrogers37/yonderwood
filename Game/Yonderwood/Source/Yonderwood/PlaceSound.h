@@ -51,9 +51,11 @@ struct Playback
         return step;
     }
 
-    void Update(Places::Vec ear, double shoreline, double dt, double volume, bool talking)
+    void Update(Places::Vec ear, double shoreline, double dt, double volume, bool talking, double transmission = 1.)
     {
-        const auto heard = Site.Listen(ear, shoreline);
+        auto heard = Site.Listen(ear, shoreline);
+        for (std::size_t i = 0; i < heard.Count; ++i)
+            heard.Signals[i].Gain *= transmission;
         Candidates = heard.Candidates;
         Mix.Update(heard, dt, volume, talking);
     }

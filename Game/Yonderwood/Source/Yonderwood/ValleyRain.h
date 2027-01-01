@@ -31,17 +31,18 @@ inline double Fraction(double Value)
     return Value-std::floor(Value);
 }
 
+constexpr double TrailSeconds=.04;
+
 template<class CoverTest,class EmitSlot>
 void Visit(double EyeX,double EyeY,double EyeZ,double Seconds,const ValleyAir::Frame& Air,
-           double Precipitation,CoverTest&& Covered,EmitSlot&& Emit)
+           double PriorTravel,double Precipitation,CoverTest&& Covered,EmitSlot&& Emit)
 {
     const double Weight=std::clamp(Precipitation,0.,1.);
     const double Drift=2.2*Air.Travel;
     // Derive the streak angle from the recent path, even after a pause
     // or wait. This needs no previous frame or duplicate breeze equation.
-    constexpr double TrailSeconds=.04;
     const double Speed=Weight>0. ?
-        (Drift-2.2*ValleyAir::Sample(Seconds-TrailSeconds).Travel)/TrailSeconds : 0.;
+        (Drift-2.2*PriorTravel)/TrailSeconds : 0.;
     for(int I=0;I<Count;++I){
         const bool Veil=I>=NearCount;
         Streak S{};

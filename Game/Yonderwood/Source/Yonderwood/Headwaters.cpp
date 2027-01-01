@@ -148,7 +148,7 @@ void AWalker::Headwaters(FRandomStream& G)
 void AWalker::ShowHeadwaters()
 {
     const double T=Day.Time;
-    const auto Air=Farm::ValleyAir::Sample(T);
+    const auto& Air=Storm.Air;
     Pool->SetScalarParameterValue(TEXT("Seconds"),.55*T+.018*Air.Travel);
     Flow->SetVectorParameterValue(TEXT("Breeze"),Color(1.8*Air.Sway,1.2*Air.Cross,2.1*FMath::Sin(T*1.8),0));
     for(int I=0;I<UE_ARRAY_COUNT(LakeBands);++I){

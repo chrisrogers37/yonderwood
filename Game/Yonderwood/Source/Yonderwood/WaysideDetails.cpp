@@ -98,7 +98,7 @@ void MarketLine(AWalker& Walker,Clay& Work,FRandomStream& G)
         const Color DyeLot=Dye(Dyes[I%5],.89f+.09f*(I%3));
         const Color Faded=FMath::Lerp(DyeLot,Braid,.09f);
         auto At=[&](double U,double F){
-            return Across*(W*U+F*2)-Up*(H*F)+Normal*(F*9+2*FMath::Sin(5*U+F+I));
+            return Across*(W*U+F*2)-Up*(H*F)+Normal*(F*(9+2*FMath::Sin(5*U+F+I)));
         };
         for(int S=0;S<6;++S){
             double U=-1.+S/3.,J=U+1./3.;

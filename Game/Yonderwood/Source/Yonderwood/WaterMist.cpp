@@ -131,7 +131,7 @@ void AWalker::ShowWaterMist()
     using namespace WatersideAir;
     const V Viewer=Eye->GetComponentLocation();
     const bool Inside=Valley::Indoors(XY(Viewer));
-    const auto Air=ValleyAir::Sample(Day.Time);
+    const auto& Air=Storm.Air;
     double H=Prefs.Preview<0?FMath::Fmod(Day.Hour,24.):Prefs.Preview;
     double Light=Ease(4.4,7.5,H)*(1.-Ease(17.,20.3,H));
     double Cool=1.-Ease(7.,10.,H)+Ease(16.,18.7,H);

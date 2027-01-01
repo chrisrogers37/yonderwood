@@ -468,6 +468,7 @@ void AWalker::SetupAudio()
     };
     CottageVoice=MakeVoice();
     HomesteadVoice=MakeVoice();
+    RainVoice=MakeVoice();
     PreparePlaceAudio();
     for(std::size_t i=0;i<Farm::PlaceAudio::MaxVoices;++i)
         PlaceComponents.Add(MakeVoice());
@@ -518,6 +519,18 @@ bool AWalker::PlayNearStrike(UAudioComponent* Voice)
     PlaySamples(Voice,Audio,Prefs.Volume);
     return Voice->IsPlaying();
 }
+Farm::WindowWind::Mix AWalker::UpdateWeatherSound(bool Paused)
+{
+    // Reuse the one wind bed. Listen at this opening even after using another pair.
+    const auto& Loft=LoftWindow::Windows[0];
+    const auto* Panel=Parts.FindChecked(LoftWindow::Leaf(0,-1)).Get();
+    const double Aperture=FRotator::NormalizeAxis(Loft.Yaw-Panel->GetRelativeRotation().Yaw)/90.;
+    const double EarDistance=FVector::Distance(Eye->GetComponentLocation(),Loft.Center);
+    UpdateRainSound(Paused,Aperture,EarDistance);
+    return Farm::WindowWind::Levels(Storm.Breeze.Gust,
+        Aperture,EarDistance,Day.Inside,Position.Z>=340.);
+}
+
 void AWalker::UpdateAudio(float Dt)
 {
     if(NearScene)UpdateNearVoices(Dt);
@@ -577,12 +590,7 @@ void AWalker::UpdateAudio(float Dt)
             *Farm::Ease(1940,690,FMath::Abs(Position.Y+346));
         Birds=Forest*Daylight;
     }
-    // Reuse the one wind bed. Listen at this opening even after using another pair.
-    const auto& Loft=LoftWindow::Windows[0];
-    const auto* Panel=Parts.FindChecked(LoftWindow::Leaf(0,-1)).Get();
-    const double Aperture=FRotator::NormalizeAxis(Loft.Yaw-Panel->GetRelativeRotation().Yaw)/90.;
-    const auto Opening=Farm::WindowWind::Levels(Farm::BreezeResponse::Read(Farm::ValleyAir::Sample(Day.Time)).Gust,
-        Aperture,FVector::Distance(Eye->GetComponentLocation(),Loft.Center),Day.Inside,Position.Z>=340.);
+    const auto Opening=UpdateWeatherSound(Dt<=0);
     if(LocalSound)UpdatePlaceAudio(Dt,Day.Inside?0.:RiverGain(Farm::XY(Position)),Samples[RiverLayer]);
     double Levels[]={Opening.Wind,H>5&&H<20?Opening.DayBirds:0.,
                      Outside*FMath::Max(1-Farm::Ease(60,980,Dist),Farm::Ease(0,.32,Day.Pour)*Farm::Ease(0,.33,1.2-Day.Pour)),

@@ -126,7 +126,7 @@ static void Shelter(const Climate::Catalog& catalog)
         for(int frame=0;frame<60;++frame){
             const double time=frame/30.;
             int nearCount=0, farCount=0;
-            ValleyRain::Visit(eye.X,eye.Y,eye.Z,time,ValleyAir::Sample(time),env.Precipitation,
+            ValleyRain::Visit(eye.X,eye.Y,eye.Z,time,ValleyAir::Sample(time),ValleyAir::Sample(time-ValleyRain::TrailSeconds).Travel,env.Precipitation,
                 [&](double x,double y,double z,double r){
                     assert(std::hypot(x-eye.X,y-eye.Y)+r<=ValleyRain::FieldReach);
                     const bool hit=roofs.Covered(x,y,z,r);

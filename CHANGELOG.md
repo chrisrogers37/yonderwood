@@ -1,5 +1,11 @@
 # Playtest notes
 
+## weather-response-03 · One Storm, Many Surfaces
+
+1 January 2027 · Listen to rain on the road, then climb to the loft. As you draw the shutters together, the hiss from outside fades and the lower patter on the roof carries on. Open them again and watch the curtain lift.
+
+The same breeze moves the treetops, cloth and water. Small rings drift across the lake and the stream while the current and mill wheel keep their own pace. Shelter changes what you see and hear without changing the water level, crossings or farm work.
+
 ## valley-weather-03 · Weather Over the Valley
 
 1 January 2027 · Watch the ridge cloud over from the farm. Back under the barn roof and look across the yard. The rain keeps falling beyond the eaves. In mist, the far hills fade first and the lane stays in view.

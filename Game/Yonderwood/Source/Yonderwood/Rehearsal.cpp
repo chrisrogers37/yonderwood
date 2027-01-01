@@ -616,7 +616,8 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
             State->SetNumberField(TEXT("visible_pails"),int(Body->IsVisible())+int(Yard->IsVisible()));
         }
     }
-    State->SetNumberField(TEXT("gust"),Farm::ValleyAir::Sample(Day.Time).Gust);
+    ObserveStorm(*State);
+    State->SetNumberField(TEXT("gust"),Storm.Breeze.Gust);
     State->SetNumberField(TEXT("shutter_starts"),Day.ShutterStarts);
     State->SetStringField(TEXT("shutter_hint"),Day.ShutterHint);
     if(Sounds.Num()>=2){

@@ -229,6 +229,9 @@ void AWalker::SettlementCommand(const TArray<FString>& words,double now)
         RefreshForecast();
         Weather();
         ShowRain();
+        // Reconcile just the weather bed. A zero-duration UpdateAudio would
+        // pause the other sources and a full tick would advance them twice.
+        UpdateWeatherSound(Sketch || Menu>=0 || Day.PackOpen || Day.KitchenOpen);
     };
     const auto& arg=words[1];
     if(words[0]==TEXT("settlement"))

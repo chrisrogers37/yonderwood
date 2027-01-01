@@ -70,7 +70,8 @@ void AWalker::ShowRain()
 {
     using namespace ValleyWeather;
     const auto Observer=Eye->GetComponentLocation();
-    const double Amount=ValleyConditions.Precipitation;
+    const double Amount=Storm.Rain;
+    ShowStormRipples(Storm.Breeze,Amount);
     if(Amount<=0.){
         if(RainMesh->IsVisible())RainMesh->SetVisibility(false);
         RainNear=RainFar=RainClipped=0;
@@ -87,9 +88,9 @@ void AWalker::ShowRain()
     RainNear=RainFar=RainClipped=0;
     RainTint->SetVectorParameterValue(TEXT("TintColorAndOpacity"),
         FMath::Lerp(Dye(0x879bbb,1.3f),Dye(0xdceeff,2.65f),RainLight));
-    const auto Air=ValleyAir::Sample(Day.Time);
+    const double Prior=Storm.History.At(Day.Time-ValleyRain::TrailSeconds).Travel;
     const auto Roofs=RainShelter::Nearby(Observer.X,Observer.Y,ValleyRain::FieldReach);
-    ValleyRain::Visit(Observer.X,Observer.Y,Observer.Z,Day.Time,Air,Amount,
+    ValleyRain::Visit(Observer.X,Observer.Y,Observer.Z,Day.Time,Storm.Air,Prior,Amount,
         [&](double X,double Y,double Z,double Radius){
             const bool BlockedByRoof=Roofs.Covered(X,Y,Z,Radius);
             RainClipped+=BlockedByRoof;
