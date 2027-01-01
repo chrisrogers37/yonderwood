@@ -224,7 +224,7 @@ void AWalker::BendToLake()
     const V Target=V(P,PondZ-DipDepth)-Facing.RotateVector(DipOffset);
     // During release the player can already be looking back up the bank.
     const V Low=Position+(Target-Position).GetClampedToMaxSize2D(125.);
-    const double Bob=Day.Moving?FMath::Sin(Day.Travel*.065)*1.28:0.;
+    const double Bob=Day.Feet.ViewZ-Day.Feet.Z+Day.StepsTaken.Eye(Day.Feet);
     const double Bend=Ease(0.,1.,Day.CanDip);
     Eye->SetWorldLocationAndRotation(FMath::Lerp(Position+V(0,0,Day.Stance+Bob),Low,Bend),
         FRotator(FMath::Lerp(Tilt,DipPitch,Bend),Heading,0));

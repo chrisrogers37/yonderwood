@@ -226,7 +226,7 @@ void AWalker::PoseSheep(float Dt)
     Covering->SetRelativeLocation({0.,0.,Drape*8.});
     Covering->SetRelativeScale3D({1.-.12*Drape,1.-.23*Drape,1.});
     Piece(TEXT("CarryHay"))->SetVisibility(Ewe.Holding==Supply::Hay&&D.Touch<=0);
-    const double Hand=D.Moving?FMath::Sin(D.Travel*.058)*.9:0;
+    const double Hand=D.StepsTaken.Carry(D.Feet);
     Piece(TEXT("CarryHay"))->SetRelativeLocationAndRotation({49,21,-17.5+Hand},FRotator(-26,18,0));
     auto* Wool=CastChecked<UProceduralMeshComponent>(Piece(TEXT("CarryWool")));
     const bool Holding=Lowering||(Ewe.Holding==Supply::Blanket&&D.Touch<.47&&D.Inspect<=0);
@@ -238,7 +238,7 @@ void AWalker::PoseSheep(float Dt)
     if(!Holding&&!Parked){
         if(Ewe.Holding!=Supply::Blanket)FoldMotion={};
     }else{
-        const bool Changed=SoftCarry::AdvanceFold(FoldMotion,Active,Revealed,FoldTouch,D.Travel,D.Moving);
+        const bool Changed=SoftCarry::AdvanceFold(FoldMotion,Active,Revealed,FoldTouch,D.Travel,D.Moving&&!D.Feet.Airborne);
         const double Draw=FoldMotion.Draw,Sway=FoldMotion.Sway;
         const FVector Rest(53.,.6*Sway,-16.+.56*FoldMotion.Bob);
         const FQuat Facing=FRotator(-2.,2.+90.*D.WoolSide,2.*Sway).Quaternion();

@@ -1,6 +1,7 @@
 #pragma once
 #include "Dom/JsonObject.h"
 #include "Valley.h"
+#include "Footfall.h"
 #include "Garden.h"
 #include "HandAction.h"
 #include "Care.h"
@@ -57,6 +58,17 @@ struct Life
     TSet<int> ClosedShutters;
     LoftMotion Loft;
     HomesteadSound Foley;
+    Footing::State Feet;
+    Footfall StepsTaken;
+    void SetFooting(Point P,bool LoftFloor=false)
+    {
+        const Footing::XY At{P.X,P.Y};
+        Feet=Footing::Spawn(At,LoftFloor?Footing::Support{344.,-1,1}:Valley::Ground(At));
+        Feet.Time=Time;
+        StepsTaken={};
+        Jump=VZ=Travel=0.;
+        Foley.StepEnd=0.;
+    }
     double ShutterStart=-10.;
     int ShutterIndex=-1;
     BucketMotion Bucket;

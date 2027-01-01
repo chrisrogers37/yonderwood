@@ -13,6 +13,7 @@ from hand_walks import hands_stress
 from spoon_walk import spoon_angles
 from landscape_walk import landscape_views
 from medieval_walk import medieval_views
+from footing_walk import footing_walk, installed_footing, footing_jump
 from free_hand_walk import free_hand_walk, installed_pail
 from weight_walks import weight_walk
 from offer_walk import offer_walk
@@ -32,6 +33,12 @@ def weight_walk_60():
 
 def weight_walk_120():
     return weight_walk(120)
+
+def footing_jump_60():
+    return footing_jump(60)
+
+def footing_jump_120():
+    return footing_jump(120)
 
 def pixel(u,v):
     return round((512-v)*15.625),round((u-768)*15.625)
@@ -1374,6 +1381,7 @@ def installed():
     installed_kitchen(installed_garden(w.reset()))
     installed_pasture(w)
     installed_road(w.reset())
+    installed_footing(w.reset())
     installed_pail(w.reset())
     return w.reset().shot('fresh',hud=True,recipe=0,seed_type=-1,held_mark=0,kitchen=False,kingfisher=-1.,flock=-1.,baker_look=0.,**ROAD_FRESH,**YARD_FRESH,**HOME_START,**MILL_FRESH,**JAR_START,**NEW_BERRIES,distance=0,door_open=False,door_uses=0,cursor=True,locked=False,**FRESH,**GARDEN_START,**NEW_PEN,**NEW_LUNCH,**EMPTY_TABLE)
 

@@ -1,4 +1,5 @@
 #include "Stock.h"
+#include "FootingPath.h"
 #include "LoftWindow.h"
 #include "FarmWell.h"
 #include "Evening.h"
@@ -108,6 +109,7 @@ void AWalker::ResetEvening()
     CottageVoiceLeft=0;
     CookingVoice=false;
     Position=Valley::At(Map.Step);
+    Day.SetFooting(Map.Step);
     BakerState=BakerBehavior{};
     PoolVisit=PassingVisit{};
     FlockAge=BirdFlight=-1;
@@ -182,7 +184,10 @@ void AWalker::FollowLadder()
     Tilt=FMath::Lerp(-9.-10.*F.Turn,LadderTilt,Blend);
     Day.Stance=LoftMotion::ClearEye(Position.X,EyeZ)-Position.Z;
     Eye->SetRelativeLocation({0.,0.,Day.Stance});
-    if(Ride.Finished(Day.Time))Day.Loft={};
+    if(Ride.Finished(Day.Time)){
+        Day.SetFooting(XY(Position),Ride.Up);
+        Day.Loft={};
+    }
 }
 
 void AWalker::Play(float Dt,AHands* H)
@@ -305,9 +310,15 @@ void AWalker::MovePlayer(float Dt,AHands* H)
     Day.Stance=FMath::FInterpTo(Day.Stance,Day.Crouched?106.:Life::StandingEyeHeight,Dt,12.);
     // The loft overlaps the kitchen in XY. Keep its floor and furniture separate.
     const bool Upstairs=Day.Inside && Position.Z>=340 && Valley::Indoors(XY(Position));
-    if(!Upstairs&&Action(H,TEXT("Jump"),true)&&Day.Jump<=0&&!Day.Crouched)Day.VZ=306;
-    Day.VZ-=930*Dt; Day.Jump=FMath::Max(0.,Day.Jump+Day.VZ*Dt);
-    if(Day.Jump<=0)Day.VZ=0;
+    const bool Pressed=Action(H,TEXT("Jump"),true);
+    const bool JumpDown=Pressed||Action(H,TEXT("Jump"));
+    // Pressed includes a release and another press between two updates.
+    // Re-arm once per frame. Every committed substep still sees JumpDown.
+    if(Pressed)Day.Feet.JumpHeld=false;
+    const bool CanJump=Pressed&&!Upstairs&&!Day.Crouched;
+    const auto Ground=[Upstairs](Footing::XY At){
+        return Upstairs?Footing::Support{344.,-1,1}:Valley::Ground(At);
+    };
     Point P=XY(Position);
     const bool Wade=Map.Depth(P)>3;
     auto Axis=[&](const TCHAR* Pos,const TCHAR* Neg){return int(Action(H,Pos))-int(Action(H,Neg));};
@@ -330,28 +341,40 @@ void AWalker::MovePlayer(float Dt,AHands* H)
             if(To.X > -25 && To.Y > -2935)return false;
             return true;
         }
+        const Footing::XY From{P.X,P.Y}, End{To.X,To.Y}, Woman{Day.Woman.X,Day.Woman.Y};
         if(FMath::Abs(To.X+410)<193&&FMath::Abs(To.Y+2984)<140){
-            if(Day.DoorAngle<.80&&To.X>-465&&To.X<-375&&FMath::Abs(To.Y+2984)<81)return false;
-            double Gap=DoorGap(To,Day.DoorAngle);
-            if(Gap<31 && Gap<DoorGap(P,Day.DoorAngle))return false;
+            if(Day.DoorAngle<.80&&!FootingPath::ClearsGate(From,End,{-465,-3065},{-375,-2903}))return false;
+            if(!ClearsDoor(P,To,Day.DoorAngle))return false;
         }
-        return Map.CanStand(To) && FMath::Abs(Valley::Height(To)-Valley::Height(P))<26
-          && ((To-Day.Woman).Size()>42||(To-Day.Woman).Size()>(P-Day.Woman).Size());
+        return Map.CanStand(To,26.,&P)
+          && ((To-Day.Woman).Size()>42||(To-Day.Woman).Size()>(P-Day.Woman).Size())
+          && FootingPath::ClearsSegment(From,End,Woman,Woman,42.);
     };
+    // A rejected attempt spends no time and produces no cue. When blocked,
+    // advance in place so the same jump can end even against a closed door.
+    auto Advance=[&](Point To){
+        const auto Result=Footing::TryMove(Day.Feet,{To.X,To.Y},double(Dt)/Steps,Speed,
+                                           JumpDown,CanJump,Ground);
+        if(!Result.Accepted)return false;
+        for(int J=0;J<Result.Count;++J)
+            Day.StepsTaken.Receive(Result.Events[J],Prefs.Volume>0);
+        P=To;
+        return true;
+    };
+    auto Try=[&](Point To){return CanMove(To)&&Advance(To);};
     for(int I=0;I<Steps;++I)
     {
-        Point To=P+Delta/Steps;
-        if(CanMove(To))P=To;
-        else if(CanMove({To.X,P.Y}))P.X=To.X;
-        else if(CanMove({P.X,To.Y}))P.Y=To.Y;
+        const Point To=P+Delta/Steps;
+        if(To==P || !(Try(To)||Try({To.X,P.Y})||Try({P.X,To.Y})))Advance(P);
     }
+    Day.VZ=Day.Feet.VZ;
+    Day.Jump=Day.Feet.Airborne?FMath::Max(0.,Day.Feet.Z-Day.Feet.Floor.Z):0.;
     double Dist=(P-Old).Size();
     Day.Moving=Dist>.01;
     Day.Sprinting=Sprint&&Day.Moving;
     Walked+=Dist;
-    // Lengthen the stride with pace so the camera and carried items keep
-    // their shared rhythm without shaking six times a second in a sprint.
-    Day.Travel+=Dist*FMath::Min(1.,(114.+.23*Speed)/Speed);
+    // Keep legacy load and cloth motions on the same, supported stride clock.
+    Day.Travel=Day.Feet.Phase*Footing::Turn/.065;
     if(Prefs.Stamina&&Day.Sprinting)
     {
         Day.Breath=FMath::Max(0.,Day.Breath-Dt*Prefs.Drain);
@@ -363,7 +386,7 @@ void AWalker::MovePlayer(float Dt,AHands* H)
         if(Day.Breath>=.42)Day.Exhausted=false;
     }
     Day.StaminaFade=Day.Breath<1?1:FMath::Max(0.,Day.StaminaFade-1.5*Dt);
-    Position=Upstairs?FVector(P,344):Valley::At(P,Day.Jump);
+    Position=FVector(P,Day.Feet.Z);
     bool Indoors=Valley::Indoors(P);
     if(Indoors!=Day.Inside)
     {
@@ -376,7 +399,7 @@ void AWalker::MovePlayer(float Dt,AHands* H)
         }
     }
     Day.Notice=P.X< -14800&&FMath::Abs(P.Y+610)<380;
-    double Bob=Day.Moving?FMath::Sin(Day.Travel*.065)*1.28:0;
+    const double Bob=Day.Feet.ViewZ-Day.Feet.Z+Day.StepsTaken.Eye(Day.Feet);
     if(Upstairs)Day.Stance=LoftMotion::ClearEye(P.X,Position.Z+Day.Stance)-Position.Z;
     Eye->SetRelativeLocation(FVector(0,0,Day.Stance+Bob));
 }

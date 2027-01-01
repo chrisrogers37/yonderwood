@@ -48,7 +48,7 @@ void AWalker::Present(float Dt)
     const bool ShowCan=!D.Gesture.Busy()&&!D.Home.Resting()&&!InspectGift()&&!D.Meal.InHands()&&!Bundle&&!BowlHeld&&
         D.Touch<=0&&(DefaultCan||(D.Preview==Pocket::Water&&D.Inspect>0));
     const bool Fruit=!D.Gesture.Busy()&&D.Jam.Holding()&&D.Showing(Pocket::Berries)&&!BowlHeld&&D.Touch<=0;
-    const double Bobbing=D.Moving?FMath::Sin(D.Travel*.058)*.9:0;
+    const double Bobbing=D.StepsTaken.Carry(D.Feet);
     auto* Can=Piece(TEXT("Can"));
     ShowCanMotion(ShowCan,Bobbing);
     ShowBasket(Produce,Bobbing);

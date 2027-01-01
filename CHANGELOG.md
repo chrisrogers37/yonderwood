@@ -1,5 +1,11 @@
 # Playtest notes
 
+## ground-beneath-02 · The Ground Beneath Us
+
+Jump from the cottage step onto the grass. Your feet follow the arc of the jump and you hear one landing, even if you keep holding Space. Stop on the slope, turn around and take the bridge with an empty bucket. The view eases over the stone edges and the footfalls change on timber.
+
+Walk, run and sprint keep their usual pace. At deep water or the riverbank, a running jump still lands on the near side. Use the bridge to cross the creek.
+
 ## weight-02 · A World With Weight
 
 Start with an empty bucket at the barn. Turn a corner and stop. Fill the same bucket and take that corner again. The water pulls the handle lower, the pail takes longer to settle and it lands with a deeper sound. You can still pick up the water you set down.

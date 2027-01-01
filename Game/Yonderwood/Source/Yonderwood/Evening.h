@@ -280,6 +280,7 @@ public:
     void ShowEtta(const Farm::EttaFrame& Frame,float Dt,bool Paused);
     void UpdateDoor(float Dt);
     double DoorGap(Farm::Point P,double Open)const;
+    bool ClearsDoor(Farm::Point From,Farm::Point To,double Open)const;
     void MovePlayer(float Dt,AHands* H);
     void Company(float Dt);
     void AdvanceSheep(float Dt);

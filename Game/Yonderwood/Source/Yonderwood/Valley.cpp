@@ -1,4 +1,6 @@
 #include "Valley.h"
+#include "GroundSurface.h"
+#include "FootingPath.h"
 #include "StockLane.h"
 #include "Glenoran.h"
 #include "Misc/FileHelper.h"
@@ -219,28 +221,14 @@ double Valley::Bed(Point P)
     const double BarnEdge=FMath::Max(FMath::Abs(X-942.)-370.,FMath::Abs(Y+1210.)-375.);
     return H*Ease(0,245,BarnEdge);
 }
-bool Valley::Indoors(Point P)
+bool Valley::Indoors(Point P){return GroundSurface::Indoors({P.X,P.Y});}
+bool Valley::IsBridge(Point P){return GroundSurface::IsBridge({P.X,P.Y});}
+double Valley::Deck(Point P){return GroundSurface::Deck({P.X,P.Y});}
+Footing::Support Valley::Ground(Footing::XY P)
 {
-    return (P.X>-430&&P.X<267&&P.Y>-3424&&P.Y<-2544) ||
-           (P.X>-100&&P.X<267&&P.Y>-3890&&P.Y<=-3424);
+    return GroundSurface::Sample(P,[](Footing::XY Q){return Valley::Bed({Q.X,Q.Y});});
 }
-bool Valley::IsBridge(Point P)
-{
-    return FMath::Abs(P.X+5344)<=497 && FMath::Abs(P.Y+1016)<=147;
-}
-double Valley::Deck(Point P){return -518+36*FMath::Cos((P.X+5344)*.00315);}
-double Valley::Height(Point P)
-{
-    if(IsBridge(P))return Deck(P);
-    // Raised plank floor and threshold. This outbuilding stays in outdoor gameplay.
-    if(P.X>=616 && P.X<=1052 && P.Y>=-2180 && P.Y<=-1570)return 22.;
-    if(P.X>=568 && P.X<616 && FMath::Abs(P.Y+1880)<106)return 11.;
-    // The kitchen terrace sits one step down from the back door.
-    if(P.X>=267 && Sq(P.X-499)+Sq(P.Y+2778)<=Sq(266.))return 11.;
-    if(Indoors(P))return 22.;
-    if(P.X>=-583 && P.X<=-420 && FMath::Abs(P.Y+2984)<141)return P.X>=-538?22:11;
-    return Bed(P);
-}
+double Valley::Height(Point P){return Ground({P.X,P.Y}).Z;}
 double Valley::Depth(Point P)const
 {
     if(IsBridge(P))return 0;
@@ -251,7 +239,7 @@ double Valley::Depth(Point P)const
         D=FMath::Max(D,Glenoran::WaterZ-Bed(P));
     return D;
 }
-bool Valley::CanStand(Point P,double R)const
+bool Valley::CanStand(Point P,double R,const Point* From)const
 {
     if(FMath::Abs(P.Y)>11935||P.X>7935||P.X< -15535||Depth(P)>39)return false;
     if(P.X< -7935 && VillageEdge(P)>335 && TrailDistance(P,VillageRoad)>520
@@ -264,6 +252,9 @@ bool Valley::CanStand(Point P,double R)const
     for(const auto& Wall:Walls)
     {
         if(Wall.ComputeSquaredDistanceToPoint(P)<R*R)return false;
+        // Even a seven-centimeter step can graze a corner between clear endpoints.
+        if(From && !FootingPath::ClearsBox({From->X,From->Y},{P.X,P.Y},
+            {Wall.Min.X,Wall.Min.Y},{Wall.Max.X,Wall.Max.Y},R))return false;
     }
     return true;
 }
