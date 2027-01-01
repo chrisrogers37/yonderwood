@@ -70,6 +70,7 @@ void AWalker::WaitUntil(int Hour)
     Day.Choice=Aim::None;
     Day.SpeechTime=0;
     Day.AdvanceTo(Garden::NextHour(Day.Hour,Hour));
+    RefreshForecast();
     Prefs.Preview=-1;
     Weather();
 }

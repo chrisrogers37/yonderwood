@@ -1,5 +1,11 @@
 # Playtest notes
 
+## weather-schedule-02 · A Forecast That Holds
+
+1 January 2027 · Wait until morning, walk down the lane or return to the same morning in the test outing. At 07:00 on the first morning, the farm and Glenoran agree on clear weather. Previewing a different hour changes the light and leaves the forecast alone.
+
+Each four-hour period gets one draw for the region. When the target changes, the weather settings ease over twenty minutes of world time. This release provides [the schedule and its checks](Tools/Forecast.md). The sky and sound effects are unchanged.
+
 ## regional-climate-01 · A Climate for Each Region
 
 1 January 2027 · The cottage and Glenoran share the same climate all the way across the bridge. For each four hours of world time, the valley settings give clear skies a 45% chance, overcast 30%, rain 15% and mist 10%. A condition can repeat. The sky and breeze still look as they did before.

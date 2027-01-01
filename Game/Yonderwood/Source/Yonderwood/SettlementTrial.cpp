@@ -1,4 +1,5 @@
 #include "SettlementTrial.h"
+#include "ClimateFile.h"
 #include "BendTrial.h"
 #include "FixtureBell.h"
 #include "SettlementTiming.h"
@@ -173,6 +174,19 @@ void AWalker::EndPlay(const EEndPlayReason::Type reason)
     Super::EndPlay(reason);
 }
 
+void AWalker::RefreshForecast()
+{
+    if(RoadTrial && !RoadTrial->Ok)return;
+    if(!OutingWeather.Update(Farm::Climate::PackagedCatalog(),Map.Seed,ClimatePlace(),ForecastHour()))
+        UE_LOG(LogTemp,Fatal,TEXT("Invalid weather binding or clock at %.12g hours"),ForecastHour());
+}
+
+double AWalker::ForecastHour() const
+{
+    // The optional two-place rehearsal keeps its committed 09 endpoint.
+    return RoadTrial ? RoadTrial->Walk.State().Second/3600. : Day.Hour;
+}
+
 std::string_view AWalker::ClimatePlace() const
 {
     if(RoadTrial)return RoadTrial->Walk.State().Visitor.Place;
@@ -217,6 +231,7 @@ void AWalker::SettlementCommand(const TArray<FString>& words,double now)
         const int count=FCString::Atoi(*words[2]);
         const int detail=FCString::Atoi(*words[3]);
         if(detail!=1 && detail!=4)return;
+        if(count!=0 && count!=1 && count!=10 && count!=100)return;
         if(bend && (count!=1 || detail!=4))return;
         if(count==0 ? arg!=TEXT("host") : (arg!=TEXT("home-first") && arg!=TEXT("neighbor-first")))return;
         RoadTrial=MakeShared<FSettlementTrial>();
@@ -225,6 +240,7 @@ void AWalker::SettlementCommand(const TArray<FString>& words,double now)
         RoadTrial->Count=count;
         RoadTrial->Detail=detail;
         ResetSettlement();
+        if(RoadTrial->Ok)RefreshForecast();
         return;
     }
     if(!RoadTrial || !RoadTrial->Ok)return;
@@ -249,6 +265,8 @@ void AWalker::SettlementCommand(const TArray<FString>& words,double now)
     else if(arg==TEXT("restore"))
         s.Ok=s.Walk.Restore(Day.Moving) && s.Walk.AdvanceTo(s.Walk.State().Second);
     else s.Ok=false;
+    // A trial command may be followed by a record in the same tick.
+    if(s.Ok && (arg==TEXT("dawn") || arg==TEXT("restore")))RefreshForecast();
 }
 
 bool AWalker::ClearSettlement(Farm::Point from,Farm::Point to)const

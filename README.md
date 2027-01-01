@@ -4,13 +4,19 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## A Climate for Each Region
+## A Forecast That Holds
 
-**`regional-climate-01` · Unreal Engine 5.9 · tested on Apple silicon**
+**`weather-schedule-02` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
 Walk from Etta’s gate to the bridge. Watch the curve of the road and listen for the change from grass to planks. Turn around and head home. You can also go straight inside for supper.
+
+### The same morning twice
+
+Pause, try a sky preview and switch back to the current time. Wait for morning, then head down the lane. The forecast follows world time even when you skip a night. The visible sky and sounds still behave as before.
+
+[Check the forecast](Tools/Forecast.md) at either side of a four-hour boundary and after a test restore. Run `python3 -B Tools/playtest.py forecast_walk` against a fresh Mac package. The trial uses the ordinary clock and the existing test checkpoint.
 
 ### From the cottage to Glenoran
 
