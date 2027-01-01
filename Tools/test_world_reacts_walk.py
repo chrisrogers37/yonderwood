@@ -9,7 +9,7 @@ def _states(walk):
     # Reference frame from the standalone rule at 39.8 seconds.
     for name, s in states.items():
         s.update(clock_seconds=39.8, gust=.800907845, linen_rod=0., rose_pitch=-3.640714,
-                 rose_roll=.873379, eye_x=-82., eye_y=-3275., eye_z=515., home_sound_left=0.)
+                 rose_roll=.873379, eye_x=-82., eye_y=-2650., eye_z=515., home_sound_left=0.)
         for n in range(2):
             for key, value in dict(x=5.796433, y=1.491041, width=.864617, z=1.22, attached=True).items():
                 s[f'ripple_{n}_{key}'] = value
@@ -21,8 +21,8 @@ def _states(walk):
         s.setdefault('loft_right', s['loft_left'])
         travel = s['loft_left']/90.
         exposure = {0.: 0., .5: .5, 1.: 1.}[travel]
-        s.setdefault('linen_left', exposure * 9.991004)
-        s.setdefault('linen_right', exposure * 10.726526)
+        s.setdefault('linen_left', exposure * 9.804169)
+        s.setdefault('linen_right', exposure * 9.068648)
         if name in ('neighbor', 'other_closed'):
             travel = 0.
         wind = .069091 + .835345*travel if s['inside'] else .328886
@@ -69,7 +69,7 @@ class WorldReacts(unittest.TestCase):
 
     def test_second_direction(self):
         s = _states(world_reacts_walk())['open']
-        s.update(clock_seconds=46.7, gust=.990930, linen_left=11.659412, linen_right=11.484012,
+        s.update(clock_seconds=46.7, gust=.990930, linen_left=12.149027, linen_right=12.324427,
                  rose_roll=-.288535, rose_pitch=.291259, wind_gain=.995646*.76)
         for n in range(2):
             s.update({f'ripple_{n}_x': -1.149275, f'ripple_{n}_y': -.893820,

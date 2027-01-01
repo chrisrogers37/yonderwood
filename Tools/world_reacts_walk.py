@@ -51,8 +51,8 @@ def _motion(name, state, loft, rose):
         birds += .81*travel
         lift = travel**2 * (3 - 2*travel) * (.12 + .88*gust)
         near('linen_rod', 0.)
-        near('linen_left', lift * (12 + .15*y - .05*x))
-        near('linen_right', lift * (12 + .15*y + .05*x))
+        near('linen_left', lift * (12 - .15*y + .05*x))
+        near('linen_right', lift * (12 - .15*y - .05*x))
     near('wind_gain', gain * state['volume'])
     near('day_birds_gain', birds * state['volume'])
 
@@ -84,7 +84,7 @@ def _validate(states):
 
 def _loft(w):
     w.look(95, -3).key().wait(2.85).look(-97, -12)
-    return w.go(-82, -3275).look(-90, -11)
+    return w.go(-82, -2650).look(90, -16)
 
 
 def _pair(w, name, count):
@@ -121,7 +121,7 @@ def world_reacts_walk():
     w.wait(1.4).mark('held', menu=0, wind_paused=True, shutter_starts=1, **MOVING).key('Escape')
     w.key().mark('too_soon', shutter_hint='', shutter_starts=1, shutters_closed=1)
     w.wait(.8).shot('settled', hint=OPEN_AGAIN, shutter_starts=1, home_sound=0, **LOFT_SHUT)
-    w.look(90).mark('away', shutter_hint='').look(-90, -11)
+    w.look(-90).mark('away', shutter_hint='').look(90, -16)
     w.do('pointer', .5, .5).key('LeftMouseButton').wait(.28)
     w.shot('unlatch', home_sound=3, shutter_starts=2, shutter_hint='', **REACH)
     w.wait(.9).shot('again', hint=CLOSE, shutter_starts=2, home_sound=0, **LOFT_OPEN)
@@ -144,7 +144,7 @@ def world_reacts_walk():
     w.wait(.24).shot('locked', shutter_starts=2, **MOVING, **visible)
     w.wait(.78).shot('reverse', hint=OPEN_AGAIN, shutter_starts=2, **visible, **LOFT_SHUT)
     # The shutter is on the left of the screen. The key still aims ahead.
-    w.look(-60, -11).do('pointer', .20, .50).down('LeftMouseButton').wait(.15)
+    w.look(120, -16).do('pointer', .20, .50).down('LeftMouseButton').wait(.15)
     w.shot('side_offer', hint='Click   Open shutters', shutter_starts=2, **visible, **LOFT_SHUT)
     w.key().mark('side_key', shutter_starts=2, **LOFT_SHUT)
     w.up('LeftMouseButton').wait(1.).mark('side_click', shutter_starts=3, **LOFT_OPEN)
