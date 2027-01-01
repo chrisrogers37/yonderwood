@@ -14,6 +14,8 @@
 struct FPortableTrial;
 struct FPlaceTrial;
 struct FNearbyTrial;
+struct FSettlementTrial;
+enum class ERoadEvent { Frame, Moved, Press, Release, Shot };
 namespace Farm
 {
 struct Clay;
@@ -344,6 +346,17 @@ public:
     bool PlayNearStrike(class UAudioComponent* Voice);
     void UpdateNearVoices(float Dt);
     void RecordNearby(FJsonObject& State) const;
+    TSharedPtr<FSettlementTrial> RoadTrial;
+    void ResetSettlement();
+    void SettlementCommand(const TArray<FString>& Words,double Now);
+    void SettlementInput(ERoadEvent Event,double Now);
+    bool ClearSettlement(Farm::Point From,Farm::Point To) const;
+    void StepSettlement(Farm::Point From,Farm::Point To);
+    void AimSettlement(FVector Head,FVector View,FVector Pointer,bool Click);
+    bool PullSettlement();
+    void AdvanceSettlement(double Dt);
+    void PoseSettlement();
+    void RecordSettlement(FJsonObject& State) const;
     FString Version,TestDir;
     TSharedPtr<FPortableTrial> PortableTrial;
     FVector SurveyEye=FVector::ZeroVector;

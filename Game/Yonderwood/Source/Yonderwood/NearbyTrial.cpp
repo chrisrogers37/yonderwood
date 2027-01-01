@@ -1,5 +1,6 @@
 #include "NearbyTrial.h"
 #include "Evening.h"
+#include "FixtureBell.h"
 #include "Clay.h"
 #include "Components/AudioComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -9,17 +10,7 @@
 struct FNearbyTrial
 {
     using Mesh=TWeakObjectPtr<UProceduralMeshComponent>;
-    struct Rig
-    {
-        Mesh Body, Cord, Clapper, Frame;
-        TWeakObjectPtr<UAudioComponent> Voice;
-        int Strikes=0, Plays=0;
-        void Release()
-        {
-            if(Voice.IsValid()){Voice->Stop();Voice->DestroyComponent();}
-            for(auto part:{Clapper,Cord,Body,Frame})if(part.IsValid())part->DestroyComponent();
-        }
-    };
+    using Rig=Farm::FixtureBell;
     Farm::Nearby::Trial Scene;
     Farm::Nearby::Hit Focus;
     std::string Reaching;
@@ -36,46 +27,9 @@ Places::Vec NearPoint(V p){return {p.X,p.Y,p.Z};}
 
 void MountNearBell(AWalker& w,FNearbyTrial& test,int i)
 {
-    auto& rig=test.Rigs[i];
-    const auto pose=test.Scene.Sockets[i].Pose;
-    auto at=[&](double x,double y,double z){return NearVector(pose.World({x,y,z}));};
-    auto copy=[&](FName name,USceneComponent* parent,FVector offset){
-        auto* source=CastChecked<UProceduralMeshComponent>(w.Parts.FindChecked(name).Get());
-        auto* part=NewObject<UProceduralMeshComponent>(w.Land->GetOwner());
-        part->SetupAttachment(parent);
-        part->SetRelativeLocation(offset);
-        part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        part->SetCanEverAffectNavigation(false);
-        part->SetMaterial(0,source->GetMaterial(0));
-        part->SetProcMeshSection(0,*source->GetProcMeshSection(0));
-        part->RegisterComponent();
-        return part;
-    };
-    rig.Body=copy(TEXT("YardBell"),w.Land,at(0,30,92));
-    rig.Body->SetRelativeRotation(FRotator(0,pose.Yaw,0));
-    rig.Cord=copy(TEXT("BellCord"),rig.Body.Get(),{0,-30,0});
-    rig.Clapper=copy(TEXT("BellClapper"),rig.Body.Get(),{0,0,-9});
-    const FRotator yaw(0,pose.Yaw,0);
-    const auto oak=Dye(0x74452c),iron=Dye(0x433a35);
-    Clay wood;
-    wood.Joinery=true;
-    wood.Box(NearVector(test.Scene.Post(i).Origin),NearVector(test.Scene.PostHalf)*2,oak,yaw);
-    wood.Box(at(31,30,105),{82,14,10},oak,yaw);
-    wood.Rod(at(53,30,51),at(24,30,102),4,4,oak);
-    wood.Rod(at(54,30,92),at(0,30,92),3.4,2.8,iron,12);
-    for(double z:{-109.,-91.,87.})wood.Box(at(54,30,z),{17,17,4},iron,yaw);
-    wood.Box(at(54,30,112),{21,21,6},Dye(i?0x456888:0x993e27),yaw);
-    for(int j=0;j<5;++j)
-        wood.Box(at(45,30,25+j*2.6),{2,16,2.4},Dye(i?0x356477:0xaa5138),yaw);
-    rig.Frame=wood.Mount(w.Land->GetOwner(),w.Grain,w.Land);
-    if(w.CottageVoice){
-        auto* voice=NewObject<UAudioComponent>(&w);
-        voice->bAutoActivate=false;
-        voice->bAllowSpatialization=true;
-        voice->SetupAttachment(rig.Body.Get());
-        voice->RegisterComponent();
-        rig.Voice=voice;
-    }
+    const auto half=test.Scene.PostHalf;
+    test.Rigs[i].Mount(w,test.Scene.Sockets[i].Pose,test.Scene.Post(i),
+                       {half.X*2,half.Y*2,half.Z*2},i!=0);
 }
 
 void MountNearGround(AWalker& w,FNearbyTrial& test)

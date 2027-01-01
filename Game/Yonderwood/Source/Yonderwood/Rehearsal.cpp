@@ -724,7 +724,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     }
     State->SetNumberField(TEXT("clock"),Day.Hour);
     State->SetNumberField(TEXT("rate"),Prefs.Rate);
-    State->SetNumberField(TEXT("active_rate"),PortableTrial||Menu>=0||Sketch||Day.PackOpen||Day.KitchenOpen?0.:Day.ClockRate(Prefs.Rate));
+    State->SetNumberField(TEXT("active_rate"),RoadTrial||PortableTrial||Menu>=0||Sketch||Day.PackOpen||Day.KitchenOpen?0.:Day.ClockRate(Prefs.Rate));
     State->SetNumberField(TEXT("preview"),Prefs.Preview);
     State->SetNumberField(TEXT("stamina"),Day.Breath);
     State->SetNumberField(TEXT("drain"),Prefs.Drain);
@@ -818,6 +818,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetStringField(TEXT("sheep"),Pets[int(Day.Pet)]);
     State->SetStringField(TEXT("use_key"),Binding(TEXT("Use")));
     RecordNearby(*State);
+    if(RoadTrial)RecordSettlement(*State);
     return State;
 }
 
@@ -834,6 +835,7 @@ void AWalker::Rehearse(AHands* Hands)
             Ms,Elapsed,Position.X,Position.Y,LastPlayMs,LastPresentMs,Ms-LastPlayMs-LastPresentMs);
     }
     LastFrame=Now;
+    if(RoadTrial)SettlementInput(ERoadEvent::Frame,Now);
     if(Wait>0 || FScreenshotRequest::IsScreenshotRequested())return;
     WaitingForFrame=false;
     while(NextCommand<Commands.Num())
@@ -877,16 +879,20 @@ void AWalker::Rehearse(AHands* Hands)
             if(SurveyEye.Z<=0.)Eye->SetRelativeLocation(FVector(0,0,Day.Stance));
             return;
         }
-        if(Op==TEXT("portable") && Words.Num()==2 && !TestDir.IsEmpty() && !PlaceTrial && !NearScene &&
+        if(Op==TEXT("settlement") || Op==TEXT("phase") || Op==TEXT("trial")){
+            if(!PortableTrial)SettlementCommand(Words,Now);
+            continue;
+        }
+        if(Op==TEXT("portable") && !RoadTrial && Words.Num()==2 && !TestDir.IsEmpty() && !PlaceTrial && !NearScene &&
            FParse::Param(FCommandLine::Get(),TEXT("Rehearsal"))){
             Farm::Portable::Command(*this,*Hands,Arg);
             return;
         }
-        if(Op==TEXT("nearby") && !PortableTrial && !PlaceTrial && FParse::Param(FCommandLine::Get(),TEXT("Rehearsal"))){
+        if(Op==TEXT("nearby") && !RoadTrial && !PortableTrial && !PlaceTrial && FParse::Param(FCommandLine::Get(),TEXT("Rehearsal"))){
             ConfigureNearby(Arg);
             return;
         }
-        if(Op==TEXT("places") && !PortableTrial && !NearScene && FParse::Param(FCommandLine::Get(),TEXT("Rehearsal"))){
+        if(Op==TEXT("places") && !RoadTrial && !PortableTrial && !NearScene && FParse::Param(FCommandLine::Get(),TEXT("Rehearsal"))){
             Farm::Places::ConfigureTrial(*this,Words);
             return;
         }
@@ -906,11 +912,15 @@ void AWalker::Rehearse(AHands* Hands)
                     ++Blocked;
                 }
                 BestDistance=1.e10;
+                if(RoadTrial)SettlementInput(ERoadEvent::Release,FPlatformTime::Seconds());
                 Hands->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::W,IE_Released,0));
                 return;
             }
             Mouse(To.Rotation().Yaw,-10);
-            if(!Hands->Down(EKeys::W))Hands->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::W,IE_Pressed,1));
+            if(!Hands->Down(EKeys::W)){
+                if(RoadTrial)SettlementInput(ERoadEvent::Press,FPlatformTime::Seconds());
+                Hands->InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::W,IE_Pressed,1));
+            }
             --NextCommand;return;
         }
         if(Op==TEXT("wait")){Wait=FCString::Atod(*Arg);return;}
@@ -921,6 +931,7 @@ void AWalker::Rehearse(AHands* Hands)
             FFileHelper::SaveStringToFile(Text,*(TestDir/(Arg+TEXT(".json"))),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
             FrameMs.Reset();
             if(Op==TEXT("shot")){
+                if(RoadTrial)SettlementInput(ERoadEvent::Shot,Now);
                 FScreenshotRequest::RequestScreenshot(TestDir/(Arg+TEXT(".png")),false,false);
                 WaitingForFrame=true;
                 return;

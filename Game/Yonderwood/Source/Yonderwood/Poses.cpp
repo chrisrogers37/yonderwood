@@ -186,6 +186,7 @@ void AWalker::Present(float Dt)
         !D.Home.Resting()&&!D.Dinner.Seated&&D.Dinner.Blend<=0&&
         Right.Style==Grip::Empty&&Left.Style==Grip::Empty);
     ShowHouseHands();
+    if(RoadTrial)PoseSettlement();
     PlaceArms();
     if(Right.Style!=Grip::Stroke)ReleaseWool();
 }

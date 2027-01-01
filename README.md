@@ -4,13 +4,19 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## A World That Remembers
+## The Second Settlement
 
-**`portable-world-state-01` · Unreal Engine 5.9 · tested on Apple silicon**
+**`second-settlement-01` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
 Walk from Etta’s gate to the bridge. Watch the curve of the road and listen for the change from grass to planks. Turn around and head home. You can also go straight inside for supper.
+
+### Ring a bell in each yard
+
+In the [west road rehearsal](Tools/settlement.md), ring the bell near the pail. Walk to the blue cottage and pull the other bell beside the fruit stall. Look for the gold diamond on each bell post. Double back at the boundary, keep the morning and come home. When you restore it, each yard should still remember one pull. The ordinary outing keeps its familiar road and clears on restart.
+
+The [two authors’ recipe](Tools/settlement.md#author-two-sides-independently) shows how the road ends meet, how to turn a yard and where to put the hand contact. The [timing run](Tools/settlement.md#measure-the-packaged-route) compares the host alone and the two yards loaded in either order. It adds distant records up to 100 settlements, with one neighbor visible, and varies nearby detail separately.
 
 ### Take a pail across the road
 

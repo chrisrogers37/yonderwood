@@ -1,5 +1,13 @@
 # Playtest notes
 
+## second-settlement-01 · The Second Settlement
+
+1 January 2027 · In a test outing, follow the stones along the west road. Ring the bell by the pail, then walk through to the blue door and ring the bell at the fruit stall. Turn back at the boundary. Each yard keeps its own red marker, even when you revisit the same morning.
+
+Two authors built the yards independently. The rehearsal checks both loading orders and times the route with up to 99 extra places held as data. Only the two yards appear. The test checkpoint clears on restart and the usual walk stays unchanged. [Build another test yard and repeat the checks](Tools/settlement.md).
+
+Tested on Apple silicon. Windows and the feel of the controls still need a playtest.
+
 ## portable-world-state-01 · A World That Remembers
 
 1 January 2027 · In a test outing, carry a full pail from the farm to a second well. Put it down, ring the bell and keep that morning. Lift it, try a damaged record, then open the good one. The full pail is back on the stone. Carry it home and each yard still remembers its own bell.
