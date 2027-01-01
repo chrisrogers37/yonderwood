@@ -1,5 +1,13 @@
 # Playtest notes
 
+## menu-contract-01 · One Menu, One Definition
+
+1 January 2027 · The pause menu keeps its layout, keys and click targets. Resetting World clock with Enter or a click leaves your chosen walking pace alone. Clicking Restore defaults, Restart evening or Quit to desktop still selects the row and waits for Enter.
+
+Keyboard, pointer and display now read one [row list](Tools/menu.md). Scripted walks reject out-of-range rows before sending input. We repeated the same nine walks on both builds at 1280×720, 1920×1080 and 1280×960. All 159 checkpoints matched for menu behavior. The controls matched pixel for pixel in 18 pairs of frames.
+
+All 98 Mac checks passed, including the installed launch, alongside recovery, 80 C++ suites and 119 Python tests. The timed farm route had one frame over 50 ms. Windows and physical controls still need a playtest.
+
 ## build-boundaries-02 · Unreal Build Boundaries
 
 1 January 2027 · From the well in Glenoran, follow the wooden signs to the river. Restart the evening and walk it again. The signs, ground heights and both 44 cm obstacles matched the previous build exactly. Supper and the outdoor walk stay optional.

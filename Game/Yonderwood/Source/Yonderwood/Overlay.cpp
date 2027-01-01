@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "PauseMenu.h"
 #include "SatchelView.h"
 #include "KitchenMenu.h"
 #include "EttaLines.h"
@@ -13,7 +14,6 @@ namespace
 {
 FString YesNo(bool B){return B?TEXT("On"):TEXT("Off");}
 FString Number(double Value,const TCHAR* Unit){return FString::Printf(TEXT("%.2f %s"),Value,Unit);}
-constexpr int QuitIndex=24;
 }
 FString AWalker::SupperCaption()const
 {
@@ -28,33 +28,41 @@ TArray<FString> AWalker::OptionsList()const
 {
     const auto& P=Prefs;
     int Today=int(Day.Hour/24)+1;
-    return {
-        TEXT("Return to the farm|Enter"),
-        TEXT("Walking pace  /  Enter resets|")+Number(P.Walk/100,TEXT("m/s")),
-        FString::Printf(TEXT("World clock  /  Enter resets|%g x"),P.Rate),
-        P.Preview<0?TEXT("Preview sky|Live"):FString::Printf(TEXT("Preview sky|%02d:00"),P.Preview),
-        FString::Printf(TEXT("Wait until  /  Enter|Day %d, %02d:00"),Today+int(P.JumpHour<=FMath::Fmod(Day.Hour,24.)),P.JumpHour),
-        TEXT("Navigation|")+FString(P.Map?TEXT("M  /  Farm sketch"):TEXT("Landmarks")),
-        TEXT("Interaction help|")+FString(P.Assist==0?TEXT("Off"):P.Assist==1?TEXT("Prompts"):TEXT("Highlight")),
-        TEXT("Fill watering can|")+Number(P.Fill,TEXT("s")),
-        TEXT("Pick berries|")+Number(P.Pick,TEXT("s")),
-        TEXT("Sprint stamina|")+YesNo(P.Stamina),
-        TEXT("Sprint drain|")+Number(P.Drain*100,TEXT("% / s")),
-        TEXT("Recovery|")+Number(P.Recovery*100,TEXT("% / s")),
-        TEXT("Show all overlays|")+YesNo(P.HUD),
-        TEXT("Stamina bar|")+YesNo(P.ShowEnergy),
-        TEXT("Action text|")+YesNo(P.Prompt),
-        TEXT("Target highlight|")+YesNo(P.Highlight),
-        TEXT("Road notice|")+YesNo(P.Road),
-        P.Interval?TEXT("Quiet between songs|")+Number(P.Interval,TEXT("min")):FString(TEXT("Quiet between songs|Ambience only")),
-        FString::Printf(TEXT("Sound volume|%.0f %%"),P.Volume*100),
-        FString::Printf(TEXT("Look sensitivity|%.0f %%"),P.Sensitivity*100/.13),
-        TEXT("Invert vertical look|")+YesNo(P.Invert),
-        TEXT("Interact key  /  Enter|")+(BindingKey?FString(TEXT("Press a key")):Binding(TEXT("Use"))),
-        TEXT("Restore defaults|Enter"),
-        TEXT("Restart evening|Enter"),
-        TEXT("Quit to desktop|Enter")
+    using PauseMenu::Command;
+    auto Value=[&](Command Id)->FString{
+        switch(Id){
+        case Command::Pace: return Number(P.Walk/100,TEXT("m/s"));
+        case Command::Clock: return FString::Printf(TEXT("%g x"),P.Rate);
+        case Command::Preview: return P.Preview<0?TEXT("Live"):FString::Printf(TEXT("%02d:00"),P.Preview);
+        case Command::Wait: return FString::Printf(TEXT("Day %d, %02d:00"),Today+int(P.JumpHour<=FMath::Fmod(Day.Hour,24.)),P.JumpHour);
+        case Command::Navigation: return FString(P.Map?TEXT("M  /  Farm sketch"):TEXT("Landmarks"));
+        case Command::Help: return FString(P.Assist==0?TEXT("Off"):P.Assist==1?TEXT("Prompts"):TEXT("Highlight"));
+        case Command::Fill: return Number(P.Fill,TEXT("s"));
+        case Command::Pick: return Number(P.Pick,TEXT("s"));
+        case Command::Stamina: return YesNo(P.Stamina);
+        case Command::Drain: return Number(P.Drain*100,TEXT("% / s"));
+        case Command::Recovery: return Number(P.Recovery*100,TEXT("% / s"));
+        case Command::Overlays: return YesNo(P.HUD);
+        case Command::Energy: return YesNo(P.ShowEnergy);
+        case Command::Prompt: return YesNo(P.Prompt);
+        case Command::Highlight: return YesNo(P.Highlight);
+        case Command::Road: return YesNo(P.Road);
+        case Command::Interval: return P.Interval?Number(P.Interval,TEXT("min")):FString(TEXT("Ambience only"));
+        case Command::Volume: return FString::Printf(TEXT("%.0f %%"),P.Volume*100);
+        case Command::Sensitivity: return FString::Printf(TEXT("%.0f %%"),P.Sensitivity*100/.13);
+        case Command::Invert: return YesNo(P.Invert);
+        case Command::Remap: return BindingKey?FString(TEXT("Press a key")):Binding(TEXT("Use"));
+        case Command::Resume:
+        case Command::Defaults:
+        case Command::Restart:
+        case Command::Quit: return TEXT("Enter");
+        }
+        return {};
     };
+    TArray<FString> Values;
+    Values.Reserve(PauseMenu::Count);
+    for(const auto& Row:PauseMenu::Rows)Values.Add(Value(Row.Id));
+    return Values;
 }
 void AWalker::WaitUntil(int Hour)
 {
@@ -84,60 +92,50 @@ void AWalker::Options(AHands* H)
     // The shortcut is only active on the pause screen.
     auto Morning=[&](){WaitUntil(Garden::Morning);Menu=-1;};
     if(H->Tap(EKeys::N)){Morning();return;}
-    int Nav=H->Tap(EKeys::Down)-H->Tap(EKeys::Up);
-    Menu=(Menu+Nav+QuitIndex+1)%(QuitIndex+1);
-    int Diff=H->Tap(EKeys::Right)-H->Tap(EKeys::Left);
-    bool Apply=H->Tap(EKeys::Enter);
-    if(H->Click){
-        int W,Ht; H->GetViewportSize(W,Ht);
-        double Scale=FMath::Min(W/1280.,Ht/720.);
-        if(Scale<=0)return;
-        double X=(H->DownAt.X-W*.5)/Scale+640,Y=(H->DownAt.Y-Ht*.5)/Scale+360;
-        if(X>=225&&X<=529&&Y>=552&&Y<=588){Morning();return;}
-        int Row=FMath::FloorToInt((Y-145)/39.);
-        if(X<578||X>1060||Row<0||Row>=11)return;
-        Menu=FMath::Clamp(Menu-5,0,QuitIndex-10)+Row;
-        if(Menu==0||Menu==21)Apply=true;
-        else if(Menu>=22)return; // Require Enter for reset, restart and quit.
-        else if(X>984)Diff=1;
-        else if(X>919)Diff=-1;
-        else if(Menu==1||Menu==2||Menu==4)Apply=true;
-        else return;
-    }
-    if(!Diff&&!Apply)return;
-    if(!Diff)Diff=1;
+    const int Nav=H->Tap(EKeys::Down)-H->Tap(EKeys::Up);
+    const int Adjust=H->Tap(EKeys::Right)-H->Tap(EKeys::Left);
+    int W=0,Ht=0;
+    if(H->Click)H->GetViewportSize(W,Ht);
+    const auto Resolved=PauseMenu::Resolve(Menu,Nav,Adjust,H->Tap(EKeys::Enter),
+        H->Click,W,Ht,H->DownAt.X,H->DownAt.Y);
+    Menu=Resolved.Selected;
+    if(Resolved.Morning){Morning();return;}
+    const bool Apply=Resolved.Apply;
+    if(!Resolved.Diff&&!Apply)return;
+    const int Diff=Resolved.Diff?Resolved.Diff:1;
     auto& P=Prefs;
     auto Change=[Diff](float& Val,float By,float Min,float Max) {Val=FMath::Clamp(Val+By*Diff,Min,Max);};
-    switch(Menu){
-        case 0: if(Apply)Menu=-1;break;
-        case 1: if(Apply)P.Walk=Defaults.Walk;else Change(P.Walk,20,60,400);break;
-        case 2: if(Apply)P.Rate=Defaults.Rate;else Change(P.Rate,3,0,96);break;
-        case 3: P.Preview=(P.Preview+1+Diff+25)%25-1;break;
-        case 4: if(Apply){ WaitUntil(P.JumpHour); return; }
+    using PauseMenu::Command;
+    switch(PauseMenu::Rows[Menu].Id){
+        case Command::Resume: if(Apply)Menu=-1;break;
+        case Command::Pace: if(Apply)P.Walk=Defaults.Walk;else Change(P.Walk,20,60,400);break;
+        case Command::Clock: if(Apply)P.Rate=Defaults.Rate;else Change(P.Rate,3,0,96);break;
+        case Command::Preview: P.Preview=(P.Preview+1+Diff+25)%25-1;break;
+        case Command::Wait: if(Apply){ WaitUntil(P.JumpHour); return; }
             P.JumpHour=(P.JumpHour+Diff+24)%24;break;
-        case 5:P.Map=!P.Map;break;
-        case 6:P.Assist=(P.Assist+Diff+3)%3;break;
-        case 7:Change(P.Fill,.25,.4,5);break;
-        case 8:Change(P.Pick,.1,.22,1.62);break;
-        case 9:P.Stamina=!P.Stamina;break;
-        case 10:Change(P.Drain,.02,.02,.5);break;
-        case 11:Change(P.Recovery,.02,.02,.5);break;
-        case 12:P.HUD=!P.HUD;break;
-        case 13:P.ShowEnergy=!P.ShowEnergy;break;
-        case 14:P.Prompt=!P.Prompt;break;
-        case 15:P.Highlight=!P.Highlight;break;
-        case 16:P.Road=!P.Road;break;
-        case 17:Change(P.Interval,.25,0,8);
+        case Command::Navigation: P.Map=!P.Map;break;
+        case Command::Help: P.Assist=(P.Assist+Diff+3)%3;break;
+        case Command::Fill: Change(P.Fill,.25,.4,5);break;
+        case Command::Pick: Change(P.Pick,.1,.22,1.62);break;
+        case Command::Stamina: P.Stamina=!P.Stamina;break;
+        case Command::Drain: Change(P.Drain,.02,.02,.5);break;
+        case Command::Recovery: Change(P.Recovery,.02,.02,.5);break;
+        case Command::Overlays: P.HUD=!P.HUD;break;
+        case Command::Energy: P.ShowEnergy=!P.ShowEnergy;break;
+        case Command::Prompt: P.Prompt=!P.Prompt;break;
+        case Command::Highlight: P.Highlight=!P.Highlight;break;
+        case Command::Road: P.Road=!P.Road;break;
+        case Command::Interval: Change(P.Interval,.25,0,8);
             if(Day.SongTime<=0)Day.SongIn=60*P.Interval;
             if(P.Interval==0)Day.SongTime=0;
             break;
-        case 18:Change(P.Volume,.1,0,1); if(P.Volume<.01)P.Volume=0;break;
-        case 19:Change(P.Sensitivity,.02,.03,.39);break;
-        case 20:P.Invert=!P.Invert;break;
-        case 21:if(Apply)BindingKey=true;break;
-        case 22:if(Apply){Prefs=Defaults;if(!Day.SongTime)Day.SongIn=60*Prefs.Interval;}break;
-        case 23:if(Apply)ResetEvening();break;
-        case 24:if(Apply)UKismetSystemLibrary::QuitGame(this,H,EQuitPreference::Quit,false);break;
+        case Command::Volume: Change(P.Volume,.1,0,1); if(P.Volume<.01)P.Volume=0;break;
+        case Command::Sensitivity: Change(P.Sensitivity,.02,.03,.39);break;
+        case Command::Invert: P.Invert=!P.Invert;break;
+        case Command::Remap: if(Apply)BindingKey=true;break;
+        case Command::Defaults: if(Apply){Prefs=Defaults;if(!Day.SongTime)Day.SongIn=60*Prefs.Interval;}break;
+        case Command::Restart: if(Apply)ResetEvening();break;
+        case Command::Quit: if(Apply)UKismetSystemLibrary::QuitGame(this,H,EQuitPreference::Quit,false);break;
     }
     Weather();
 }
@@ -149,15 +147,16 @@ void AFarmHUD::DrawHUD()
     const auto& P=W->Prefs;
     const auto& D=W->Day;
     float Width=Canvas->SizeX,Height=Canvas->SizeY;
-    float S=FMath::Min(Width/1280,Height/720);
+    namespace MenuUI=PauseMenu;
+    float S=MenuUI::Scale(Width,Height);
     auto Ink=Dye(0x142620),Paper=Dye(0xffefce),Gold=Dye(0xf3ba68),Ash=Dye(0xb3c1b4);
     auto Rect=[&](float X,float Y,float A,float B,Color C){
-        DrawRect(C,(Width-1280*S)*.5+X*S,(Height-720*S)*.5+Y*S,A*S,B*S);
+        DrawRect(C,(Width-MenuUI::DesignWidth*S)*.5+X*S,(Height-MenuUI::DesignHeight*S)*.5+Y*S,A*S,B*S);
     };
     auto Text=[&](const FString& Label,float X,float Y,Color C,float Scale=1.f,int Align=0){
         UFont* Font=GEngine->GetMediumFont();float A=0,B=0;
         GetTextSize(Label,A,B,Font,S*Scale);
-        DrawText(Label,C,(Width-1280*S)*.5+X*S-Align*A*.5,(Height-720*S)*.5+Y*S,Font,S*Scale);
+        DrawText(Label,C,(Width-MenuUI::DesignWidth*S)*.5+X*S-Align*A*.5,(Height-MenuUI::DesignHeight*S)*.5+Y*S,Font,S*Scale);
     };
     if(W->Menu>=0)
     {
@@ -170,39 +169,40 @@ void AFarmHUD::DrawHUD()
         TArray<FString> Keys={TEXT("WASD  or  arrows     Move"),TEXT("Drag to look   /   Release pointer"),TEXT("R    Walk or run"),TEXT("Shift    Sprint"),TEXT("Space    Jump      C    Crouch"),
             W->Binding(TEXT("Use"))+TEXT("  or click    Interact"),TEXT("Q    Satchel       B    Lunch"),TEXT("H    Hide or restore overlays"),TEXT("Esc  or  Tab    Resume")};
         for(int I=0;I<Keys.Num();++I)Text(Keys[I],235,261+I*33,Ash,1.07);
-        Rect(225,552,304,36,Dye(0x344a39));
-        Text(TEXT("N    Wait until morning  /  07:00"),235,561,Gold,1.06);
+        Rect(MenuUI::MorningX,MenuUI::MorningY,MenuUI::MorningWidth,MenuUI::MorningHeight,Dye(0x344a39));
+        Text(TEXT("N    Wait until morning  /  07:00"),MenuUI::MorningX+10,MenuUI::MorningY+9,Gold,1.06);
         Text(W->Version,235,605,Gold,.95);
         Rect(554,104,1,516,Dye(0x52604b));
         int Menu=W->Menu;
-        auto Rows=W->OptionsList();
-        int First=FMath::Clamp(Menu-5,0,Rows.Num()-11);
-        Text(FString::Printf(TEXT("PLAYTEST     /     %02d   of   %d"),Menu+1,Rows.Num()),590,107,Gold,1.);
-        for(int I=First;I<First+11;++I)
+        const auto Values=W->OptionsList();
+        const int First=MenuUI::First(Menu);
+        Text(FString::Printf(TEXT("PLAYTEST     /     %02d   of   %d"),Menu+1,MenuUI::Count),590,107,Gold,1.);
+        for(int Slot=0;Slot<MenuUI::Visible;++Slot)
         {
-            float Y=154+39*(I-First);
-            FString Left,Right;Rows[I].Split(TEXT("|"),&Left,&Right);
-            if(I==Menu)Rect(578,Y-9,483,37,Gold);
-            Text(Left,591,Y,I==Menu?Ink:Paper,1.1);
-            bool Adjust=I>0&&I<21;
-            Text(Right,Adjust?907:1045,Y,I==Menu?Ink:Ash,1.,2);
+            const int I=First+Slot;
+            const auto& Row=MenuUI::Rows[I];
+            const float Y=MenuUI::Top(Slot)+MenuUI::TextOffsetY;
+            if(I==Menu)Rect(MenuUI::RowX,MenuUI::Top(Slot),MenuUI::RowWidth,MenuUI::HighlightHeight,Gold);
+            Text(UTF8_TO_TCHAR(Row.Label),MenuUI::LabelX,Y,I==Menu?Ink:Paper,1.1);
+            const bool Adjust=Row.Adjustable();
+            Text(Values[I],Adjust?MenuUI::AdjustValueX:MenuUI::ValueX,Y,I==Menu?Ink:Ash,1.,2);
             if(Adjust){
-                Text(TEXT("-"),952,Y-3,I==Menu?Ink:Gold,1.22,1);
-                Text(TEXT("+"),1017,Y-3,I==Menu?Ink:Gold,1.22,1);
+                Text(TEXT("-"),MenuUI::MinusX,Y-3,I==Menu?Ink:Gold,1.22,1);
+                Text(TEXT("+"),MenuUI::PlusX,Y-3,I==Menu?Ink:Gold,1.22,1);
             }
         }
         Text(TEXT("Up / down    Choose      Left / right    Adjust"),590,594,Ash,1.);
         return;
     }
     if(D.KitchenOpen){
-        DrawKitchenMenu(*this,S,(Width-1280*S)*.5f,(Height-720*S)*.5f,D.Plot,D.KitchenPick,
+        DrawKitchenMenu(*this,S,(Width-MenuUI::DesignWidth*S)*.5f,(Height-MenuUI::DesignHeight*S)*.5f,D.Plot,D.KitchenPick,
             W->Binding(TEXT("Use")),W->Binding(TEXT("Menu")));
         return;
     }
     if(!P.HUD)return;
     if(D.PackOpen){
         const PackList Items=D.Contents();
-        DrawSatchel(*this,S,(Width-1280*S)*.5f,(Height-720*S)*.5f,Items,
+        DrawSatchel(*this,S,(Width-MenuUI::DesignWidth*S)*.5f,(Height-MenuUI::DesignHeight*S)*.5f,Items,
             Items.Find(D.Selected),W->Binding(TEXT("Use")),W->Binding(TEXT("Inspect")),D.Memory.SeedType());
         return;
     }

@@ -21,7 +21,7 @@ def check(value, reason):
     if not value:
         raise AssertionError(reason)
 
-def run(app, out, commands, verify, seconds=120, *, fixed=True, shortcut=False, detail=False, native_window=False, fps=30):
+def run(app, out, commands, verify, seconds=120, *, fixed=True, shortcut=False, detail=False, native_window=False, fps=30, viewport=None):
     if type(fps) is not int or fps not in (30,60,120) or (not fixed and fps!=30):
         raise ValueError("Expected 30, 60 or 120 Hz for fixed-step rehearsal only")
     out.mkdir(parents=True,exist_ok=False)
@@ -43,6 +43,7 @@ def run(app, out, commands, verify, seconds=120, *, fixed=True, shortcut=False, 
             shutil.copyfile(script,workspace/'walk.txt')
         width,height=(1920,1080) if detail else (1280,720)
         if native_window:width,height=2560,1440
+        if viewport is not None:width,height=viewport
         args=[f"-YWTest={workspace}","-Rehearsal","-windowed",f"-ResX={width}",f"-ResY={height}","-unattended","-NoSplash",
               "-NoScreenMessages","-NoCrashDialog","-stdout","-FullStdOutLogOutput",
               f"-abslog={workspace/'engine.log'}",f"-UserDir={workspace/'profile'}"]
