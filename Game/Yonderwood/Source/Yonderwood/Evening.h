@@ -11,6 +11,7 @@
 #include "SoftCarry.h"
 #include "Evening.generated.h"
 struct FPlaceTrial;
+struct FNearbyTrial;
 namespace Farm
 {
 struct Clay;
@@ -328,6 +329,18 @@ public:
     bool Sketch=false,BindingKey=false;
     TArray<FString> OptionsList() const;
     TSharedPtr<FPlaceTrial> PlaceTrial;
+    TSharedPtr<FNearbyTrial> NearScene;
+    void ClearNearby();
+    void ConfigureNearby(const FString& Command);
+    Farm::Footing::Support NearbyFloor(Farm::Footing::XY At) const;
+    double NearbyDepth(Farm::Point At) const;
+    bool NearbyStep(Farm::Point From,Farm::Point To) const;
+    void AimNearby(FVector Head,FVector View,FVector Pointer,bool Click);
+    bool PullNearby();
+    void AdvanceNearby(double Dt);
+    bool PlayNearStrike(class UAudioComponent* Voice);
+    void UpdateNearVoices(float Dt);
+    void RecordNearby(FJsonObject& State) const;
     FString Version,TestDir;
     FVector SurveyEye=FVector::ZeroVector;
     TArray<FString> Commands;

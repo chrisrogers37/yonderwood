@@ -99,6 +99,7 @@ struct Life
     MillVisit Mill;
     CottageObjects Home;
     FarmObjects Yard;
+    bool NearBell=false, NearBellBlocked=false;
     RoadObjects Road;
     Aim Choice=Aim::None;
     double AskedAt=0,SpeechTime=0;
@@ -205,6 +206,10 @@ struct Life
             Looking==Aim::Trough&&Row>=0&&Row<2&&TroughFull[Row],Pails.Occupant(PailHome),
             Busy||Lift>0||CanDip>0||Bucket.ReturnQueued||(Bucket.Active(Time)&&!LiftingHere));
         if(Pail.Managed)return Pail;
+        if(Looking==Aim::Bell && NearBell){
+            const bool ready=!NearBellBlocked && !Busy && PailHome<0 && Yard.Gesture>=.9;
+            return {true,ready,ready?"Ring the yard bell":""};
+        }
         return DecideOffer(Looking,Home,Yard,Moving,Crouched,Busy||PailHome>=0);
     }
     double SongIn=22,SongTime=0;

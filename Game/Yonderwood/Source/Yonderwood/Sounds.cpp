@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "NearbyBells.h"
 #include "HomesteadSound.h"
 #include "BreezeResponse.h"
 #include "WindowWind.h"
@@ -496,8 +497,18 @@ void AWalker::CottageSound(Farm::Aim Item)
     PlaySamples(CottageVoice,Audio,Prefs.Volume);
     CottageVoiceLeft=float(Audio.Num())/Rate;
 }
+bool AWalker::PlayNearStrike(UAudioComponent* Voice)
+{
+    if(Prefs.Volume<=0 || Sketch || Menu>=0)return false;
+    auto Audio=ObjectSamples(Farm::Aim::Bell,Day.Home,Day.Yard,Day.CookMask);
+    // The original waveform begins with the pull. The contact has already happened.
+    Audio.RemoveAt(0,int(Rate*Farm::Nearby::Bells::Contact),EAllowShrinking::No);
+    PlaySamples(Voice,Audio,Prefs.Volume);
+    return Voice->IsPlaying();
+}
 void AWalker::UpdateAudio(float Dt)
 {
+    if(NearScene)UpdateNearVoices(Dt);
     auto& Foley=Day.Foley;
     if(HomesteadVoice){
         const bool Start=Foley.Advance({Day.Time,Day.Loft,Day.Bucket,Day.ShutterStart,
