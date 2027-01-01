@@ -362,8 +362,8 @@ void AWalker::ShowPotter(const Farm::PotterFrame& Frame)
     const double T=Frame.Time;
     const V& Visitor=Frame.Visitor;
     FRotator Aim=V(Visitor.Y-Neck.X,-Visitor.X,Visitor.Z-Neck.Z-EyeLine).Rotation();
-    double Look=Ease(435,235,Visitor.Size2D())*Ease(132,72,FMath::Abs(Aim.Yaw));
-    double Pitch=FMath::Lerp(-34.,FMath::Clamp(Aim.Pitch,-15.,33.),Look);
+    const double Look=Frame.Look;
+    const double Pitch=FMath::Lerp(-34.,FMath::Clamp(Aim.Pitch,-15.,33.),Look)-5.*Frame.Dip;
     double Yaw=FMath::Lerp(-11.,FMath::Clamp(Aim.Yaw,-59.,59.),Look);
     Parts.FindChecked(TEXT("PotterHead"))->SetRelativeRotation(
         FRotator(Pitch+1.38*FMath::Sin(T*1.93),Yaw+1.42*FMath::Sin(T*1.35),-3*Look));

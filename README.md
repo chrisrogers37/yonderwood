@@ -4,11 +4,23 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## A World That Reacts
+## People Who Notice
 
-**`world-reacts-02` · Unreal Engine 5.9 · tested on Apple silicon**
+**`people-notice-01` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
+
+Follow the road to Glenoran and stand in front of Martin’s wheel. Give him time to look down again. Step back a pace, then return. Now walk six metres away, wait a moment and come back. Can you catch the small nod without talking to him? Try it with or without the jar, then watch Mabel’s hands at the bread counter. **H** hides the prompts.
+
+### A working resident in another town
+
+Give each resident one [ResidentVisit](Game/Yonderwood/Source/Yonderwood/ResidentVisit.h) per outing. Build a [ResidentSight](Game/Yonderwood/Source/Yonderwood/ResidentSight.h) from the stall origin, horizontal facing, neutral eye and opaque local boxes. In centimetres, local X points forward, Y points right and Z points up. Call `Observe` with the visitor’s world eye. Measure each new stall. The wheel and the low bread board allow sight over the top, while the counter posts hide an approach. Moving props and unregistered scenery need their own coverage.
+
+Call `Advance` once per active step. Keep work time independent. A clear approach within 320 cm for 0.15 seconds starts one glance. Stay at least 525 cm away for 0.75 seconds to leave. Re-entering during the three-second cooldown stays quiet. Speech takes priority. Feed `Pose()` to the resident’s existing animation and clear the visit at restart.
+
+[Compare the rotated stalls](Tools/test_resident_routines.cpp) with `clang++ -std=c++17 -Wall -Wextra -Werror Tools/test_resident_routines.cpp -o /tmp/yw-visits && /tmp/yw-visits`. The [recognition walk](Tools/resident_walks.py) checks each turn of the head against the wheel, hands and loaf.
+
+### A World That Reacts
 
 Watch a rose in the garden, then go inside and climb the ladder. Face the loft shutters. Press **E** or click to close them. Wait for the catch and listen as the cloth settles. Open them again. Can you tell which way the shutters are set with your eyes closed? Head out to the barn or pasture and look for the breeze on the water.
 
@@ -155,7 +167,7 @@ For the full test suite, quit the game and run `Tools/game verify --resume`. The
 | [Arms.cpp](Game/Yonderwood/Source/Yonderwood/Arms.cpp) and [Household.cpp](Game/Yonderwood/Source/Yonderwood/Household.cpp) | Finger poses, latch movement and carrying a bowl |
 | [KitchenCooking.cpp](Game/Yonderwood/Source/Yonderwood/KitchenCooking.cpp) and [spoon checks](Tools/spoon_walk.py) | Stirring motion and camera checks |
 | [Satchel.h](Game/Yonderwood/Source/Yonderwood/Satchel.h) and [SatchelView.cpp](Game/Yonderwood/Source/Yonderwood/SatchelView.cpp) | Inventory and inspection |
-| [Baker.cpp](Game/Yonderwood/Source/Yonderwood/Baker.cpp) and [PassingVisit.h](Game/Yonderwood/Source/Yonderwood/PassingVisit.h) | The baker’s hands, glance and response to a return visit |
+| [Baker.cpp](Game/Yonderwood/Source/Yonderwood/Baker.cpp) and [ResidentVisit.h](Game/Yonderwood/Source/Yonderwood/ResidentVisit.h) | The baker’s hands, glance and response to a return visit |
 | [ForestLife.cpp](Game/Yonderwood/Source/Yonderwood/ForestLife.cpp) and [Kingfisher.cpp](Game/Yonderwood/Source/Yonderwood/Kingfisher.cpp) | Birds in the woods and the flight across the river |
 | [Garden.h](Game/Yonderwood/Source/Yonderwood/Garden.h) and [Supper.h](Game/Yonderwood/Source/Yonderwood/Supper.h) | Garden cycles and sharing a meal |
 | [Scenarios](Tools/scenarios.py) and [game runner](Tools/game) | Repeatable playthroughs, measurements and release checks |

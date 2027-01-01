@@ -361,7 +361,7 @@ void AWalker::ShowBaker(const Farm::BakerFrame& Frame)
 
     V Pivot=Hinge(Neck),Visitor=Frame.Observer+StallFromBase;
     FRotator Aim=(V(-Visitor.X,-Visitor.Y,Visitor.Z)-Pivot-V(0,0,EyeLine)).Rotation();
-    double Pitch=FMath::Lerp(-33.+Lift,FMath::Clamp(Aim.Pitch,-17.,22.),Frame.Look);
+    const double Pitch=FMath::Lerp(-33.+Lift,FMath::Clamp(Aim.Pitch,-17.,22.),Frame.Look)-3.*Frame.Dip;
     double Yaw=FMath::Lerp(5.-9*Turn,FMath::Clamp(Aim.Yaw,-58.,58.),Frame.Look);
     Parts.FindChecked(TEXT("BakerHead"))->SetRelativeLocationAndRotation(Pivot,
         FRotator(Pitch+1.05*FMath::Sin(T*1.82),Yaw+1.28*FMath::Sin(T*1.29),-3.4*Frame.Look+1.9*Turn));

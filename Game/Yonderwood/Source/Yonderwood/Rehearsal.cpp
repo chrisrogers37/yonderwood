@@ -122,7 +122,26 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("pocket_preview"),int(Day.Preview));
     State->SetBoolField(TEXT("seed_preview"),Parts.FindChecked(TEXT("CarrySeeds"))->IsVisible());
     State->SetBoolField(TEXT("jam_preview"),Parts.FindChecked(TEXT("CarryJam"))->IsVisible());
-    State->SetNumberField(TEXT("baker_look"),BakerState.Look);
+    auto RecordVisit=[&](const FString& Prefix,const Farm::ResidentVisit& Visit){
+        const auto Cue=Visit.Pose();
+        const auto& View=Visit.Sight();
+        State->SetNumberField(Prefix+TEXT("starts"),Visit.Starts());
+        State->SetNumberField(Prefix+TEXT("returns"),Visit.Returns());
+        State->SetNumberField(Prefix+TEXT("distance"),View.Distance);
+        State->SetBoolField(Prefix+TEXT("clear"),View.State==Farm::ResidentSight::Result::Clear);
+        State->SetBoolField(Prefix+TEXT("blocked"),View.State==Farm::ResidentSight::Result::Blocked);
+        State->SetBoolField(Prefix+TEXT("tracking"),Cue.Tracking);
+        State->SetNumberField(Prefix+TEXT("look"),Cue.Look);
+        State->SetNumberField(Prefix+TEXT("dip"),Cue.Dip);
+        State->SetNumberField(Prefix+TEXT("age"),Cue.Age);
+    };
+    RecordVisit(TEXT("potter_"),PotterAttention);
+    RecordVisit(TEXT("baker_"),BakerState.Attention);
+    State->SetNumberField(TEXT("potter_pitch"),Parts.FindChecked(TEXT("PotterHead"))->GetRelativeRotation().Pitch);
+    State->SetNumberField(TEXT("potter_arm_pitch"),Parts.FindChecked(TEXT("PotterArms"))->GetRelativeRotation().Pitch);
+    State->SetBoolField(TEXT("potter_familiar"),Day.Trip.Familiar());
+    State->SetNumberField(TEXT("speech_left"),Day.SpeechTime);
+    State->SetNumberField(TEXT("baker_yaw"),Parts.FindChecked(TEXT("BakerHead"))->GetRelativeRotation().Yaw);
     State->SetNumberField(TEXT("baker_time"),BakerState.Work);
     State->SetNumberField(TEXT("baker_pitch"),Parts.FindChecked(TEXT("BakerHead"))->GetRelativeRotation().Pitch);
     State->SetNumberField(TEXT("loaf_height"),Parts.FindChecked(TEXT("BakerLoaf"))->GetRelativeLocation().Z);

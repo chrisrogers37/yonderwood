@@ -7,6 +7,7 @@
 #include "Life.h"
 #include "Arms.h"
 #include "BakerBehavior.h"
+#include "ResidentVisit.h"
 #include "SoftCarry.h"
 #include "Evening.generated.h"
 namespace Farm
@@ -131,6 +132,8 @@ public:
     void PreparePotter();
     void BuildPotter(const FVector& Yard);
     void UpdatePotter(Farm::Point P);
+    Farm::ResidentVisit PotterAttention;
+    void AdvancePotterAttention(double Dt);
     Farm::PotterFrame PotterCues() const;
     void ShowPotter(const Farm::PotterFrame& Frame);
     void PrepareErrand();

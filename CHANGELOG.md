@@ -1,5 +1,11 @@
 # Playtest notes
 
+## people-notice-01 · People Who Notice
+
+Visit Martin at the pottery. Leave the jar at home if you like. After his first glance, linger beside the wheel, then step back and come close again. He keeps working. Walk well away and come back to catch a small nod, with his hands still on the clay.
+
+Try the same walk at Mabel’s counter. Watch the loaf as she looks up. The posts can hide you from her. A conversation takes priority at the wheel, and you can still read a reply for as long as you need. A new morning keeps the visit. Restarting clears it.
+
 ## world-reacts-02 · A World That Reacts
 
 Close the loft shutters and listen as the wind and daytime birdsong fade. Open them again and watch the striped hems lift. The same gust moves the garden flowers and ripples the two troughs. Pause partway through a turn and the breeze waits for you.
