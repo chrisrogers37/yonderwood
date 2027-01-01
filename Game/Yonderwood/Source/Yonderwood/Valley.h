@@ -56,6 +56,8 @@ struct Valley
         const auto handle=WallIndex.Insert({box.Min.X,box.Min.Y,box.Max.X,box.Max.Y});
         if(!handle)UE_LOG(LogTemp,Fatal,TEXT("Invalid wall extents"));
     }
+    static bool InBounds(Point P);
+    bool ClearWalls(Point P,double Radius,const Point* From) const;
     bool CanStand(Point P,double Radius=26,const Point* From=nullptr) const;
     double Depth(Point P) const;
     Point HisChair()const{return Places[0]-Point(86.,0.);}

@@ -148,11 +148,12 @@ def _banks(w):
         if jumping:
             w.mark('creek_launch', x=(-5595.1, -5594.9), sprinting=True, depth=(0, .05),
                    grounded=True, takeoffs=0, landings=0)
-            # The first tick after launch still sprints. Wading then slows horizontal
-            # travel to 104 cm/s. Ticks 21 and 22 are blocked, before touchdown.
-            w.down('SpaceBar').wait(.02).mark('creek_air', sprinting=True, depth=(9, 10), **air)
-            w.wait(.66).mark('creek_stop', **air, **edge).wait(.02).mark('creek_fall', **air, **edge)
-            w.wait(.8).mark('creek_landed', hit_x=edge['x'], **landed, **edge).up('SpaceBar')
+            # This line misses the safe shelves. Refuse the launch before
+            # deep entry and finish the approach on supported shallows.
+            refused = dict(grounded=True, takeoffs=0, landings=0, jump=0, river_reject='outside')
+            w.down('SpaceBar').wait(.02).mark('creek_refused', sprinting=True, depth=(9, 10), **refused)
+            w.wait(.66).mark('creek_stop', **refused, **edge).wait(.02).mark('creek_hold', **refused, **edge)
+            w.wait(.8).mark('creek_rest', **refused, **edge).up('SpaceBar')
         else:
             w.wait(1.35).mark('creek_sprint', grounded=True, takeoffs=0, landings=0, **edge)
         w.up('W').up('LeftShift')
@@ -176,10 +177,10 @@ def _banks(w):
 
 def _check_banks(states):
     stop = states['creek_stop']
-    for name in ('creek_fall', 'creek_landed'):
+    for name in ('creek_hold', 'creek_rest'):
         check(abs(stop['x'] - states[name]['x']) < .01, name + ' drifted through the limit')
-    check(stop['z'] > states['creek_fall']['z'] > states['creek_landed']['z'], 'flight froze at water')
-    for name in ('creek_landed', 'lane_landed', 'shelf_landed'):
+    check(stop['z'] == states['creek_hold']['z'] == states['creek_rest']['z'], 'unsupported drift')
+    for name in ('creek_rest', 'lane_landed', 'shelf_landed'):
         row = states[name]
         check(abs(row['z'] - row['footing_z']) < .1, name + ' unsupported landing')
 

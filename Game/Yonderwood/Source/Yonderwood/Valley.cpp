@@ -1,4 +1,5 @@
 #include "Valley.h"
+#include "RiverSite.h"
 #include "NearbyQueries.h"
 #include "GroundSurface.h"
 #include "FootingPath.h"
@@ -277,7 +278,7 @@ double Valley::Bed(Point P)
         H=FMath::Lerp(H,-365.,Across*Along);
     }
     const double BarnEdge=FMath::Max(FMath::Abs(X-942.)-370.,FMath::Abs(Y+1210.)-375.);
-    return H*Ease(0,245,BarnEdge);
+    return River::Bed(X,Y,Water(P),H*Ease(0,245,BarnEdge));
 }
 bool Valley::Indoors(Point P){return GroundSurface::Indoors({P.X,P.Y});}
 bool Valley::IsBridge(Point P){return GroundSurface::IsBridge({P.X,P.Y});}
@@ -297,9 +298,9 @@ double Valley::Depth(Point P)const
         D=FMath::Max(D,Glenoran::WaterZ-Bed(P));
     return D;
 }
-bool Valley::CanStand(Point P,double R,const Point* From)const
+bool Valley::InBounds(Point P)
 {
-    if(FMath::Abs(P.Y)>11935||P.X>7935||P.X< -15535||Depth(P)>39)return false;
+    if(FMath::Abs(P.Y)>11935||P.X>7935||P.X< -15535)return false;
     if(P.X< -7935 && VillageEdge(P)>335 && TrailDistance(P,VillageRoad)>520
         && StockLane::YardEdge(P)>0 && StockLane::Distance(P)>365){
         // The river lane also opens through the old boundary. Fan out
@@ -307,6 +308,14 @@ bool Valley::CanStand(Point P,double R,const Point* From)const
         double Width=310.+310.*Ease(2600,3480,P.Y);
         if(P.Y>Glenoran::Bank(P.X) || TrailDistance(P,Glenoran::Lane())>Width)return false;
     }
+    return true;
+}
+bool Valley::CanStand(Point P,double R,const Point* From)const
+{
+    return InBounds(P)&&Depth(P)<=39&&ClearWalls(P,R,From);
+}
+bool Valley::ClearWalls(Point P,double R,const Point* From)const
+{
     if(From)return Nearby::ClearPath(WallIndex,{From->X,From->Y},{P.X,P.Y},R);
     return !WallIndex.Blocked(P.X,P.Y,R);
 }

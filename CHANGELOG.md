@@ -1,5 +1,13 @@
 # Playtest notes
 
+## readable-river-02 · A River You Can Read
+
+1 January 2027 · Face the bridge from the farm. Turn right before the planks and keep the water on your left. Wade between the rows of stones where you can see the gravel. Farther along, hold Shift and W and tap Space on the flat stone just before the water. Try jumping back, then take the bridge home.
+
+The ford is 24 cm deep in the middle. A running jump cleared the 2.90 m channel in both directions at 30, 60 and 120 Hz. You still need solid ground for the landing. A walking jump falls short and leaves you on the approach. The deeper water and the end of the market lane remain closed. The jump height and speed are unchanged.
+
+All 101 Mac checks, recovery, 92 C++ suites and 141 Python tests passed. The bridge still takes you back to the farm with dry feet. There is a faint seam at the edge of the gravel, and a little soil shows through the slabs. Windows and the feel of the jump still need a human playtest.
+
 ## living-canopy-02 · The Living Canopy
 
 1 January 2027 · Hold C beneath the hollow oak and look for light between the branches. Walk through the meadow pines and follow the river to a willow. At dusk, turn back and see if you can still pick out the track.

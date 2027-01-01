@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "RiverSite.h"
 #include "StockLane.h"
 #include "LandscapeGrid.h"
 #include "Clay.h"
@@ -769,7 +770,10 @@ void AWalker::Grove()
                 || (P.X> -181 && P.X<348 && P.Y>-3970 && P.Y< -3360) // bedroom
                 || (P.X>750 && P.X<1080 && P.Y>-3750 && P.Y< -3430) // privy
                 || (P.X> -510 && P.X<347 && P.Y>-3504 && P.Y< -2464);
-            bool Clear=Built||Sq((P.X+1080)/920.)+Sq((P.Y+6000)/880.)<1.||Valley::TrailDistance(P,Road)<120||Valley::CreekSide(P)<38
+            // Consume the same draws offstage for the two gravel approaches.
+            const bool Shore=FMath::Abs(P.X-River::CenterX)<495 &&
+                P.Y>=River::GapY-210 && P.Y<=River::FordY+210;
+            bool Clear=Built||Shore||Sq((P.X+1080)/920.)+Sq((P.Y+6000)/880.)<1.||Valley::TrailDistance(P,Road)<120||Valley::CreekSide(P)<38
                 || Valley::TrailDistance(P,MillRoute)<110 || StockLane::YardEdge(P)<95
                 || (P.X> -5790 && P.X< -3520 && P.Y>490 && P.Y<2250);
             Clay Offstage;

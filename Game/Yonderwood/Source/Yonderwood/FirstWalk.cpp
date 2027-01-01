@@ -1,6 +1,7 @@
 #include "Stock.h"
 #include "NearbyTarget.h"
 #include "FootingPath.h"
+#include <limits>
 #include "LoftWindow.h"
 #include "ShutterContact.h"
 #include "FarmWell.h"
@@ -343,6 +344,25 @@ void AWalker::RestOutside(AHands* H,float Dt)
     Eye->SetRelativeLocation(FMath::Lerp(Eye->GetRelativeLocation(),Seat-Position,Blend));
 }
 
+namespace
+{
+struct CreekReach
+{
+    const Valley& Terrain;
+    Footing::Support Ground(Footing::XY At)const { return Valley::Ground(At); }
+    double Depth(Footing::XY At)const { return Terrain.Depth({At.X,At.Y}); }
+    bool Gap(Footing::XY At)const { return River::InGap(At.X,At.Y); }
+    // Open sky only. All solid obstructions here occupy their entire footprint.
+    double Roof(Footing::XY)const { return std::numeric_limits<double>::infinity(); }
+    River::Reject Clear(Footing::XY From,Footing::XY To)const
+    {
+        const Point A(From.X,From.Y),B(To.X,To.Y);
+        if(!Valley::InBounds(B))return River::Reject::Boundary;
+        return Terrain.ClearWalls(B,26.,&A)?River::Reject::None:River::Reject::Wall;
+    }
+};
+}
+
 void AWalker::MovePlayer(float Dt,AHands* H)
 {
     if(Action(H,TEXT("Run"),true))Day.Jog=!Day.Jog;
@@ -355,22 +375,31 @@ void AWalker::MovePlayer(float Dt,AHands* H)
     // Pressed includes a release and another press between two updates.
     // Re-arm once per frame. Every committed substep still sees JumpDown.
     if(Pressed)Day.Feet.JumpHeld=false;
-    const bool CanJump=Pressed&&!Upstairs&&!Day.Crouched;
+    bool CanJump=Pressed&&!Upstairs&&!Day.Crouched;
     const auto Ground=[this,Upstairs](Footing::XY At){
         if(NearScene)return NearbyFloor(At);
         return Upstairs?Footing::Support{344.,-1,1}:Valley::Ground(At);
     };
     Point P=XY(Position);
-    const bool Wade=(NearScene?NearbyDepth(P):Map.Depth(P))>3;
+    const bool AtStream=!NearScene&&!RoadTrial&&!Upstairs&&River::NearCrossings(P.X,P.Y);
+    const bool Wade=!(Day.Stream.Plan.Active&&Day.Stream.Plan.Deep)&&(NearScene?NearbyDepth(P):Map.Depth(P))>3;
     auto Axis=[&](const TCHAR* Pos,const TCHAR* Neg){return int(Action(H,Pos))-int(Action(H,Neg));};
     FVector Dir(Axis(TEXT("Forward"),TEXT("Back")),Axis(TEXT("Right"),TEXT("Left")),0);
     Dir=FRotator(0,Heading,0).RotateVector(Dir.GetSafeNormal());
     bool Fast=Action(H,TEXT("Sprint"))&&!Wade&&!Day.Crouched;
     bool Sprint=Fast&&(!Prefs.Stamina||!Day.Exhausted);
     float Speed=Day.Crouched?88:(Wade?104:(Sprint?Prefs.Sprint:((Day.Jog||Fast)?Prefs.Run:Prefs.Walk)));
-    Point Delta=XY(Dir)*Dt*Speed;
-    int Steps=FMath::Max(1,FMath::CeilToInt(Delta.Size()/7.));
-    Point Old=P;
+    const Point Old=P;
+    const CreekReach Reach{Map};
+    auto Receive=[&](const Footing::Event& Event){Day.StepsTaken.Receive(Event,Prefs.Volume>0);};
+    double Remaining=Dt;
+    if(AtStream||Day.Stream.Plan.Active){
+        Remaining=Day.Stream.Begin(Day.Feet,{Dir.X*Speed,Dir.Y*Speed},Speed,Dt,
+                                   JumpDown,CanJump,Reach,Receive);
+        P=Point(Day.Feet.At.X,Day.Feet.At.Y);
+    }
+    const Point Delta=XY(Dir)*Remaining*Speed;
+    const int Steps=Remaining>0?FMath::Max(1,FMath::CeilToInt(Delta.Size()/7.)):0;
     // Push through the doorway just by walking. Wait for the leaf to clear.
     if(!Day.DoorOpen&&Day.Gesture.Kind!=Handling::Latch&&FMath::Abs(P.Y+2984)<61&&
        ((P.X<=-430&&P.X>-502&&Dir.X>.4)||(P.X>-430&&P.X<-252&&Dir.X<-.4)))
@@ -396,16 +425,24 @@ void AWalker::MovePlayer(float Dt,AHands* H)
     // A rejected attempt spends no time and produces no cue. When blocked,
     // advance in place so the same jump can end even against a closed door.
     auto Advance=[&](Point To){
-        const auto Result=Footing::TryMove(Day.Feet,{To.X,To.Y},double(Dt)/Steps,Speed,
+        if(AtStream){
+            const auto Part=River::Advance(Day.Feet,{To.X,To.Y},Remaining/Steps,Speed,
+                                           JumpDown,CanJump,false,Reach);
+            Day.Stream.Record(Part,Reach,Receive);
+            if(!Part.Motion.Accepted)return false;
+            P=To;
+            return true;
+        }
+        const auto Result=Footing::TryMove(Day.Feet,{To.X,To.Y},Remaining/Steps,Speed,
                                            JumpDown,CanJump,Ground);
         if(!Result.Accepted)return false;
         if(RoadTrial && P!=To)StepSettlement(P,To);
         for(int J=0;J<Result.Count;++J)
-            Day.StepsTaken.Receive(Result.Events[J],Prefs.Volume>0);
+            Receive(Result.Events[J]);
         P=To;
         return true;
     };
-    auto Try=[&](Point To){return CanMove(To)&&Advance(To);};
+    auto Try=[&](Point To){return (AtStream||CanMove(To))&&Advance(To);};
     for(int I=0;I<Steps;++I)
     {
         const Point To=P+Delta/Steps;
