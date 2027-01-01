@@ -1,5 +1,13 @@
 # Playtest notes
 
+## cooking-action-01 · One Clock for Cooking
+
+1 January 2027 · The pot takes a bunch once, when you confirm it. Pause mid-stir and the spoon and sound wait together. Walk away after resuming and the vegetables stay in the pot. The first crop still determines which seeds appear in the morning.
+
+One [cooking action](Tools/cooking-action.md) now gives the broth, spoon, camera and stirring sound their timing. Recipes and the 2.4-second stir are unchanged. We compared 220 checkpoints on five walks and 519 more at 30, 60 and 120 Hz. Gameplay matched at every checkpoint. Recorded stereo samples matched at each rate.
+
+All 98 Mac checks passed, including a fresh start through the installed shortcut. Recovery, 81 C++ suites and 119 Python tests also passed. Windows and listening on physical speakers still need a playtest.
+
 ## menu-contract-01 · One Menu, One Definition
 
 1 January 2027 · The pause menu keeps its layout, keys and click targets. Resetting World clock with Enter or a click leaves your chosen walking pace alone. Clicking Restore defaults, Restart evening or Quit to desktop still selects the row and waits for Enter.

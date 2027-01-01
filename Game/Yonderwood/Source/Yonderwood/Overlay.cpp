@@ -338,7 +338,7 @@ void AFarmHUD::DrawHUD()
         if(!AskSheep)return;
     }
     if(D.Looking==Aim::None||D.Looking==Aim::Occupied)return;
-    if(D.Looking==Aim::Pot&&D.CookTime>0)return;
+    if(D.Looking==Aim::Pot&&D.Cooking.Active())return;
     if(D.Looking==Aim::Fergus&&!D.Mill.Ready())return;
     if(IsRoadObject(D.Looking)&&(D.Touch>0||!D.Road.CanUse(D.Looking)))return;
     if(Offer.Managed){

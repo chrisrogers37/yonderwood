@@ -23,20 +23,9 @@ void AWalker::OfferHarvest()
 void AWalker::AddIngredient(int Pick)
 {
     auto& D=Day;
-    auto& Plot=D.Plot;
-    const int Prior=Plot.Recipe;
-    int Mask=0;
-    for(int Type=0;Type<3;++Type)
-        if((Pick==3||Type==Pick)&&Plot.Produce[Type])Mask|=1<<Type;
-    if(!Mask||!(Pick==3?Plot.AddToSoup():Plot.AddOne(Pick)))return;
-
-    // A step away mid-stir must never spend a second bunch or lose the gift.
-    D.Memory.RememberHarvest(Plot.FirstIngredient);
+    if(!D.Cooking.Start(D.Plot,D.Memory,Pick))return;
     D.KitchenOpen=false;
-    D.CookPrior=Prior;
-    D.CookMask=Mask;
     D.HearthStartHeight=D.Stance;
-    D.CookTime=2.4;
     D.Touch=D.Inspect=D.ParcelLift=D.SpeechTime=D.HintTime=0;
     D.Preview=Pocket::None;
     CookingSound();

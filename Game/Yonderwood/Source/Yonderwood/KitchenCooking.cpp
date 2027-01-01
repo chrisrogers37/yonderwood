@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "CookingAction.h"
 #include "Clay.h"
 #include "Camera/CameraComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -212,8 +213,8 @@ void AWalker::ShowCooking()
     const V Observer=View.GetLocation();
     const double Distance=V::Dist2D(Observer,SurfaceAt);
     const bool Near=Day.Inside&&Distance<395;
-    const bool Cooking=Day.CookTime>0&&Near;
-    const double Age=2.4-Day.CookTime,T=Day.Time;
+    const bool Cooking=Day.Cooking.Active()&&Near;
+    const double Age=Farm::CookingAction::StrokeTime(Day.Cooking.Elapsed()),T=Day.Time;
     const V Back=(Observer-SurfaceAt).GetSafeNormal2D();
     const V Side=Back^V::UpVector;
     const Stirring Stroke(Age,Observer);
@@ -236,10 +237,10 @@ void AWalker::ShowCooking()
     }
     for(int I=0;I<3;++I){
         const double F=FMath::Clamp((Age-.32-I*.043)/.35,0.,1.);
-        const bool Adding=Cooking&&(Day.CookMask&(1<<I));
+        const bool Adding=Cooking&&(Day.Cooking.Mask()&(1<<I));
         auto* Cut=Piece(Toss[I]);
         Cut->SetVisibility(Adding&&F<1.);
-        const bool Floating=(Day.Plot.Recipe&(1<<I))&&(!Adding||F>=1||(Day.CookPrior&(1<<I)));
+        const bool Floating=(Day.Plot.Recipe&(1<<I))&&(!Adding||F>=1||(Day.Cooking.Prior()&(1<<I)));
         if(Cut->IsVisible()){
             V Start=(F>0?Launch:Hand)+Side*((I-1)*4.8)+V(0,0,I%2*1.5);
             V End=SurfaceAt+Side*((I-1)*7.)+Back*3.;
@@ -255,7 +256,7 @@ void AWalker::ShowCooking()
             const bool Inner=J%3==0;
             const int Slot=Inner?I+J:I+3*(J-1-J/3);
             const double Roll=T*2.3+I*3.1+J*2.4;
-            const double SwirlAngle=Day.BrothTurn*(Inner?1.12:.78);
+            const double SwirlAngle=Day.Cooking.BrothTurn()*(Inner?1.12:.78);
             const double SliceAngle=SwirlAngle+Slot*UE_PI/(Inner?3.:6.)+.043*FMath::Sin(Roll*.51);
             const double Radius=(Inner?7.4:15.)+.74*FMath::Sin(Roll*.63);
             V At=SurfaceAt+V(Radius*FMath::Cos(SliceAngle),Radius*FMath::Sin(SliceAngle),0);

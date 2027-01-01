@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "CookingAction.h"
 #include "NearbyBells.h"
 #include "HomesteadSound.h"
 #include "BreezeResponse.h"
@@ -137,7 +138,7 @@ double ObjectDuration(Farm::Aim Item)
 {
     using Farm::Aim;
     switch(Item){
-    case Aim::Pot:return 2.4;
+    case Aim::Pot:return Farm::CookingAction::Duration;
     case Aim::Spinner:return 4.;
     case Aim::Bell:return 2.8;
     case Aim::Stone:return 1.66;
@@ -165,7 +166,7 @@ TArray<int16> ObjectSamples(Farm::Aim Item,const Farm::CottageObjects& Home,cons
         // The hand reaches the fixtures at .20 s. The hood stops at .68 and the lid at .74.
         switch(Item){
         case Aim::Pot:
-            Y=SoupStir(T,CookMask,Low,Mid);
+            Y=SoupStir(Farm::CookingAction::StrokeTime(T),CookMask,Low,Mid);
             break;
         case Aim::Lantern:
             Y=.05*Tap(T-.19,1670,.019,Dry)
@@ -490,7 +491,7 @@ void AWalker::CookingSound()
 void AWalker::CottageSound(Farm::Aim Item)
 {
     if(!CottageVoice||Prefs.Volume<=0||Sketch||Menu>=0)return;
-    const auto Audio=ObjectSamples(Item,Day.Home,Day.Yard,Day.CookMask);
+    const auto Audio=ObjectSamples(Item,Day.Home,Day.Yard,Day.Cooking.Mask());
     if(Audio.IsEmpty())return;
     // Keep a single voice outside the looping layers. A fresh queue isolates rapid retriggers.
     CookingVoice=Item==Farm::Aim::Pot;
@@ -500,7 +501,7 @@ void AWalker::CottageSound(Farm::Aim Item)
 bool AWalker::PlayNearStrike(UAudioComponent* Voice)
 {
     if(Prefs.Volume<=0 || Sketch || Menu>=0)return false;
-    auto Audio=ObjectSamples(Farm::Aim::Bell,Day.Home,Day.Yard,Day.CookMask);
+    auto Audio=ObjectSamples(Farm::Aim::Bell,Day.Home,Day.Yard,Day.Cooking.Mask());
     // The original waveform begins with the pull. The contact has already happened.
     Audio.RemoveAt(0,int(Rate*Farm::Nearby::Bells::Contact),EAllowShrinking::No);
     PlaySamples(Voice,Audio,Prefs.Volume);
@@ -527,7 +528,7 @@ void AWalker::UpdateAudio(float Dt)
     }
     // Procedural waves produce silence after the queue empties until explicitly stopped.
     if(CottageVoice&&(CottageVoiceLeft>0||CottageVoice->IsPlaying())){
-        const bool Cancelled=CookingVoice&&Day.CookTime<=0;
+        const bool Cancelled=CookingVoice&&!Day.Cooking.Active();
         CottageVoiceLeft=Prefs.Volume>0&&!Cancelled?FMath::Max(0.f,CottageVoiceLeft-Dt):0.f;
         if(CottageVoiceLeft<=0){CookingVoice=false;CottageVoice->Stop();}
         else{
