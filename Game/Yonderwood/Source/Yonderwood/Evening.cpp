@@ -4,8 +4,10 @@
 #include "Engine/GameViewportClient.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Materials/MaterialInterface.h"
+#include "Dom/JsonObject.h"
 #include "InputKeyEventArgs.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "Serialization/JsonSerializer.h"
 
 AEvening::AEvening()

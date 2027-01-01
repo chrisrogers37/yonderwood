@@ -11,7 +11,10 @@
 #include "BakerSight.h"
 #include "PlaceDefinition.h"
 #include "Glenoran.h"
+#include "Wayfinding.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
 #include "Camera/CameraComponent.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -84,7 +87,7 @@ void AWalker::SetUp()
     PrepareKingfisher();
     BankLife();
     MarketBreeze();
-    Wayfinding();
+    Farm::BuildWayfinding(Map, Land, Grain);
     PreparePotter();
     Watermill();
     PrepareMillWheel();

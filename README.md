@@ -4,13 +4,19 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## The Second Settlement
+## Unreal Build Boundaries
 
-**`second-settlement-01` · Unreal Engine 5.9 · tested on Apple silicon**
+**`build-boundaries-02` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
 Walk from Etta’s gate to the bridge. Watch the curve of the road and listen for the change from grass to planks. Turn around and head home. You can also go straight inside for supper.
+
+### Follow the signs to the river
+
+Look for the pail on the well roof in Glenoran. Pass the bread stall and follow the low stone walls. The second post sits on your right as the path bends toward the willows. Restart the evening and try the same walk.
+
+Contributors can now [build scenery](Tools/scenery-builders.md) without including the player header. The wayfinding example takes the valley, the mounting component and the existing material. Both signposts keep their original positions and walking obstacles.
 
 ### Ring a bell in each yard
 

@@ -1,4 +1,9 @@
-#include "Evening.h"
+#include "Wayfinding.h"
+#include "Components/SceneComponent.h"
+#include "GameFramework/Actor.h"
+#include "Math/RandomStream.h"
+#include "Clay.h"
+#include "Valley.h"
 #include "Woodwork.h"
 
 using namespace Farm;
@@ -96,7 +101,7 @@ void MooringLine(Clay& M,V Cap)
 }
 }
 
-void AWalker::Wayfinding()
+void Farm::BuildWayfinding(Valley& Map, USceneComponent* Land, UMaterialInterface* Grain)
 {
     Clay Carving;
     Carving.Joinery=true;

@@ -6,8 +6,10 @@ public class Yonderwood : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[] {
-            "Core", "CoreUObject", "Engine", "ApplicationCore", "InputCore",
-            "ProceduralMeshComponent", "Json", "SlateCore", "Slate", "AudioMixer"
+            "Core", "CoreUObject", "Engine", "InputCore", "ProceduralMeshComponent"
+        });
+        PrivateDependencyModuleNames.AddRange(new[] {
+            "ApplicationCore", "Json", "SlateCore", "Slate", "AudioMixer"
         });
     }
 }

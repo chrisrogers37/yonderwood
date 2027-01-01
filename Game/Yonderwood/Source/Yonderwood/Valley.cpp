@@ -4,13 +4,21 @@
 #include "FootingPath.h"
 #include "StockLane.h"
 #include "Glenoran.h"
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 
 namespace Farm
 {
 namespace
 {
+Point ReadPoint(const TArray<TSharedPtr<FJsonValue>>& A)
+{
+    return {A[0]->AsNumber(),A[1]->AsNumber()};
+}
+
 // Fixed host pass. Experimental settlements have their own route sets.
 constexpr const TCHAR* TracedTrails[]{
     TEXT("toLake"),TEXT("highTrail"),TEXT("viewpoint"),TEXT("west"),
