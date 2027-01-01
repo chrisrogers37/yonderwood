@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "ClimateFile.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
 #include "Engine/GameViewportClient.h"
@@ -104,6 +105,7 @@ AWalker::AWalker()
 void AWalker::BeginPlay()
 {
     Super::BeginPlay();
+    Farm::Climate::PackagedCatalog();
     const FString Tuning=FPaths::ProjectContentDir()/TEXT("Tuning/farm.json");
     FString Source;
     TSharedPtr<FJsonObject> Data;

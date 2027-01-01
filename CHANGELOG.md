@@ -1,5 +1,11 @@
 # Playtest notes
 
+## regional-climate-01 · A Climate for Each Region
+
+1 January 2027 · The cottage and Glenoran share the same climate all the way across the bridge. For each four hours of world time, the valley settings give clear skies a 45% chance, overcast 30%, rain 15% and mist 10%. A condition can repeat. The sky and breeze still look as they did before.
+
+In the [two-package test](Tools/Climate.md), one edit gives the neighboring yard a 100% chance of rain. The home yard keeps its usual chances on the way out and back. The test checks the settings the game loaded. Visible weather changes come later.
+
 ## beyond-the-bend-01 · Beyond the Bend
 
 1 January 2027 · In the optional west road rehearsal, ring the bell by the flowers and leave the full pail at the far well. Turn around by the blue door, sprint back and walk the road again. On the twentieth return the pail is still there. Each bell rings only when you pull it.
