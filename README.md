@@ -4,13 +4,19 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## Garden Component Lifetimes
+## Stable Interaction IDs
 
-**`garden-bindings-01` · Unreal Engine 5.9 · tested on Apple silicon**
+**`interaction-ids-01` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
 Walk from Etta’s gate to the bridge. Watch the curve of the road and listen for the change from grass to planks. Turn around and head home. You can also go straight inside for supper.
+
+### Five familiar sounds
+
+Ring the yard bell, come back through the cottage door and carry an empty pail to the garden well. Turn the crank in the village and listen to the spoon back at the hearth. Does anything sound different to you?
+
+The [interaction guide](Tools/interaction-ids.md) shows how to give a new action a permanent number so older walks and familiar sounds keep working.
 
 ### Back to the same row
 

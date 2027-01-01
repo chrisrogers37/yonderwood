@@ -1,4 +1,5 @@
 """A continuous herb outing and isolated checks of the satchel and visits."""
+from interaction_ids import Aim
 
 PATCH = (-1480, -5520)
 BENCH = (900, -2010)
@@ -29,7 +30,7 @@ def installed_chamomile(w):
     w.shot('herb_branch', hud=False, **GROWING)
     w.go(*cut[7]).go(-1570, -5220).look(-54, -18)
     w.shot('herb_clearing', hud=False, **GROWING)
-    w.go(*PATCH).look(5, -47).shot('herb_heads', hud=False, target=39, **GROWING)
+    w.go(*PATCH).look(5, -47).shot('herb_heads', hud=False, target=Aim.Chamomile, **GROWING)
     w.key('H').key().mark('herb_picked', pockets=1, **PACKED)
     w.key('Q').shot('herb_satchel', satchel=True, selected=0, pockets=1, **PACKED)
     w.wait(1).key().wait(1.35).key('H').look(-35, -12)
@@ -40,12 +41,12 @@ def installed_chamomile(w):
     path(w, YARD).look(0, -5).wait(.35)
     w.shot('herb_shed', hud=False, **PACKED)
     w.go(720, -1880).look(0, -6).wait(.3).shot('shed_inside', hud=False, **PACKED)
-    w.go(*BENCH).look(0, -35).shot('herb_board', hud=False, target=40, **PACKED)
+    w.go(*BENCH).look(0, -35).shot('herb_board', hud=False, target=Aim.HerbBench, **PACKED)
     w.key().wait(1.1).shot('herb_bunch', hud=False, pockets=0, etta_noticed=False, **DRYING)
     w.go(725, -1880).look(-78, -14).shot('shed_rack', hud=False, **DRYING)
     path(w, YARD[::-1])
     w.key('H').key('R').enter().go(-194, -2984).go(-156, -3122)
-    w.aim((-178, -3260, 134)).mark('herb_home', target=7, inside=True, greetings=0,
+    w.aim((-178, -3260, 134)).mark('herb_home', target=Aim.Greet, inside=True, greetings=0,
                                    woman='mending', invites=0, etta_noticed=False, **DRYING)
     w.key().wait(.7).shot('herb_thanks', speaker='Etta', words=THANKS, greetings=1,
                           etta_noticed=True, **DRYING)
@@ -87,26 +88,26 @@ def herb_details():
     click(1038, 98).mark('empty_closed', satchel=False, menu=-1, **GROWING)
     w.key('Q').down('W').down('E').wait(.07).up('W').up('E').wait(.2)
     w.mark('leave_empty', satchel=False, pockets=0, **GROWING)
-    bench().key().wait(1).mark('empty_bench', target=40, pockets=0, **GROWING)
+    bench().key().wait(1).mark('empty_bench', target=Aim.HerbBench, pockets=0, **GROWING)
     w.key('H')
     martin().at(*STEP).wait(.3).key('H')
-    martin().shot('first_company', speaker='Potter', reply=0, **JAR_START,
+    martin().shot('first_company', speaker='Potter', reply=Aim.NONE, **JAR_START,
                   words="Come closer. See how the clay spins on the wheel?")
     w.go(-14350, -1790).wait(.5)
     morning(w)
-    martin().shot('return_company', speaker='Potter', reply=0, **JAR_START,
+    martin().shot('return_company', speaker='Potter', reply=Aim.NONE, **JAR_START,
                   words="Back again, Cade? I'm glad of the company.")
-    patch().shot('morning_patch', clock=(31, 31.1), target=39, **GROWING)
+    patch().shot('morning_patch', clock=(31, 31.1), target=Aim.Chamomile, **GROWING)
     click().wait(1.05)
     click().wait(1.05).mark('picked_twice', pockets=1, **PACKED)
     morning(w)
     patch().key().wait(1).mark('still_cut', clock=(55, 55.1), pockets=1, **PACKED)
-    martin().shot('potter_herbs', speaker='Potter', reply=0, pockets=1, **PACKED, **JAR_START,
+    martin().shot('potter_herbs', speaker='Potter', reply=Aim.NONE, pockets=1, **PACKED, **JAR_START,
                   words="Is that chamomile, Cade? I can smell it over the wet clay.")
 
     # Leave a question unanswered, then borrow the jar and inspect both items.
-    w.at(*STEP).aim(CROCK).key().wait(.55).mark('jar_offer', reply=22, **PACKED)
-    w.look(115, 0).mark('left_offer', reply=0, **PACKED, **JAR_START)
+    w.at(*STEP).aim(CROCK).key().wait(.55).mark('jar_offer', reply=Aim.Crock, **PACKED)
+    w.look(115, 0).mark('left_offer', reply=Aim.NONE, **PACKED, **JAR_START)
     w.aim(CROCK).key().wait(.5).key().wait(1.1)
     bench().key('Q').mark('pack_open', satchel=True, selected=0, pockets=2, **PACKED, **ON_LOAN)
     w.key('Right').wait(.75).shot('pack_wait', satchel=True, selected=1, pockets=2, **PACKED)
@@ -123,7 +124,7 @@ def herb_details():
     w.key('Q').down('W').down('E').wait(.07).up('W').up('E').wait(.2)
     w.mark('leave_full', satchel=False, pockets=2, **PACKED)
     bench()
-    click().wait(1.1).shot('placed_click', target=40, pockets=1, etta_noticed=False, **DRYING, **ON_LOAN)
+    click().wait(1.1).shot('placed_click', target=Aim.HerbBench, pockets=1, etta_noticed=False, **DRYING, **ON_LOAN)
     click().wait(1.1).key('Q').shot('only_jar', selected=1, pockets=1, **DRYING, **ON_LOAN)
     w.key('Q').option(3, 'Left', 4).close().key('H')
     w.at(145, -1880).look(0, -5).wait(.7).shot('shed_dusk', hud=False, preview=20, **DRYING)

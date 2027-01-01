@@ -1,5 +1,6 @@
 """Matched controller trips at the rehearsal's fixed 30 Hz. Isolated bank probes follow supper."""
 from math import ceil, cos, floor, tau
+from interaction_ids import Aim
 from free_hand_walk import BARN, ONE_EACH
 from homestead_walks import HOME, carrying
 from probe import check
@@ -208,7 +209,7 @@ def footing_walk():
             load = carrying(0, False) if loaded else HOME
             w.mark(prefix+'fresh', stamina_on=True, stamina=1, takeoffs=0, landings=0)
             if loaded:
-                path(w.key('R'), LANE).go(*BARN).look(-90, -42).mark(prefix+'offer', target=45)
+                path(w.key('R'), LANE).go(*BARN).look(-90, -42).mark(prefix+'offer', target=Aim.Pail)
                 w.key().wait(.85).mark(prefix+'lift', **load)
                 path(w, LANE[::-1]).go(*STEP).key('R')
             if mode == 'run':
@@ -246,7 +247,7 @@ def footing_walk():
 
     # Come all the way back with the same empty bucket, then use the usual invitation.
     w.key('R').go(-4800, -1016).go(-3594, -766).route('home').go(*STEP)
-    path(w, LANE).go(*BARN).look(-90, -42).shot('tread_return', target=45, **planted)
+    path(w, LANE).go(*BARN).look(-90, -42).shot('tread_return', target=Aim.Pail, **planted)
     w.key().wait(1).mark('tread_home', **HOME)
     path(w, LANE[::-1]).go(*STEP).key('R').invitation().go(-291, -2984).look(-10, -11)
     w.wait(10).shot('tread_supper', inside=True, landings=1, **SEATED)

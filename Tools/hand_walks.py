@@ -1,4 +1,5 @@
 """Contact, interruption and release with normal controls and the HUD off."""
+from interaction_ids import Aim
 
 
 def hands_stress():
@@ -66,7 +67,7 @@ def hands_stress():
     w.wait(.26).mark('h_gathered',picked=1,bunches=1,held_crop=0,
                      right_grip='handle',right_height=(-25,-15),handle_error=(0,.01))
 
-    w.at(*STEP).aim((-424,-2944,135)).wait(.3).mark('h_latch_aim',target=6)
+    w.at(*STEP).aim((-424,-2944,135)).wait(.3).mark('h_latch_aim',target=Aim.Door)
     w.key().shot('h_latch_reach',door_uses=0,door_angle=0)
     w.wait(.1).shot('h_latch',door_uses=1,right_grip='latch',door_angle=(0,.16),
                   latch_error=(0,.05),latch_press=(-30,-22))

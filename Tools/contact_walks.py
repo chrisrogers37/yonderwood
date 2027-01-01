@@ -1,6 +1,7 @@
 """Frame-level checks for loading a pail and supporting a folded blanket."""
 from math import nextafter
 
+from interaction_ids import Aim
 from probe import check
 from homestead_walks import HOME, carrying
 from touch_checks import held
@@ -12,7 +13,7 @@ BAIL = dict(right_curl=1., right_bend=(0., 22.), **held('right', 'bail'))
 
 def pickup(w, prefix, home):
     spot = (328, -487) if home else (940, -1280)
-    w.at(*spot).look(-90, -42).shot(prefix + '_yard', target=45, **HOME)
+    w.at(*spot).look(-90, -42).shot(prefix + '_yard', target=Aim.Pail, **HOME)
     w.down('E').wait(.01).up('E')
     for i in range(21):
         grip = dict(right_grip='handle', pail=home, bucket_visible=True, show_can=False,
@@ -85,7 +86,7 @@ def contact_walk():
                       'Cloth changed during pause')
 
     w = pen(flock(Contact().wait(.75).key('R'))).wait(1.5).key('H')
-    w.at(1100, -1290).look(-90, -27).shot('shelf', target=16, sheep='settled')
+    w.at(1100, -1290).look(-90, -27).shot('shelf', target=Aim.Blanket, sheep='settled')
     w.down('E').wait(.01).up('E')
     for i in range(36):
         w.shot(f'fold_{i:02}', hud=False, visible_arms=2, left_grip='cloth',
@@ -97,7 +98,7 @@ def contact_walk():
     w.up('S').key('Escape').mark('pause', menu=0).wait(.45).mark('held', menu=0)
     w.key('Escape').wait(.5).shot('still', wool_drop=(1.90, 1.92), wool_sway=0., **WOOL)
     w.at(1100, -1290).look(-90, -27).key().wait(1.)
-    w.at(1100, -1512).look(90, -50).mark('back_shelf', target=16, folded=True)
+    w.at(1100, -1512).look(90, -50).mark('back_shelf', target=Aim.Blanket, folded=True)
     w.down('E').wait(.01).up('E')
     for i in range(36):
         w.mark(f'back_{i:02}', snap=i in (11, 17, 29), visible_arms=2, left_grip='cloth',
@@ -108,12 +109,12 @@ def contact_walk():
             w.wait(.01)
     for name, home in (('barn', 0), ('pen', 1)):
         pickup(w.key('H').reset().key('H'), name, home)
-        w.key().wait(.8).mark(name + '_down', target=45, right_grip='empty', **HOME)
+        w.key().wait(.8).mark(name + '_down', target=Aim.Pail, right_grip='empty', **HOME)
         w.key().key().mark(name + '_repeat', pail=home, pail_scale=1., bucket_busy=True,
                            pail_travel=(0., .01), right_grip='handle')
         w.wait(1.2).mark(name + '_returned', right_grip='empty', **HOME)
     # Cross the shortest-arc discontinuity at the far face of the pasture pail.
-    w.at(478, -616).look(-173, -42).mark('far', target=45)
+    w.at(478, -616).look(-173, -42).mark('far', target=Aim.Pail)
     w.down('E').wait(.01).up('E').wait(.42).mark('before_turn', pail=1, bucket_busy=True, **BAIL)
     w.do('look', -171, -42).mark('after_turn', pail=1, bucket_busy=True, **BAIL)
     return w.wait(.5).shot('reverse', hud=False, **carrying(1, False), **BAIL)

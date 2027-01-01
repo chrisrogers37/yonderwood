@@ -1,4 +1,5 @@
 import unittest
+from interaction_ids import Aim
 from free_hand_walk import free_hand_walk, ONE_EACH
 from test_homestead import samples
 
@@ -20,7 +21,7 @@ class FreeHand(unittest.TestCase):
                                   ('pause', 'base_gap', 1.), ('tended', 'stored_0', False),
                                   ('occupied', 'stored_1', False), ('manual_lift', 'pail', 0),
                                   ('dawn', 'rest_water_0', True), ('turned', 'copies_1', 0),
-                                  ('missed_well', 'doing', 5), ('after_miss', 'pail', -1),
+                                  ('missed_well', 'doing', Aim.Lake), ('after_miss', 'pail', -1),
                                   ('restart', 'rest_yard_1', 2), ('pour', 'bucket_stream', False)]:
             with self.subTest(label=label, key=key):
                 changed = {**states, label: {**states[label], key: value}}

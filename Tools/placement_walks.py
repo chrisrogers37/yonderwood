@@ -1,4 +1,5 @@
 """Track the same pail from a loaded hand to a usable spot in either yard."""
+from interaction_ids import Aim
 from contact_walks import validate_rotation
 from homestead_walks import HOME, WATERED, carrying, setting_down
 from probe import check
@@ -38,9 +39,9 @@ def side_approach(w, low):
     w.key('H').reset().key('H').at(940, -1280).look(-90, -42).key().wait(.8)
     w.at(-1180, -3030).look(-90, -23).key().wait(1.2)
     if low:
-        w.at(675, -1430).down('C').wait(.6).look(0, -32).mark('low', target=47, stance=(105., 109.))
+        w.at(675, -1430).down('C').wait(.6).look(0, -32).mark('low', target=Aim.Trough, stance=(105., 109.))
     else:
-        w.at(675, -1452).look(7, -32).mark('west', target=47, **carrying(0, True))
+        w.at(675, -1452).look(7, -32).mark('west', target=Aim.Trough, **carrying(0, True))
     w.down('E').wait(.01).up('E').wait(35/30)
     prefix = 'low' if low else 'west'
     for i in range(35, 49):
@@ -54,7 +55,7 @@ def side_approach(w, low):
     if low:
         return w.up('C').wait(.5).mark('standing', edge_0=1, rest_error_0=0., barn_full=True, **HOME)
     w.shot('west_rest', hud=False, barn_full=True, edge_0=1, rest_error_0=0., **HOME)
-    return w.look(29, -38).mark('within_reach', target=45).key().wait(.8).mark(
+    return w.look(29, -38).mark('within_reach', target=Aim.Pail).key().wait(.8).mark(
         'lifted_again', **carrying(0, False))
 
 
@@ -86,10 +87,10 @@ def placement_walk():
         if other:
             w.key('H').reset().key('H')
         prefix = 'cross' if other else 'near'
-        w.at(940, -1280).look(-90, -42).mark(prefix + '_barn', target=45, rest_yard_0=0)
-        w.key().wait(.8).at(-1180, -3030).look(-90, -23).mark(prefix + '_well', target=46)
+        w.at(940, -1280).look(-90, -42).mark(prefix + '_barn', target=Aim.Pail, rest_yard_0=0)
+        w.key().wait(.8).at(-1180, -3030).look(-90, -23).mark(prefix + '_well', target=Aim.DrawWater)
         w.key().wait(1.2).at(*((223, -487) if other else (835, -1280))).look(-90, -39)
-        w.shot(prefix + '_ready', hud=False, target=47, **carrying(0, True))
+        w.shot(prefix + '_ready', hud=False, target=Aim.Trough, **carrying(0, True))
         w.down('E').wait(.01).up('E')
         if not other:
             w.wait(35/30)
@@ -103,8 +104,8 @@ def placement_walk():
 
     # The two pails share a yard now. Aim at the nearer one, put it back,
     # then take the farther one while the moved pail stays in sight.
-    w.at(328, -487).look(-90, -54).shot('pair', target=45, hud=False, **HOME)
-    w.key().wait(.8).shot('nearer', target=45, hud=False, **carrying(0, False))
+    w.at(328, -487).look(-90, -54).shot('pair', target=Aim.Pail, hud=False, **HOME)
+    w.key().wait(.8).shot('nearer', target=Aim.Pail, hud=False, **carrying(0, False))
     w.down('E').wait(.01).up('E')
     sample(w, 'return', 0, 23, 12)
     w.shot('pair_again', hud=False, rest_error_0=0., second_spot_0=True, **HOME)

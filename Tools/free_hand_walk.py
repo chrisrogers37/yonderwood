@@ -1,4 +1,5 @@
 """Exercise authored supports with controller input. Keep fixture jumps out of the main trip."""
+from interaction_ids import Aim
 from homestead_walks import HOME, WATERED, carrying
 from probe import check
 
@@ -9,8 +10,8 @@ WELL = (-1180, -3030)
 BARN = (940, -1280)
 PEN = (328, -487)
 MOUSE = 'LeftMouseButton'
-TAKE = dict(target=48, offer_ready=True, offer_verb='Take the bucket')
-LEAVE = dict(target=48, offer_ready=True, offer_verb='Set down the bucket')
+TAKE = dict(target=Aim.PailRest, offer_ready=True, offer_verb='Take the bucket')
+LEAVE = dict(target=Aim.PailRest, offer_ready=True, offer_verb='Set down the bucket')
 BLOCKED = dict(offer_ready=False, offer_verb='')
 PARKED = dict(stored_0=True, rest_water_0=True, rest_yard_0=2, rest_error_0=0.,
               stored_1=False, rest_water_1=False, rest_yard_1=1, **HOME)
@@ -49,12 +50,12 @@ def free_hand_walk():
     lane = [(-547, -3012), (-557, -1920), (146, -1880), (152, -1210), (904, -1210)]
     for step in lane:
         w.go(*step)
-    w.go(*BARN).look(-90, -42).shot('barn_pail', target=45, **FRESH_PAILS)
+    w.go(*BARN).look(-90, -42).shot('barn_pail', target=Aim.Pail, **FRESH_PAILS)
     w.key().wait(.8).shot('empty', **carrying(0, False))
     for step in reversed(lane):
         w.go(*step)
-    w.go(-1011, -3190).look(180, -25).shot('well', target=46, offer_verb='Fill bucket at well')
-    w.key().wait(1.2).shot('filled', target=46, **BLOCKED, **carrying(0, True))
+    w.go(-1011, -3190).look(180, -25).shot('well', target=Aim.DrawWater, offer_verb='Fill bucket at well')
+    w.key().wait(1.2).shot('filled', target=Aim.DrawWater, **BLOCKED, **carrying(0, True))
     w.go(-940, -3180).go(-940, -3005).go(*STAND).look(-90, -44)
     w.shot('ring', hud=True, hint='', **LEAVE, **carrying(0, True))
     w.down('E').wait(.01).up('E').wait(.21)
@@ -63,7 +64,7 @@ def free_hand_walk():
     w.wait(.2).shot('contact', right_curl=1., base_gap=0., visible_pails=1,
                      rest_water_0=True, bucket_visible=False, bucket_busy=True)
     w.wait(.5).look(-90, -39).shot('waiting', **PARKED, **TAKE)
-    w.go(*WELL).look(-90, -23).mark('can', target=5, **PARKED).key('E', 2.6).wait(1.6)
+    w.go(*WELL).look(-90, -23).mark('can', target=Aim.Lake, **PARKED).key('E', 2.6).wait(1.6)
     w.go(-1064, -2980)
     near_row(w).key().wait(1.6).shot('tended', watered=1, bed_0='wet', **PARKED)
     w.go(-940, -3005).go(-940, -3245).go(*BACK).look(90, -39)
@@ -73,7 +74,7 @@ def free_hand_walk():
     for step in lane[:-1]:
         w.go(*step)
     w.go(830, -1210).go(835, -1280).look(-90, -39)
-    w.shot('barn_offer', target=47, offer_verb='Pour water into trough', **carrying(0, True))
+    w.shot('barn_offer', target=Aim.Trough, offer_verb='Pour water into trough', **carrying(0, True))
     w.key().wait(.4).shot('pour', bucket_stream=True, left_grip='cradle', stored_0=False)
     w.key().wait(1.65).shot('done', barn_full=True, pasture_full=False, hint=WATERED,
                             rest_yard_0=0, rest_yard_1=1, rest_water_0=False, **HOME)
@@ -83,7 +84,7 @@ def free_hand_walk():
     installed_pail(w.reset())
     w.key().wait(.95).mark('replaced', **PARKED)
     w.at(*PEN).look(-90, -42).key().wait(.8).at(*WELL).look(-90, -23).key().wait(1.2)
-    occupied = dict(target=48, rest_water_0=True, stored_0=True, stored_1=True,
+    occupied = dict(target=Aim.PailRest, rest_water_0=True, stored_0=True, stored_1=True,
                     rest_water_1=False, **BLOCKED, **carrying(1, True))
     w.at(*STAND).look(-90, -39).key().mark('occupied', **occupied)
     click(w).mark('still_occupied', **occupied)
@@ -94,7 +95,7 @@ def free_hand_walk():
     w.shot('pasture', rest_water_0=True, stored_1=False, pasture_full=True, barn_full=False, **HOME)
     w.at(-1064, -3045).look(-90, -49).mark('before_miss', water=0, **TAKE, **PARKED)
     w.do('pointer', .96, .5).down(MOUSE).wait(2.05)
-    w.mark('missed_well', doing=0, water=0, show_can=False, **PARKED).up(MOUSE).wait(.08)
+    w.mark('missed_well', doing=Aim.NONE, water=0, show_can=False, **PARKED).up(MOUSE).wait(.08)
     click(w).wait(.85).mark('after_miss', water=0, **carrying(0, True))
     w.key().wait(.95).mark('before_dawn', **PARKED)
     morning(w).mark('dawn', **FRESH_PAILS)

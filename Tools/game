@@ -13,10 +13,7 @@ sys.dont_write_bytecode=True
 import build
 from build import ROOT, ENV, version, inputs
 from install import fingerprint, Releases, recovery_trial
-from playtest import test
 from probe import CODES, check
-import scenarios
-from weight_walks import verify_rates
 
 CASES = ('menu_walk','settlement_walk','settlement_reverse','portable_walk','distant_walk','nearby_walk','place_walk','world_reacts_walk','footing_walk','footing_jump_60','footing_jump_120','weight_walk','weight_walk_60','weight_walk_120','resident_walk','free_hand_walk','offer_walk','placement_walk','contact_walk','village_motion','village_views','homestead_motion','homestead_walk','homestead_details','homestead_views','weather_views','weather_motion','medieval_views','landscape_views','road_walk','travel_pace','pasture_stay','pasture_controls','hands_stress','spoon_angles','living_kitchen','kitchen_choices','living_garden','garden_return','garden_binding_walk','chamomile','herb_details','market_life','wild_banks','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','borrowed_jar','potter_visit','jar_choices','preserves','jam_clock','berry_trail','seeds','seeds_lunch','shared_supper','candlelight','arms','lunch','picnic','lunch_clock','care','woodland','supplies','pasture','garden_clock','garden','garden_field','supper','homefront','pointer','first','bridge','lake','west','sheep','mixed','reverse','interruptions',
          'movement','outskirts','options','quiet','keys','navigation','market_time','performance','window')
@@ -74,7 +71,8 @@ def candidate():
 
 def harness_id():
     return hashlib.sha256(b''.join((ROOT/'Tools'/f).read_bytes() for f in
-        ('menu_walk.py','test_menu_walk.py','test_pause_menu.cpp',
+        ('interaction_ids.py','test_interaction_ids.py','fixtures/interaction_ids.json',
+         'menu_walk.py','test_menu_walk.py','test_pause_menu.cpp',
          'build_boundaries.py','test_build_boundaries.py',
          'run_settlement_profile.py','settlement_history.py','settlement_profile.py','settlement_walk.py','test_run_settlement_profile.py','test_settlement_history.py','test_settlement_home.cpp','test_settlement_neighbor.cpp','test_settlement_profile.py','test_settlement_route.cpp','test_settlement_scale.cpp','test_settlement_trial.cpp','test_settlement_walk.py',
          'portable_walk.py','test_portable_walk.py','test_portable_roundtrip.py','fixtures/portable-world-v1.txt','test_portable_world.cpp','test_portable_codec.cpp','test_portable_transfer.cpp','test_portable_recovery.cpp','test_portable_roundtrip.cpp','test_portable_fixture.cpp','distant_walk.py','test_distant_walk.py','test_distant_time.cpp','test_distant_time.py',
@@ -106,6 +104,7 @@ def state(result, label):
 
 def previous(evidence, app, name):
     """Accept old evidence only for an identical script, app and version."""
+    import scenarios
     walk=getattr(scenarios,name)()
     for run in sorted(evidence.glob(name+'-*'),reverse=True):
         if not (run/'result.json').exists():
@@ -130,6 +129,7 @@ def previous(evidence, app, name):
 
 def add_check(report,name,result):
     run=Path(result['script']).parent
+    import scenarios
     walk=getattr(scenarios,name)()
     obs={k:str(run/(k+'.json')) for k in walk.expected if (run/(k+'.json')).is_file()}
     report['checks'].append(dict(id=name,required=True,result=result['result'],seconds=result['seconds'],
@@ -144,6 +144,7 @@ def add_check(report,name,result):
     return True
 
 def measurements(report,runs):
+    from weight_walks import verify_rates
     report['resident_visits']={label:{k:v for k,v in sample.items()
         if k.startswith(('baker_','potter_')) or k in ('wheel_yaw','loaf_height','reply','remembered','speech_left')}
         for label in runs['resident_walk']['checks'] for sample in [state(runs['resident_walk'],label)]}
@@ -259,7 +260,9 @@ def measurements(report,runs):
     report['coverage']={k:'pass' for k in ('menu_walk','settlement_walk','settlement_reverse','portable_walk','distant_walk','nearby_walk','place_walk','world_reacts_walk','footing_walk','footing_jump_60','footing_jump_120','weight_walk','weight_walk_60','weight_walk_120','resident_walk','free_hand_walk','offer_walk','placement_walk','contact_walk','village_motion','village_views','homestead_motion','homestead_walk','homestead_details','homestead_views','weather_views','weather_motion','medieval_views','landscape_views','road_walk','travel_pace','pasture_stay','pasture_controls','hands_stress','spoon_angles','living_kitchen','kitchen_choices','garden_binding_walk','market_life','wild_banks','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','outdoor_only','supper_only','mixed','reset','two_harvests','dry_recovery','natural_morning','optional_care','return_visit','woodland_light','field_lunch','lunch_next_day','grips','shared_supper','candlelight','seeds','seeds_lunch','preserves','jam_clock','berry_trail','borrowed_jar','potter_visit','jar_choices')}
 
 def verify(folder,evidence,info,stamp,resume):
-    report=dict(milestone='Garden Component Lifetimes, One Clock for Cooking, One Menu, One Definition, Unreal Build Boundaries, The Second Settlement, A World That Remembers, While You’re Away, What’s Nearby, A Place of Its Own, People Who Notice, A World That Reacts, The Ground Beneath Us, A World With Weight, A Free Hand, A Prompt You Can Trust, A Human Touch, Setting Down, The Living Village, The Living Homestead, The Joined Homestead, Light, Water & Weather, A Medieval World, The Living Landscape, The road to Claera’s farm, The Living Pasture, A Farmer’s Hands, The Living Kitchen, The Living Garden, chamomile and the satchel, a living Glenoran, discoveries on the road and farm, cottage discoveries, market to the river, Fergus at the mill, the borrowed jar, woodland preserves, a second morning at home, shared supper, first-person arms, packed lunch, sheep care, woodland walk, working garden and cottage supper',build_id=version(),scenario='farm',
+    from playtest import test
+    import scenarios
+    report=dict(milestone='Stable Interaction IDs, Garden Component Lifetimes, One Clock for Cooking, One Menu, One Definition, Unreal Build Boundaries, The Second Settlement, A World That Remembers, While You’re Away, What’s Nearby, A Place of Its Own, People Who Notice, A World That Reacts, The Ground Beneath Us, A World With Weight, A Free Hand, A Prompt You Can Trust, A Human Touch, Setting Down, The Living Village, The Living Homestead, The Joined Homestead, Light, Water & Weather, A Medieval World, The Living Landscape, The road to Claera’s farm, The Living Pasture, A Farmer’s Hands, The Living Kitchen, The Living Garden, chamomile and the satchel, a living Glenoran, discoveries on the road and farm, cottage discoveries, market to the river, Fergus at the mill, the borrowed jar, woodland preserves, a second morning at home, shared supper, first-person arms, packed lunch, sheep care, woodland walk, working garden and cottage supper',build_id=version(),scenario='farm',
         revision=info['revision'],harness=harness_id(),host=host(),seed=scenarios.DATA['seed'],
         settings=scenarios.DATA,artifact=dict(package_path=str(folder),**stamp),
         timings_seconds=dict(build=info['seconds']),checks=[],result='not_run',rollback_checked=False,
@@ -284,6 +287,7 @@ def verify(folder,evidence,info,stamp,resume):
     save(path,report)
     with (evidence/'runner.log').open('w') as log:
         report['rules']=check_rules(log)
+        sp.run([sys.executable,'-B',ROOT/'Tools/test_interaction_ids.py'],stdout=log,stderr=sp.STDOUT,check=True,timeout=90)
         sp.run([sys.executable,'-B','-m','unittest','discover','-s','Tools','-p','test_menu_walk.py'],
                cwd=ROOT,stdout=log,stderr=sp.STDOUT,check=True,timeout=45)
         sp.run([sys.executable,'-B','-m','unittest','discover','-s','Tools','-p','test_*settlement*.py'],
@@ -330,6 +334,7 @@ def verify(folder,evidence,info,stamp,resume):
     return report
 
 def recovery(folder,evidence,digest):
+    from playtest import test
     # A private rehearsal of a broken update. The real shortcut is untouched.
     with tempfile.TemporaryDirectory(prefix='yw-trial-') as tmp:
         parent=Path(tmp)
@@ -346,6 +351,7 @@ def recovery(folder,evidence,digest):
         return test('first',link,evidence/('recovery-'+str(time.time_ns())),shortcut=True)
 
 def install(folder,evidence,stamp,report):
+    from playtest import test
     path=evidence/'report.json'
     manager=Releases()
     check(report['result']=='pass' and report['artifact']['sha256']==stamp['sha256'],'Candidate has not passed')

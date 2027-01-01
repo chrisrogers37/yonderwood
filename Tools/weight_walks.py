@@ -1,6 +1,7 @@
 """Compare three carried loads with an uninterrupted walk at the same tick rate."""
 from math import ceil, hypot, isfinite
 
+from interaction_ids import Aim
 from contact_walks import WOOL
 from free_hand_walk import BARN, WELL, ONE_EACH
 from homestead_walks import HOME, carrying
@@ -98,7 +99,7 @@ def lower(w, name, fps, full, muted=False):
     planted = dict(down, bucket_visible=False, bucket_water=False, rest_water_0=full,
                    base_gap=0., base_height=0., rest_error_0=0.)
     done = dict(HOME, stored_0=full, rest_water_0=full, rest_yard_0=0, **ONE_EACH)
-    w.mark(name + '_ready', target=45, **carrying(0, full))
+    w.mark(name + '_ready', target=Aim.Pail, **carrying(0, full))
     action(w, name, fps, [
         (0, moving), (3 * fps // 10, dict(moving, base_gap=(.01, 100.))),
         (landing - 2, moving), (landing - 1, moving), (landing, dict(planted, right_curl=1.)),
@@ -233,21 +234,21 @@ def weight_walk(fps=30):
     pen(flock(w.wait(.75).key('R'))).wait(1.5).key('R').key('H')
     path(w, 'control', fps)
     for load in ('empty', 'full'):
-        w.at(*BARN).look(-90, -42).mark(load + '_barn', target=45, **HOME)
+        w.at(*BARN).look(-90, -42).mark(load + '_barn', target=Aim.Pail, **HOME)
         pail_action(w, load + '_lift', fps, .62)
         if load == 'full':
-            w.wait(.3).at(*WELL).look(-90, -23).mark('well', target=46, **carrying(0, False))
+            w.wait(.3).at(*WELL).look(-90, -23).mark('well', target=Aim.DrawWater, **carrying(0, False))
             pail_action(w, 'draw', fps, .94)
         path(w, load, fps)
         w.look(-120, -41).wait(.8)
         lower(w, load + '_down', fps, load == 'full')
-    w.at(*SHELF).look(-90, -27).mark('blanket', target=16, folded=True)
+    w.at(*SHELF).look(-90, -27).mark('blanket', target=Aim.Blanket, folded=True)
     lift = int(.38 * fps) + 1
     action(w, 'fold', fps, [(0, dict(folded=True)), (lift-1, dict(folded=True, carry_wool=False)),
                             (lift, dict(folded=False, **WOOL))])
     w.wait(1.)
     path(w, 'wool', fps)
-    w.look(-62, -27).wait(.8).mark('shelf_ready', target=16, **WOOL)
+    w.look(-62, -27).wait(.8).mark('shelf_ready', target=Aim.Blanket, **WOOL)
     shelf = dict(folded=True, carry_wool=False, rest_water_0=True, supply='none')
     grips = dict(visible_arms=2, left_grip='cloth', right_grip='cloth',
                  wool_left=(0., .01), wool_right=(0., .01))
@@ -261,7 +262,7 @@ def weight_walk(fps=30):
         (plant + ceil(.24 * fps), dict(shelf, shelf_thickness=1.)),
         (ceil(.85 * fps), shelf)], freeze=True, shots=(plant - 2, plant - 1))
     w.wait(1.).mark('shelf_rest', **shelf)
-    w.at(*BARN).look(-90, -42).mark('recover', target=45, stored_0=True, **HOME)
+    w.at(*BARN).look(-90, -42).mark('recover', target=Aim.Pail, stored_0=True, **HOME)
     pail_action(w, 'recover_lift', fps, .62)
     w.option(18, 'Left', 9).close().wait(.3)
     lower(w, 'muted', fps, True, muted=True)
@@ -272,7 +273,7 @@ def weight_walk(fps=30):
     if fps == 30:
         for name, view, before in (('end_on', (960, -1440, 0, -34), 3), ('rear', (1100, -1512, 90, -50), 4)):
             w.at(*SHELF).look(-90, -27).key().wait(1.)
-            w.at(*view[:2]).look(*view[2:]).wait(.7).mark(name + '_ready', target=16, **WOOL)
+            w.at(*view[:2]).look(*view[2:]).wait(.7).mark(name + '_ready', target=Aim.Blanket, **WOOL)
             pose = dict(wool_u=(-1., 1.), wool_elevation=(-1., 1.))
             approach = dict(returning, weight_contacts=before)
             aligned = dict(wool_shelf_gap=(0., 5.), wool_axis_dot=(.99, 1.001))

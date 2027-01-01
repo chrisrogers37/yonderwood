@@ -1,4 +1,5 @@
 """Isolated kettle views with one bunch per outing and no recipe menu."""
+from interaction_ids import Aim
 
 
 def spoon_angles():
@@ -66,7 +67,7 @@ def spoon_angles():
             w.down('C').wait(.6)
         stance = (105, 107) if view in ('low', 'side', 'dawn') else (170, 172)
         name = f'spoon_{view}'
-        w.aim((-6, -3272, 124)).mark(name+'_ready', target=12, stance=stance, hud=False,
+        w.aim((-6, -3272, 124)).mark(name+'_ready', target=Aim.Pot, stance=stance, hud=False,
                                       produce_0=1, bunches=1, shared=0, recipe=0, pot_roots=0)
         w.key()
         if view == 'tall':

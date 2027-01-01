@@ -1,4 +1,5 @@
 """Carry a radish and a golden beet home, choose supper and come back at dawn."""
+from interaction_ids import Aim
 
 
 def living_kitchen():
@@ -28,7 +29,7 @@ def installed_kitchen(w):
     w.go(-837, -2769).go(*STEP).enter().go(-78, -3030).aim((-6, -3272, 155))
     w.wait(.7).shot('k_hearth', inside=True, hud=False, **basket)
     w.go(-6, -3154).aim((-6, -3272, 124)).wait(.5)
-    w.shot('k_kettle', target=12, pot_roots=0, **basket)
+    w.shot('k_kettle', target=Aim.Pot, pot_roots=0, **basket)
     w.key().key('Down').shot('k_choose', kitchen=True, kitchen_pick=2, **basket)
     w.key('Escape').mark('k_cancel', menu=-1, kitchen=False, cook_time=0, **basket)
     w.key().do('pointer', 260/1280, 406/720).key('LeftMouseButton')
@@ -55,7 +56,7 @@ def installed_kitchen(w):
     w.wait(2).look(0, -20).shot('k_supper', hud=False, supper_seconds=4.4, **meal, **OVERNIGHT)
     w.key().wait(1.5).go(-300, -2890).go(-300, -2984).go(-194, -2984).go(-260, -3152)
     morning(w).aim(SEEDS).wait(.5)
-    w.shot('k_morning', target=20, hud=False, window_mark=4, **kept, **NEW_LUNCH, **ON_BOARD)
+    w.shot('k_morning', target=Aim.Seeds, hud=False, window_mark=4, **kept, **NEW_LUNCH, **ON_BOARD)
     w.go(-295, -3160).aim(SEEDS).shot('k_mark', hud=False, window_mark=4, **kept, **ON_BOARD)
     w.key().wait(1.1).key('H').key('Q').do('pointer', 348/1280, 214/720).key('LeftMouseButton')
     w.shot('k_packet', satchel=True, selected=6, pockets=2, window_mark=0, **kept, **IN_PACK)
