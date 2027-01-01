@@ -15,7 +15,7 @@ from build import ROOT, ENV, version, inputs
 from install import fingerprint, Releases, recovery_trial
 from probe import CODES, check
 
-CASES = ('village_kit','readable_river','canopy_walk','menu_walk','settlement_walk','settlement_reverse','portable_walk','distant_walk','nearby_walk','place_walk','world_reacts_walk','footing_walk','footing_jump_60','footing_jump_120','weight_walk','weight_walk_60','weight_walk_120','resident_walk','free_hand_walk','offer_walk','placement_walk','contact_walk','village_motion','village_views','homestead_motion','homestead_walk','homestead_details','homestead_views','weather_views','weather_motion','medieval_views','landscape_views','road_walk','travel_pace','pasture_stay','pasture_controls','hands_stress','spoon_angles','living_kitchen','kitchen_choices','living_garden','garden_return','garden_binding_walk','chamomile','herb_details','market_life','wild_banks','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','borrowed_jar','potter_visit','jar_choices','preserves','jam_clock','berry_trail','seeds','seeds_lunch','shared_supper','candlelight','arms','lunch','picnic','lunch_clock','care','woodland','supplies','pasture','garden_clock','garden','garden_field','supper','homefront','pointer','first','bridge','lake','west','sheep','mixed','reverse','interruptions',
+CASES = ('place_sound_walk','place_sound_mix','place_sound_controls','village_kit','readable_river','canopy_walk','menu_walk','settlement_walk','settlement_reverse','portable_walk','distant_walk','nearby_walk','place_walk','world_reacts_walk','footing_walk','footing_jump_60','footing_jump_120','weight_walk','weight_walk_60','weight_walk_120','resident_walk','free_hand_walk','offer_walk','placement_walk','contact_walk','village_motion','village_views','homestead_motion','homestead_walk','homestead_details','homestead_views','weather_views','weather_motion','medieval_views','landscape_views','road_walk','travel_pace','pasture_stay','pasture_controls','hands_stress','spoon_angles','living_kitchen','kitchen_choices','living_garden','garden_return','garden_binding_walk','chamomile','herb_details','market_life','wild_banks','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','borrowed_jar','potter_visit','jar_choices','preserves','jam_clock','berry_trail','seeds','seeds_lunch','shared_supper','candlelight','arms','lunch','picnic','lunch_clock','care','woodland','supplies','pasture','garden_clock','garden','garden_field','supper','homefront','pointer','first','bridge','lake','west','sheep','mixed','reverse','interruptions',
          'movement','outskirts','options','quiet','keys','navigation','market_time','performance','window')
 ISSUES = [
     'The test yards and west road extension appear only in rehearsals. Distant definitions have no rendered town. Normal play has no extra settlement or save.',
@@ -71,7 +71,9 @@ def candidate():
 
 def harness_id():
     return hashlib.sha256(b''.join((ROOT/'Tools'/f).read_bytes() for f in
-        ('village_walk.py','test_village_walk.py','test_village_kit.cpp','test_village_plans.cpp',
+        ('place_sound_walk.py','place_sound_levels.py','test_place_sound_walk.py',
+         'test_place_emitters.cpp','test_sound_screen.cpp','test_wheel_sound.cpp','test_place_voices.cpp',
+         'test_mill_sound_site.cpp','village_walk.py','test_village_walk.py','test_village_kit.cpp','test_village_plans.cpp',
          'test_village_contacts.cpp','test_village_foundation.cpp',
          'river_walk.py','test_river_walk.py','test_river_site.cpp','test_river_passage.cpp','test_river_landing.cpp','test_river_banks.cpp','test_river_routes.cpp',
          'canopy_walk.py','test_canopy_walk.py','test_canopy_integration.py','test_canopy.cpp','test_canopy_species.cpp','test_canopy_placement.cpp','test_canopy_distance.cpp','test_canopy_crown.cpp',
@@ -90,7 +92,8 @@ def harness_id():
 def check_rules(log):
     rules={}
     with tempfile.TemporaryDirectory(prefix='yw-rules-') as tmp:
-        for name in ('village_kit','village_plans','village_contacts','village_foundation',
+        for name in ('place_emitters','sound_screen','wheel_sound','place_voices','mill_sound_site',
+                     'village_kit','village_plans','village_contacts','village_foundation',
                      'river_site','river_passage','river_landing','river_banks','river_routes',
                      'canopy','canopy_species','canopy_placement','canopy_distance','canopy_crown',
                      'pause_menu','settlement_home','settlement_neighbor','settlement_route','settlement_scale','settlement_trial',
@@ -130,7 +133,10 @@ def previous(evidence, app, name):
         check(shots=={Path(f['file']).stem for f in report['frames']},'Missing screenshot')
         for f in report['frames']:
             check(hashlib.sha256((run/f['file']).read_bytes()).hexdigest()==f['digest'],'Frame changed')
-        walk.validate(states,{'checks':[]})
+        replay={'checks':[], 'script':str(run/'walk.txt')}
+        walk.validate(states,replay)
+        if name in ('place_sound_mix','place_sound_controls'):
+            check(replay['place_mix']==report.get('place_mix'),'Master recording changed')
         return report
     return None
 
@@ -138,6 +144,16 @@ def add_check(report,name,result):
     run=Path(result['script']).parent
     import scenarios
     walk=getattr(scenarios,name)()
+    if name in ('place_sound_mix','place_sound_controls') and result['result']=='pass':
+        mixes=report.setdefault('place_mix',{})
+        mixes[name]=result['place_mix']
+        if 'place_sound_mix' in mixes and 'place_sound_controls' in mixes:
+            from place_sound_levels import compare_controls
+            try:
+                compare_controls(mixes['place_sound_mix']['levels']['open']['rms'],
+                                 mixes['place_sound_controls']['levels'])
+            except ValueError as exc:
+                result=dict(result,result='fail',detail=str(exc))
     obs={k:str(run/(k+'.json')) for k in walk.expected if (run/(k+'.json')).is_file()}
     report['checks'].append(dict(id=name,required=True,result=result['result'],seconds=result['seconds'],
         expected=walk.expected,observed=obs,screenshots=[str(run/f['file']) for f in result['frames']],
@@ -265,12 +281,12 @@ def measurements(report,runs):
         for label in labels for s in [state(runs[name],label)]}
     report['place_walk']=runs['place_walk']['place_walk']
     report['river_crossings']=runs['readable_river']['river_crossings']
-    report['coverage']={k:'pass' for k in ('village_kit','readable_river','menu_walk','settlement_walk','settlement_reverse','portable_walk','distant_walk','nearby_walk','place_walk','world_reacts_walk','footing_walk','footing_jump_60','footing_jump_120','weight_walk','weight_walk_60','weight_walk_120','resident_walk','free_hand_walk','offer_walk','placement_walk','contact_walk','village_motion','village_views','homestead_motion','homestead_walk','homestead_details','homestead_views','weather_views','weather_motion','medieval_views','landscape_views','road_walk','travel_pace','pasture_stay','pasture_controls','hands_stress','spoon_angles','living_kitchen','kitchen_choices','garden_binding_walk','market_life','wild_banks','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','outdoor_only','supper_only','mixed','reset','two_harvests','dry_recovery','natural_morning','optional_care','return_visit','woodland_light','field_lunch','lunch_next_day','grips','shared_supper','candlelight','seeds','seeds_lunch','preserves','jam_clock','berry_trail','borrowed_jar','potter_visit','jar_choices')}
+    report['coverage']={k:'pass' for k in ('place_sound_walk','place_sound_mix','place_sound_controls','village_kit','readable_river','menu_walk','settlement_walk','settlement_reverse','portable_walk','distant_walk','nearby_walk','place_walk','world_reacts_walk','footing_walk','footing_jump_60','footing_jump_120','weight_walk','weight_walk_60','weight_walk_120','resident_walk','free_hand_walk','offer_walk','placement_walk','contact_walk','village_motion','village_views','homestead_motion','homestead_walk','homestead_details','homestead_views','weather_views','weather_motion','medieval_views','landscape_views','road_walk','travel_pace','pasture_stay','pasture_controls','hands_stress','spoon_angles','living_kitchen','kitchen_choices','garden_binding_walk','market_life','wild_banks','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','outdoor_only','supper_only','mixed','reset','two_harvests','dry_recovery','natural_morning','optional_care','return_visit','woodland_light','field_lunch','lunch_next_day','grips','shared_supper','candlelight','seeds','seeds_lunch','preserves','jam_clock','berry_trail','borrowed_jar','potter_visit','jar_choices')}
 
 def verify(folder,evidence,info,stamp,resume):
     from playtest import test
     import scenarios
-    report=dict(milestone='The Village Builder’s Kit, A River You Can Read, The Living Canopy, Stable Interaction IDs, Garden Component Lifetimes, One Clock for Cooking, One Menu, One Definition, Unreal Build Boundaries, The Second Settlement, A World That Remembers, While You’re Away, What’s Nearby, A Place of Its Own, People Who Notice, A World That Reacts, The Ground Beneath Us, A World With Weight, A Free Hand, A Prompt You Can Trust, A Human Touch, Setting Down, The Living Village, The Living Homestead, The Joined Homestead, Light, Water & Weather, A Medieval World, The Living Landscape, The road to Claera’s farm, The Living Pasture, A Farmer’s Hands, The Living Kitchen, The Living Garden, chamomile and the satchel, a living Glenoran, discoveries on the road and farm, cottage discoveries, market to the river, Fergus at the mill, the borrowed jar, woodland preserves, a second morning at home, shared supper, first-person arms, packed lunch, sheep care, woodland walk, working garden and cottage supper',build_id=version(),scenario='farm',
+    report=dict(milestone='The Sound of a Place, The Village Builder’s Kit, A River You Can Read, The Living Canopy, Stable Interaction IDs, Garden Component Lifetimes, One Clock for Cooking, One Menu, One Definition, Unreal Build Boundaries, The Second Settlement, A World That Remembers, While You’re Away, What’s Nearby, A Place of Its Own, People Who Notice, A World That Reacts, The Ground Beneath Us, A World With Weight, A Free Hand, A Prompt You Can Trust, A Human Touch, Setting Down, The Living Village, The Living Homestead, The Joined Homestead, Light, Water & Weather, A Medieval World, The Living Landscape, The road to Claera’s farm, The Living Pasture, A Farmer’s Hands, The Living Kitchen, The Living Garden, chamomile and the satchel, a living Glenoran, discoveries on the road and farm, cottage discoveries, market to the river, Fergus at the mill, the borrowed jar, woodland preserves, a second morning at home, shared supper, first-person arms, packed lunch, sheep care, woodland walk, working garden and cottage supper',build_id=version(),scenario='farm',
         revision=info['revision'],harness=harness_id(),host=host(),seed=scenarios.DATA['seed'],
         settings=scenarios.DATA,artifact=dict(package_path=str(folder),**stamp),
         timings_seconds=dict(build=info['seconds']),checks=[],result='not_run',rollback_checked=False,
@@ -295,6 +311,7 @@ def verify(folder,evidence,info,stamp,resume):
     save(path,report)
     with (evidence/'runner.log').open('w') as log:
         report['rules']=check_rules(log)
+        sp.run([sys.executable,'-B',ROOT/'Tools/test_place_sound_walk.py'],stdout=log,stderr=sp.STDOUT,check=True,timeout=45)
         sp.run([sys.executable,'-B',ROOT/'Tools/test_interaction_ids.py'],stdout=log,stderr=sp.STDOUT,check=True,timeout=90)
         sp.run([sys.executable,'-B','-m','unittest','discover','-s','Tools','-p','test_menu_walk.py'],
                cwd=ROOT,stdout=log,stderr=sp.STDOUT,check=True,timeout=45)

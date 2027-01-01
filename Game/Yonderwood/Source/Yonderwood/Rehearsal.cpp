@@ -792,6 +792,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("blocked"),Blocked);
     State->SetNumberField(TEXT("audio_sources"),Sounds.Num());
     State->SetNumberField(TEXT("river_level"),RiverLevel);
+    ObservePlaceAudio(*State);
     State->SetNumberField(TEXT("river_drift"),Parts.FindChecked(TEXT("RiverDriftA"))->GetRelativeLocation().X);
     // Read the rendered components so a working clock alone cannot pass
     // the motion and pause checks.

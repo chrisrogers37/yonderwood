@@ -1,6 +1,7 @@
 #include "Evening.h"
 #include "VillageExterior.h"
 #include "Woodwork.h"
+#include "WheelSound.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 using namespace Farm;
@@ -9,9 +10,9 @@ namespace
 {
 const V MillAxle=Village::Vector(Village::MillFrame.World(Village::Axle));
 const V Race=Village::Vector(Village::MillFrame.World({0,1,0}))-Village::Vector(Village::MillFrame.Origin);
-constexpr int PaddleCount=24;
-constexpr double DegreesPerSecond=20.;
-constexpr double PaddleInterval=360./PaddleCount/DegreesPerSecond;
+using Farm::WheelSound::PaddleCount;
+using Farm::WheelSound::DegreesPerSecond;
+using Farm::WheelSound::PaddleInterval;
 const FName FrothNames[]={TEXT("MillFrothA"),TEXT("MillFrothB"),TEXT("MillFrothC")};
 
 // Local X heads upstream, Y points along the spindle into the mill.

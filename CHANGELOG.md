@@ -1,5 +1,13 @@
 # Playtest notes
 
+## sound-of-place-04 · The Sound of a Place
+
+1 January 2027 · Cross the bridge and stop at the blue wheel sign. Can you pick out the hollow tap between the bird calls? Follow the path until you see the boards catch the water. Listen from the loading doors and again as you leave for the village bend.
+
+Each board makes its own knock and splash in time with the turning wheel. The beat grows softer behind the stonework and when you greet Fergus. You can still follow the painted sign with the volume at zero. The farm keeps its familiar sounds.
+
+[Try a second source](Tools/place-sound.md) with a local anchor and the same two playback slots.
+
 ## village-kit-01 · The Village Builder’s Kit
 
 1 January 2027 · Look for the brick kiln on the way to the potter. Follow the blue-green eaves to the drying shelves, then find the mill by the river. Step back until you can see the tall loading doors and the lower roof beside them. Which building can you pick out first from the path?

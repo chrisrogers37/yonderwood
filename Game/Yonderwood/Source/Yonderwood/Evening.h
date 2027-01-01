@@ -35,6 +35,7 @@ struct FSettlementTrial;
 enum class ERoadEvent { Frame, Moved, Press, Release, Shot };
 namespace Farm
 {
+namespace PlaceAudio { struct Playback; }
 struct Clay;
 double WoolClearance(UProceduralMeshComponent* Part,const FVector& Pad,const FVector& Up,
     const TArray<FVector>* Rest=nullptr);
@@ -227,6 +228,9 @@ public:
     double SkySample=-100,SkyUpdate=-100,SkyHour=-100;
     void UpdateAudio(float Dt);
     void SetupAudio();
+    void PreparePlaceAudio();
+    void UpdatePlaceAudio(float Dt, double shoreline, const TArray<uint8>& river);
+    void ObservePlaceAudio(FJsonObject& state) const;
     void Interact(AHands* H,float Dt,bool Press,bool Held);
     void Doorway();
     void HomeDetails();
@@ -340,6 +344,8 @@ public:
     UPROPERTY() TObjectPtr<class UPointLightComponent> Fire;
     UPROPERTY() TMap<FName,TObjectPtr<USceneComponent>> Parts;
     UPROPERTY() TArray<TObjectPtr<class UAudioComponent>> Sounds;
+    UPROPERTY() TArray<TObjectPtr<UAudioComponent>> PlaceComponents;
+    TSharedPtr<Farm::PlaceAudio::Playback> LocalSound;
     UPROPERTY() TObjectPtr<class UAudioComponent> CottageVoice;
     UPROPERTY() TObjectPtr<class UAudioComponent> HomesteadVoice;
     float CottageVoiceLeft=0;
