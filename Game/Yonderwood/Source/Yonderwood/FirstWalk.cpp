@@ -455,6 +455,7 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
        !(D.Ewe.Holding==Supply::Blanket && P.X> -1530 && P.X<1340 && P.Y> -1650 && P.Y<810))
     {
         D.Ewe.Leave();
+        D.WoolReturnedAt=-1.;
         Tell(TEXT("I put it back."));
     }
     D.SpeechTime=FMath::Max(0.,D.SpeechTime-Dt);
@@ -851,11 +852,15 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
                 Tell(Item==Supply::Hay?TEXT("She's had her hay."):TEXT("The blanket is keeping her warm."));
                 break;
             }
+            // Swapping supplies, leaving the yard and tucking the ewe make no shelf contact.
+            D.WoolReturnedAt=Item==Supply::Blanket&&D.Ewe.Holding==Item?D.Time+SoftCarry::Landing:-1.;
+            // Retain the placed fringe orientation through the next lift.
+            if(D.WoolReturnedAt>=0.)D.WoolReturnFlip=(P.Y-BlanketShelf().Y)*D.WoolSide<0.;
             D.Ewe.Take(Item);
             if(D.Ewe.Holding==Supply::Blanket){
                 D.WoolTakenAt=D.Time;
                 // Keep the same end in each hand, even when looking around.
-                D.WoolSide=Eye->GetRightVector().X<0.?-1.:1.;
+                D.WoolSide=(Eye->GetRightVector().X<0.?-1.:1.)*(D.WoolReturnFlip?-1.:1.);
             }
             Touch();
             if(D.Ewe.Holding!=Supply::None)Tell(Item==Supply::Hay?TEXT("A handful of sweet hay for her."):TEXT("Just the thing to tuck around her."));

@@ -1,4 +1,5 @@
 #include "Stock.h"
+#include "RigidCarry.h"
 #include "Camera/CameraComponent.h"
 #include "Evening.h"
 #include "Woodwork.h"
@@ -474,7 +475,10 @@ void AWalker::Barn()
         Bucket->SetRelativeLocation(Valley::At(PailSpot({I})));
         Bail.Mount(FarmRoot,Lit,Bucket);
         auto* RestWater=SurfaceWater.Mount(FarmRoot,Lit,Bucket,false);
-        RestWater->SetRelativeLocation({0,0,26});
+        // Match the full moving disk through the change of support.
+        const auto FullDisk=RigidCarry{}.Surface(0.,0.,1.,1.);
+        RestWater->SetRelativeLocation({0,0,FullDisk.Level});
+        RestWater->SetRelativeScale3D({FullDisk.Radius,FullDisk.Radius,1.});
         Parts.Add(StockPart(TEXT("RestWater"),I),RestWater);
         Parts.Add(StockPart(TEXT("YardPail"),I),Bucket);
     }

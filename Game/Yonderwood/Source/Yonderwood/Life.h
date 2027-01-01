@@ -61,7 +61,8 @@ struct Life
     int ShutterIndex=-1;
     BucketMotion Bucket;
     PailPlacement Pails;
-    double WoolTakenAt=-1.;
+    double WoolTakenAt=-1.,WoolReturnedAt=-1.;
+    bool WoolReturnFlip=false;
     double WoolSide=1.;
     int PailHome=-1;
     bool PailReversed=false;
@@ -116,6 +117,9 @@ struct Life
             Roam.Dawn();
             StrokeLeft=0;
             Ewe.Dawn();
+            WoolReturnedAt=-1.;
+            WoolReturnFlip=false;
+            Foley={};
             TroughFull[0]=TroughFull[1]=false;
             Bucket={};
             Pails={};

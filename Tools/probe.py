@@ -21,14 +21,16 @@ def check(value, reason):
     if not value:
         raise AssertionError(reason)
 
-def run(app, out, commands, verify, seconds=120, *, fixed=True, shortcut=False, detail=False, native_window=False):
+def run(app, out, commands, verify, seconds=120, *, fixed=True, shortcut=False, detail=False, native_window=False, fps=30):
+    if type(fps) is not int or fps not in (30,60,120) or (not fixed and fps!=30):
+        raise ValueError("Expected 30, 60 or 120 Hz for fixed-step rehearsal only")
     out.mkdir(parents=True,exist_ok=False)
     script=out/'walk.txt'
     script.write_text(commands.strip()+'\nwait 0.2\nexit\n')
     exe=app/'Contents/MacOS/Yonderwood'
     start=time.monotonic()
     report=dict(build_id=version(),case=out.name,app=str(app),log=str(out/'game.log'),
-                script=str(script),frames=[],result="fail",checks=[])
+                script=str(script),fixed_fps=fps if fixed else None,frames=[],result="fail",checks=[])
     try:
         if not exe.is_file(): raise FileNotFoundError(str(exe))
         workspace=out
@@ -44,7 +46,7 @@ def run(app, out, commands, verify, seconds=120, *, fixed=True, shortcut=False, 
         args=[f"-YWTest={workspace}","-Rehearsal","-windowed",f"-ResX={width}",f"-ResY={height}","-unattended","-NoSplash",
               "-NoScreenMessages","-NoCrashDialog","-stdout","-FullStdOutLogOutput",
               f"-abslog={workspace/'engine.log'}",f"-UserDir={workspace/'profile'}"]
-        if fixed: args += ["-usefixedtimestep","-fps=30"]
+        if fixed: args += ["-usefixedtimestep",f"-fps={fps}"]
         if "mix begin" in commands.splitlines():
             check(fixed and not shortcut, "Film sound requires fixed-step offscreen rehearsal")
             args.append("-DeterministicAudio")

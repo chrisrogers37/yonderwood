@@ -357,13 +357,15 @@ TArray<uint8> StepSamples()
 TArray<int16> ContactSamples(const Farm::HomesteadSound& Foley)
 {
     TArray<int16> Audio;
-    Audio.SetNumUninitialized(int(Rate*Foley.Left));
+    const double Span=Foley.Landing?FMath::Min(Foley.Left,Farm::HomesteadSound::Tail):Foley.Left;
+    Audio.SetNumUninitialized(int(Rate*Span));
     FRandomStream G(2815+int(Foley.Playing));
     double Low=0.,Mid=0.;
     for(int I=0;I<Audio.Num();++I){
         const double T=double(I)/Rate,N=G.FRandRange(-1,1);
         Low+=.053*(N-Low); Mid+=.54*(N-Mid);
-        const double Y=Farm::Acoustics::Contact(Foley.Playing,T,Low,Mid);
+        const double Y=Foley.Landing?Farm::Acoustics::SetDown(Foley.Playing,T,Low,Mid):
+            Farm::Acoustics::Contact(Foley.Playing,T,Low,Mid);
         Audio[I]=int16(32767*FMath::Clamp(Y,-.98,.98)*(1-Farm::Ease(Foley.Left-.03,Foley.Left,T)));
     }
     return Audio;
@@ -495,12 +497,15 @@ void AWalker::UpdateAudio(float Dt)
     if(HomesteadVoice){
         const bool Start=Foley.Advance({Day.Time,Day.Loft,Day.Bucket,Day.ShutterStart,
             Day.ClosedShutters.Contains(Day.ShutterIndex),Day.Ewe.Holding==Farm::Supply::Blanket,
-            Day.Tuck,Day.Withdrawing?0.:Day.StrokeLeft},Prefs.Volume>0);
-        if(Start)PlaySamples(HomesteadVoice,ContactSamples(Foley),Prefs.Volume);
+            Day.Tuck,Day.Withdrawing?0.:Day.StrokeLeft,Day.WoolReturnedAt},Prefs.Volume>0);
+        if(Start){
+            if(Foley.Playing==Farm::HomesteadSound::Cue::Lower&&!Foley.Landing)HomesteadVoice->Stop();
+            else PlaySamples(HomesteadVoice,ContactSamples(Foley),Prefs.Volume);
+        }
         if(Foley.Left>0.){
             HomesteadVoice->SetVolumeMultiplier(Prefs.Volume);
             HomesteadVoice->SetPaused(Dt==0);
-        }else if(HomesteadVoice->IsPlaying())HomesteadVoice->Stop();
+        }else if(HomesteadVoice->GetPlayState()!=EAudioComponentPlayState::Stopped)HomesteadVoice->Stop();
     }
     // Procedural waves produce silence after the queue empties until explicitly stopped.
     if(CottageVoice&&(CottageVoiceLeft>0||CottageVoice->IsPlaying())){

@@ -1,5 +1,11 @@
 # Playtest notes
 
+## weight-02 · A World With Weight
+
+Start with an empty bucket at the barn. Turn a corner and stop. Fill the same bucket and take that corner again. The water pulls the handle lower, the pail takes longer to settle and it lands with a deeper sound. You can still pick up the water you set down.
+
+Try that turn with the folded blanket. The middle gives between your hands. Watch the folds press together when you put it back and listen for the soft landing. Walking speed and action times stay the same. Tested on Apple silicon. Windows and how clearly the differences come through to players still need a playtest.
+
 ## free-hand-01 · A Free Hand
 
 Leave either bucket on the oak stand beside the garden well. Walk away and come back for it. The bucket keeps its water until you pour, even after a manual return to the yard. The full bucket hangs lower and swings less than the empty one.

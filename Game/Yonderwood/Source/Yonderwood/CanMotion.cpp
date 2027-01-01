@@ -1,7 +1,7 @@
 #include "Evening.h"
 #include "Clay.h"
 #include "Stock.h"
-#include "PailWeight.h"
+#include "RigidCarry.h"
 #include "HandContact.h"
 #include "Camera/CameraComponent.h"
 
@@ -74,17 +74,19 @@ void AWalker::ShowBucketMotion(bool Available)
     Staves->SetVisibility(Available&&!Landed);
     Water->SetVisibility(Available&&!Landed&&F.Water>.01);
     Stream->SetVisibility(Available&&F.Stream>.01);
+    const auto Response=RigidCarry::At(CarryLag,{D.Time,Position.X,Position.Y,Heading},
+                                       D.Travel,Home,F,Available);
     if(!Available)return;
 
     // Lift at the wood grip. A loaded pail hangs lower, slows the arm's
     // swing and steadies against camera pitch. Keep the fingers on the
     // same axis as the bail throughout the wrist turn.
-    const auto Weight=PailWeight::At(D.Time,D.Travel,D.Moving,F.Lift,F.Water,F.Ground,F.Settle);
+    const auto& Weight=Response.Weight;
     const double Swing=Weight.Swing,Bob=Weight.Bob;
     const double Breath=FMath::Sin(2.7*D.Time);
     const double Brace=FMath::Clamp(-Tilt,-18.,32.);
-    V Rod(60.+1.6*Swing+7.*F.Dip,
-        26.+1.2*Weight.Side-15.*F.Dip-10.*F.Lift,
+    V Rod(60.+1.6*Swing+7.*F.Dip+Response.Forward,
+        26.+1.2*Weight.Side-15.*F.Dip-10.*F.Lift+Response.Right,
         -8.6+.7*Bob+.36*Breath-Weight.Load+F.HandleHeight()-10.*F.Dip);
     FQuat SwingAxis=FRotator(Brace-3.*Swing-6.*F.Dip,0,0).Quaternion()*
         FRotator(0,-8.-23.*F.Lift,2.1*Swing+.6*Breath).Quaternion();
@@ -186,15 +188,12 @@ void AWalker::ShowBucketMotion(bool Available)
     if(Water->IsVisible()){
         // Level the water within the stave walls and let the meniscus
         // lag a step as the pail moves. Keep both edges inside the rim.
-        const double Level=3.+23.*F.Water;
         const V Up=(Bail->GetComponentQuat()*Turn).UnrotateVector(V::UpVector);
-        V Slope(Up.X+.04*Bob,Up.Y+.065*Swing,0);
-        Slope=(Slope/FMath::Max(.25,Up.Z)).GetClampedToMaxSize(
-            FMath::Min(Level-2.5,29.8-Level)/16.4);
+        const auto Disk=Response.Surface(Up.X,Up.Y,Up.Z,F.Water);
+        const V Slope(Disk.SlopeX,Disk.SlopeY,0.);
         const FQuat Plane=FQuat::FindBetweenNormals(V::UpVector,(V::UpVector+Slope).GetSafeNormal());
-        Water->SetRelativeLocationAndRotation(V(0,0,Level),Plane);
-        const double Radius=(13.+.12*Level)/16.4;
-        Water->SetRelativeScale3D({Radius,Radius,1.});
+        Water->SetRelativeLocationAndRotation(V(0,0,Disk.Level),Plane);
+        Water->SetRelativeScale3D({Disk.Radius,Disk.Radius,1.});
     }
     if(Stream->IsVisible()){
         const V Lip=Staves->GetComponentTransform().TransformPosition(V(17,0,30));

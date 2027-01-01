@@ -14,6 +14,7 @@ from spoon_walk import spoon_angles
 from landscape_walk import landscape_views
 from medieval_walk import medieval_views
 from free_hand_walk import free_hand_walk, installed_pail
+from weight_walks import weight_walk
 from offer_walk import offer_walk
 from placement_walks import placement_walk
 from contact_walks import contact_walk
@@ -26,6 +27,12 @@ from pasture_walks import pasture_stay, pasture_controls, installed_pasture
 
 DATA=json.loads((PROJECT/'Content/Tuning/farm.json').read_text())
 LINES=json.loads((PROJECT/'Content/Tuning/trails.json').read_text())
+def weight_walk_60():
+    return weight_walk(60)
+
+def weight_walk_120():
+    return weight_walk(120)
+
 def pixel(u,v):
     return round((512-v)*15.625),round((u-768)*15.625)
 TRAILS={key:list(map(lambda uv:pixel(*uv),points)) for key,points in LINES.items()}
@@ -1338,6 +1345,10 @@ def installed():
     morning(w).aim(SEEDS).shot('saved_seeds',target=20,**ON_BOARD,**SEATED,**NEW_LUNCH)
     w.key().wait(1).mark('collected',**IN_PACK,**SEATED,**NEW_LUNCH)
     blanket_shelf(pen(flock(w.reset().key('R')))).mark('installed_shelf',target=16,folded=True).key().wait(1)
+    w.key('H').shot('fold_in_hand',hud=False,carry_wool=True,wool_drop=(1.90,1.92),
+                    wool_left=(0.,.01),wool_right=(0.,.01))
+    w.key().wait(.95).mark('fold_returned',folded=True,carry_wool=False,weight_contacts=1,home_contact=13)
+    w.key().wait(1).key('H')
     back_to_ewe(w).mark('installed_blanket',target=8,supply='blanket',carry_wool=True)
     w.key().wait(2.9).shot('tucked_in',sheep='settled',warm=True,covered=True,rest=(.98,1))
     w.go(-780,-215)

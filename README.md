@@ -4,11 +4,15 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## A Free Hand
+## A World With Weight
 
-**`free-hand-01` · Unreal Engine 5.9 · tested on Apple silicon**
+**`weight-02` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
+
+Walk a few steps in the barnyard with an empty bucket. Turn, stop and watch the handle. Try again with water, then put the bucket back and lift the folded blanket. Make the same turn. Listen as you set each load down. You can hide the prompts with **H**.
+
+### A Free Hand
 
 Take a bucket from the barn or pasture. Face the garden well to fill it, then look down at the ring on the low oak stand. Press E or click to set it down. Water a garden bed and come back from the other side. Pick up the same bucket and pour it into either trough.
 
@@ -145,5 +149,7 @@ See the [playtest notes](CHANGELOG.md) for what changed and what still needs wor
 ### Adding a round handle
 
 Give [HandleGrip](Game/Yonderwood/Source/Yonderwood/HandleGrip.h) the centre of the grip and the direction of the shaft in camera space. For a horizontal bar use `Solve(point, axis, side)` with −1 for the left hand or +1 for the right. Pass the result to [OnHandle](Game/Yonderwood/Source/Yonderwood/HandContact.h) with independent finger curl and effort. See the ladder and watering can in [Poses.cpp](Game/Yonderwood/Source/Yonderwood/Poses.cpp). The shared [finger shape](Game/Yonderwood/Source/Yonderwood/HandleFingers.h) fits a 3 cm diameter grip at hand scale. Check the fit before using a different size.
+
+[CarryResponse](Game/Yonderwood/Source/Yonderwood/CarryResponse.h) takes a carrier’s active time, position and heading. For a new prop, give each uninterrupted hold a stable key and tune its load and softness. Apply the offsets once before placing the hands. See [the pail](Game/Yonderwood/Source/Yonderwood/RigidCarry.h) and [the blanket](Game/Yonderwood/Source/Yonderwood/SoftCarry.h). Run the [matched walks](Tools/weight_walks.py) after moving the route to a new yard. Check both palms and the actual shelf surface as the item changes hands.
 
 Keep motion, sound and world position with the object. [BucketMotion](Game/Yonderwood/Source/Yonderwood/BucketMotion.h) controls when the pail touches down and when the hand opens. [PailPlacement](Game/Yonderwood/Source/Yonderwood/PailPlacement.h) remembers where each one rests. For a new tool, check both approaches, contact, a paused turn and release. The [placement walk](Tools/placement_walks.py) checks the displayed pail through the handoff. Its skin test measures finger fit around a nominal handle, while separate checks measure alignment with the actual prop.
