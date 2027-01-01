@@ -1,6 +1,7 @@
 #include "Stock.h"
 #include "FootingPath.h"
 #include "LoftWindow.h"
+#include "ShutterContact.h"
 #include "FarmWell.h"
 #include "Evening.h"
 #include "BakerFrame.h"
@@ -225,12 +226,16 @@ void AWalker::Play(float Dt,AHands* H)
             double HingeAngle=FMath::Abs(FRotator::NormalizeAxis(LeftPanel->GetRelativeRotation().Yaw-Win.Yaw));
             // Give the hand time to find the catch before the leaves move.
             double Goal=Day.ClosedShutters.Contains(W)?0.:90.;
-            if(Day.ShutterIndex==W&&Day.Time-Day.ShutterStart<.13)Goal=HingeAngle;
-            if(HingeAngle!=Goal){
-                HingeAngle=FMath::FInterpConstantTo(HingeAngle,Goal,double(Dt),152.);
+            if(Day.ShutterIndex==W&&Day.Time-Day.ShutterStart<ShutterContact::LatchDelay)Goal=HingeAngle;
+            const bool MovingLeaf=HingeAngle!=Goal;
+            if(MovingLeaf){
+                HingeAngle=FMath::FInterpConstantTo(HingeAngle,Goal,double(Dt),ShutterContact::TravelRate);
                 for(int S:{-1,1})Parts.FindChecked(LoftWindow::Leaf(W,S))->SetRelativeRotation(FRotator(0,Win.Yaw+S*HingeAngle,0));
             }
-            if(W==0 && Position.Z>330){
+            // The linen is also visible from outside the south gable.
+            const bool ByGable=W==0&&!Day.Inside&&Position.Y<Win.Center.Y&&
+                FVector::DistSquared(Position,Win.Center)<1400.*1400.;
+            if(W==0&&(Position.Z>330||MovingLeaf||ByGable||Day.Time<=Dt)){
                 auto Fabric=LoftWindow::LinenPanels(Day.Time,HingeAngle/90.);
                 auto* Drapes=CastChecked<UProceduralMeshComponent>(Parts.FindChecked(TEXT("LoftLinen")).Get());
                 Drapes->UpdateMeshSection_LinearColor(0,Fabric.Points,Fabric.Normals,TArray<FVector2D>(),Fabric.Colors,TArray<FProcMeshTangent>(),false);
@@ -450,6 +455,8 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     bool PointerAction=(Click||MouseDown)&&(!D.SheepInput.Active()||D.SheepInput.UsingPointer());
     bool HasPointer=PointerAction && H->DownAt.X>=0 &&
         H->DeprojectScreenPositionToWorld(H->DownAt.X,H->DownAt.Y,Origin,Pointer);
+    // A shutter offer lasts only for this selection. Timed messages keep their own lifetime.
+    D.ShutterHint.Reset();
     D.HintTime=FMath::Max(0.,D.HintTime-Dt);
     if(!D.HintTime)D.Hint.Reset();
     D.Greeting=FMath::Max(0.,D.Greeting-Dt);
@@ -538,22 +545,29 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     if(CarryingPail && (Action(H,TEXT("Inspect"),true)||Action(H,TEXT("Lunch"),true)))
         Tell(TEXT("I'll put the bucket back first."));
     auto HandleWindow=[&](int Start,int End){
-        if(CarryingPail||!D.Inside||D.Gesture.Busy()||D.Find(1)>=0||D.Meal.InHands()||D.Doing!=Aim::None)return false;
+        if(CarryingPail||!D.Inside||D.Touch>0.||D.Choice!=Aim::None||
+           D.Gesture.Busy()||D.Find(1)>=0||D.Meal.InHands()||D.Doing!=Aim::None)return false;
         for(int W=Start;W<End;++W){
             const auto& Win=LoftWindow::Windows[W];
             const FVector Ray=Win.Center-Head;
-            if(Ray.Size()>195 || (Ray.GetSafeNormal()|(HasPointer?Pointer:View))<.94)continue;
-            if((Ray|FRotator(0,Win.Yaw,0).RotateVector(FVector(0,1,0)))>=0)continue;
-            if((Press||H->Click)&&D.Time-D.ShutterStart>=.74){
+            const auto Inward=FRotator(0,Win.Yaw,0).RotateVector(FVector(0,1,0));
+            // Use always aims through the camera. A failed projection cannot stand in for a click.
+            const bool MouseAim=!Press&&HasPointer&&H->DownAt.Y>=0;
+            const auto Direction=Ray.GetSafeNormal();
+            const bool CanUse=ShutterContact::Aligned(Ray.Size(),Direction|View,Ray|Inward);
+            if(!(MouseAim?ShutterContact::Aligned(Ray.Size(),Direction|Pointer,Ray|Inward):CanUse))continue;
+            const auto Offer=ShutterContact::Decide(D.Time-D.ShutterStart,D.ClosedShutters.Contains(W),Press,H->Click&&MouseAim);
+            if(Offer.Activate){
                 D.Inspect=D.ParcelLift=0.;
                 D.Preview=Pocket::None;
                 D.ShutterIndex=W;
                 D.ShutterStart=D.Time;
                 if(!D.ClosedShutters.Remove(W))D.ClosedShutters.Add(W);
             }
-            D.Hint=Binding(TEXT("Use"))+(D.ClosedShutters.Contains(W)?
-                TEXT(" / Click   Open shutters"):TEXT(" / Click   Close shutters"));
-            D.HintTime=.12;
+            if(*Offer.Verb){
+                const FString Input=CanUse?Binding(TEXT("Use"))+TEXT(" / Click   "):FString(TEXT("Click   "));
+                D.ShutterHint=Input+UTF8_TO_TCHAR(Offer.Verb);
+            }
             return true;
         }
         return false;

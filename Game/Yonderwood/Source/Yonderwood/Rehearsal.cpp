@@ -1,5 +1,7 @@
 #include "Evening.h"
 #include "LoftWindow.h"
+#include "ValleyAir.h"
+#include "Components/AudioComponent.h"
 #include "Stock.h"
 #include "HandleGrip.h"
 #include "UnrealClient.h"
@@ -564,6 +566,37 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
             State->SetNumberField(TEXT("visible_pails"),int(Body->IsVisible())+int(Yard->IsVisible()));
         }
     }
+    State->SetNumberField(TEXT("gust"),Farm::ValleyAir::Sample(Day.Time).Gust);
+    State->SetNumberField(TEXT("shutter_starts"),Day.ShutterStarts);
+    State->SetStringField(TEXT("shutter_hint"),Day.ShutterHint);
+    if(Sounds.Num()>=2){
+        State->SetNumberField(TEXT("day_birds_gain"),Sounds[1]->VolumeMultiplier);
+        State->SetNumberField(TEXT("wind_gain"),Sounds[0]->VolumeMultiplier);
+        State->SetBoolField(TEXT("wind_paused"),Sounds[0]->bIsPaused);
+    }
+    // Read the rendered panels. Each front and back quad pair has eight vertices.
+    auto* Cloth=CastChecked<UProceduralMeshComponent>(Parts.FindChecked(TEXT("LoftLinen")).Get());
+    const auto& Linen=Cloth->GetProcMeshSection(0)->ProcVertexBuffer;
+    constexpr int Hem=11*8+3,PanelSize=18*12*8;
+    if(Linen.Num()==2*PanelSize){
+        State->SetNumberField(TEXT("linen_rod"),Linen[0].Position.Y);
+        State->SetNumberField(TEXT("linen_left"),Linen[Hem].Position.Y);
+        State->SetNumberField(TEXT("linen_right"),Linen[PanelSize+Hem].Position.Y);
+    }
+    const auto Rose=Parts.FindChecked(TEXT("GateRose"))->GetRelativeRotation();
+    State->SetNumberField(TEXT("rose_pitch"),Rose.Pitch);
+    State->SetNumberField(TEXT("rose_roll"),Rose.Roll);
+    for(int I=0;I<2;++I){
+        const auto* Water=Parts.FindChecked(Farm::StockPart(TEXT("TroughWater"),I)).Get();
+        const auto* Marks=Parts.FindChecked(Farm::StockPart(TEXT("TroughBreeze"),I)).Get();
+        const auto Delta=Marks->GetComponentLocation()-Water->GetComponentLocation();
+        const FString Key=FString::Printf(TEXT("ripple_%d_"),I);
+        State->SetBoolField(Key+TEXT("attached"),Marks->GetAttachParent()==Water);
+        State->SetNumberField(Key+TEXT("x"),Delta.X);
+        State->SetNumberField(Key+TEXT("y"),Delta.Y);
+        State->SetNumberField(Key+TEXT("z"),Delta.Z);
+        State->SetNumberField(Key+TEXT("width"),Marks->GetRelativeScale3D().X);
+    }
     // Measure both leaves, independently of the requested hinge state.
     int OpenCount=0,ShutCount=0;
     for(int W=0;W<UE_ARRAY_COUNT(LoftWindow::Windows);++W){
@@ -574,6 +607,10 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
         const double LeftLeaf=Opening(-1),RightLeaf=Opening(1);
         if(FMath::Abs(LeftLeaf-90.)<.1&&FMath::Abs(RightLeaf-90.)<.1)++OpenCount;
         if(FMath::Abs(LeftLeaf)<.1&&FMath::Abs(RightLeaf)<.1)++ShutCount;
+        if(W==0){
+            State->SetNumberField(TEXT("loft_left"),LeftLeaf);
+            State->SetNumberField(TEXT("loft_right"),RightLeaf);
+        }
         if(W==5){
             State->SetBoolField(TEXT("bedroom_shut"),Day.ClosedShutters.Contains(W));
             State->SetNumberField(TEXT("bedroom_left"),LeftLeaf);
@@ -629,7 +666,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("butterflies"),Butterflies);
     State->SetNumberField(TEXT("fireflies"),Fireflies);
     State->SetNumberField(TEXT("plants"),Day.Plants);
-    State->SetStringField(TEXT("hint"),Day.Hint);
+    State->SetStringField(TEXT("hint"),Day.CurrentHint());
     State->SetNumberField(TEXT("distance"),Walked);
     State->SetNumberField(TEXT("x"),Position.X);
     State->SetNumberField(TEXT("y"),Position.Y);

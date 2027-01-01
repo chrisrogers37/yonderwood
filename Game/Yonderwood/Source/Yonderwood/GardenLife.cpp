@@ -1,5 +1,6 @@
 #include "Evening.h"
 #include "Clay.h"
+#include "BreezeResponse.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 using namespace Farm;
@@ -173,11 +174,17 @@ void AWalker::ShowGardenLife()
     const bool Nearby=(XY(Position)-Point(-1050,-2230)).SizeSquared()<Sq(2050.);
     const double T=Day.Time;
     V Heads[UE_ARRAY_COUNT(Patch)];
-    if(Nearby)for(int I=0;I<UE_ARRAY_COUNT(Patch);++I){
-        auto* Stem=Parts.FindChecked(Patch[I].Name).Get();
-        const FRotator Lean(1.34*FMath::Sin(T*1.87+I*.47)+.52*FMath::Sin(T*3.8+I),0,.76*FMath::Sin(T*2.3+I*.59));
-        Stem->SetRelativeRotation(Lean);
-        Heads[I]=Stem->GetRelativeLocation()+Lean.RotateVector(Patch[I].Crown);
+    if(Nearby){
+        const auto Air=BreezeResponse::Read(ValleyAir::Sample(T));
+        for(int I=0;I<UE_ARRAY_COUNT(Patch);++I){
+            auto* Stem=Parts.FindChecked(Patch[I].Name).Get();
+            // At zero yaw a negative pitch carries the crown toward +X.
+            const double Bob=1.34*FMath::Sin(T*1.87+I*.47)+.52*FMath::Sin(T*3.8+I);
+            const FRotator Lean(-.32*Air.X+(.45+.55*Air.Gust)*Bob,0,
+                                .32*Air.Y+.76*FMath::Sin(T*2.3+I*.59));
+            Stem->SetRelativeRotation(Lean);
+            Heads[I]=Stem->GetRelativeLocation()+Lean.RotateVector(Patch[I].Crown);
+        }
     }
     const double Hour=Prefs.Preview<0?FMath::Fmod(Day.Hour,24.):Prefs.Preview;
     const double Light=Ease(6.,7.4,Hour)*(1.-Ease(18.8,20.,Hour));

@@ -1,5 +1,11 @@
 # Playtest notes
 
+## world-reacts-02 · A World That Reacts
+
+Close the loft shutters and listen as the wind and daytime birdsong fade. Open them again and watch the striped hems lift. The same gust moves the garden flowers and ripples the two troughs. Pause partway through a turn and the breeze waits for you.
+
+Both hands take the shutters. The next action appears when the latch is ready. If only the pointer can reach a shutter, the prompt offers a click. The bedroom shutters still move independently.
+
 ## ground-beneath-02 · The Ground Beneath Us
 
 Jump from the cottage step onto the grass. Your feet follow the arc of the jump and you hear one landing, even if you keep holding Space. Stop on the slope, turn around and take the bridge with an empty bucket. The view eases over the stone edges and the footfalls change on timber.
