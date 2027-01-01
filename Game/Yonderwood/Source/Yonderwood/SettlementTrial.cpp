@@ -223,6 +223,13 @@ void AWalker::SettlementCommand(const TArray<FString>& words,double now)
 {
     using namespace RoadView;
     if(TestDir.IsEmpty() || !FParse::Param(FCommandLine::Get(),TEXT("Rehearsal")))return;
+    // The script may record before the next Play and camera update.
+    // Project the committed endpoint without advancing active time.
+    auto project=[this]{
+        RefreshForecast();
+        Weather();
+        ShowRain();
+    };
     const auto& arg=words[1];
     if(words[0]==TEXT("settlement"))
     {
@@ -240,7 +247,7 @@ void AWalker::SettlementCommand(const TArray<FString>& words,double now)
         RoadTrial->Count=count;
         RoadTrial->Detail=detail;
         ResetSettlement();
-        if(RoadTrial->Ok)RefreshForecast();
+        if(RoadTrial->Ok)project();
         return;
     }
     if(!RoadTrial || !RoadTrial->Ok)return;
@@ -265,8 +272,7 @@ void AWalker::SettlementCommand(const TArray<FString>& words,double now)
     else if(arg==TEXT("restore"))
         s.Ok=s.Walk.Restore(Day.Moving) && s.Walk.AdvanceTo(s.Walk.State().Second);
     else s.Ok=false;
-    // A trial command may be followed by a record in the same tick.
-    if(s.Ok && (arg==TEXT("dawn") || arg==TEXT("restore")))RefreshForecast();
+    if(s.Ok && (arg==TEXT("dawn") || arg==TEXT("restore")))project();
 }
 
 bool AWalker::ClearSettlement(Farm::Point from,Farm::Point to)const

@@ -1,5 +1,11 @@
 # Playtest notes
 
+## valley-weather-03 · Weather Over the Valley
+
+1 January 2027 · Watch the ridge cloud over from the farm. Back under the barn roof and look across the yard. The rain keeps falling beyond the eaves. In mist, the far hills fade first and the lane stays in view.
+
+The sky, cloud shade, sunlight, fog and rain follow the [shared forecast](Tools/Forecast.md). A wait until the same hour tomorrow refreshes the light. Rain moves while you walk with the world clock held still and stops when you pause. Farming, water levels, sound, controls and ordinary saves are unchanged.
+
 ## weather-schedule-02 · A Forecast That Holds
 
 1 January 2027 · Wait until morning, walk down the lane or return to the same morning in the test outing. At 07:00 on the first morning, the farm and Glenoran agree on clear weather. Previewing a different hour changes the light and leaves the forecast alone.

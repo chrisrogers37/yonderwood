@@ -4,23 +4,31 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## A Forecast That Holds
+## Weather Over the Valley
 
-**`weather-schedule-02` · Unreal Engine 5.9 · tested on Apple silicon**
+**`valley-weather-03` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
 Walk from Etta’s gate to the bridge. Watch the curve of the road and listen for the change from grass to planks. Turn around and head home. You can also go straight inside for supper.
 
+### Watch the rain from the barn
+
+Start a fresh outing and press **Esc**. Set **World clock** to **0 x**, select **Wait until** and choose **01:00**. Press **Enter** twice on that row, once for each morning. Set **Preview sky** to **12:00** and return to the farm. Walk backwards under the barn roof while looking out at the road. Try the cottage door too. Wait until **05:00** for mist.
+
+The [valley walks](Tools/valley_weather_walk.py) compare four skies from one spot at the same preview hour and check the camera at shelter edges. Run `python3 -B Tools/playtest.py valley_weather_views` and `python3 -B Tools/playtest.py valley_weather_motion` against a matching Mac package. Check the first frame under cover and the view out through the doorway. A count of rain streaks alone cannot show a leak.
+
+Keep weather chances in [climate data](Tools/Climate.md). Read the retained forecast for appearance and use active play time for motion. To move a roof, supply its local spans and a place frame to [RainShelter](Game/Yonderwood/Source/Yonderwood/RainShelter.h). Pass the active buildings to `Nearby` once per view. Reuse the result for drops in that field. Verify both the new cover and the exposed former site in [the shelter test](Tools/test_rain_shelter.cpp). Keep indoor gameplay rules separate.
+
 ### The same morning twice
 
-Pause, try a sky preview and switch back to the current time. Wait for morning, then head down the lane. The forecast follows world time even when you skip a night. The visible sky and sounds still behave as before.
+Pause, try a sky preview and switch back to the current time. Wait for morning, then head down the lane. The forecast follows world time even when you skip a night. The preview changes the sun while preserving the forecast.
 
 [Check the forecast](Tools/Forecast.md) at either side of a four-hour boundary and after a test restore. Run `python3 -B Tools/playtest.py forecast_walk` against a fresh Mac package. The trial uses the ordinary clock and the existing test checkpoint.
 
 ### From the cottage to Glenoran
 
-The farm and village share one climate. [Edit the climate file](Tools/Climate.md) to try a different mix in the second test yard, then repackage. Run `python3 -B Tools/playtest.py climate_walk` to inspect the settings at the doorstep, the square and both yards. The walk checks the loaded data while the sky and wind keep their familiar appearance.
+The farm and village share one climate. [Edit the climate file](Tools/Climate.md) to try a different mix in the second test yard, then repackage. Run `python3 -B Tools/playtest.py climate_walk` to inspect the settings at the doorstep, the square and both yards. The walk checks the loaded data independently of the visual effects.
 
 ### Twenty trips between two wells
 
