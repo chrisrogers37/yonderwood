@@ -18,6 +18,8 @@
 #include "BlanketFold.h"
 #include "CarryResponse.h"
 #include "Footing.h"
+#include "GardenMeshes.h"
+#include "GardenSelection.h"
 #include "Evening.generated.h"
 
 class FJsonObject;
@@ -168,6 +170,11 @@ public:
     void Flutter(float Light);
     void Barn();
     void PlantGarden();
+    void BindGarden(FGardenMeshes&& Meshes);
+    void SelectHarvestStem(int Type);
+    UPROPERTY(Transient) FGardenMeshes GardenView;
+    Farm::GardenSelection RootSelection;
+    int HarvestTypeIndex=0;
     void BuildGardenPour();
     void ShowGardenPour(double TiltAmount);
     bool LakeInReach() const;

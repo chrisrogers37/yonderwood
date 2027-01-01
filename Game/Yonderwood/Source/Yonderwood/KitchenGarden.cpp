@@ -23,7 +23,6 @@ const Variety& Seed(int Row)
     };
     return Types[Row%UE_ARRAY_COUNT(Types)];
 }
-using Harvest::RowPart;
 
 // Curved blades with folded edges. The center vein and tip bend with the
 // blade while the stalk stays anchored below the crown.
@@ -233,6 +232,8 @@ void AWalker::PlantGarden()
         Stakes.Rod(Pail+V(15*Side,0,22),Pail+V(0,0,39),1,1,Iron);
     Map.Block(WellRestSpot(),54,54);
     PailStand(Stakes,Oak,Iron);
+    FGardenMeshes Meshes;
+    Meshes.Prepare();
     FRandomStream G(Map.Seed+828);
     for(int Row=0;Row<Garden::Rows;++Row){
         Clay Young;
@@ -246,7 +247,6 @@ void AWalker::PlantGarden()
             auto Section=[&](int Index){
                 if(!Bed){
                     Bed=Dirt.Mount(Root,Grain,Land,false);
-                    Parts.Add(RowPart(Row,TEXT("Soil")),Bed);
                 }else{
                     Bed->SetMaterial(Index,Grain);
                     Bed->CreateMeshSection_LinearColor(Index,Dirt.Points,Dirt.Indices,Dirt.Normals,{},Dirt.Colors,{},false,false);
@@ -275,8 +275,10 @@ void AWalker::PlantGarden()
                 Roots->CreateMeshSection_LinearColor(I,Full.Points,Full.Indices,Full.Normals,{},Full.Colors,{},false,false);
             }
         }
-        Parts.Add(RowPart(Row,TEXT("Sprouts")),Young.Mount(Root,Wind,Land));
-        Parts.Add(RowPart(Row,TEXT("Roots")),Roots);
+        auto& Bound=Meshes.Rows[Row];
+        Bound.Soil=Bed;
+        Bound.Sprouts=Young.Mount(Root,Wind,Land);
+        Bound.Roots=Roots;
         V End=Valley::At(Valley::Plant(Row,0)+Point(35,-17));
         Stakes.Rod(End,End+V(3,0,45),2.3,1.7,Dye(0x896341),6);
         Stakes.Box(End+V(2,0,35),{3,20,14},Dye(0xaf8650),FRotator(5,0,-6));
@@ -301,18 +303,17 @@ void AWalker::PlantGarden()
     Grass.Mount(Root,Wind,Land);
 
     // Reuse the loose pieces on every pull, including after restart.
-    for(int Type=0;Type<3;++Type){
+    for(int Type=0;Type<UE_ARRAY_COUNT(Meshes.Crops);++Type){
         Clay Bulb,Tops;
         RipePlant(Bulb,Tops,Type,V::ZeroVector,V::ZeroVector,0.);
-        Parts.Add(RowPart(Type,TEXT("Bulb")),Bulb.Mount(Root,Lit,Land,false));
-        Parts.Add(RowPart(Type,TEXT("Stem")),Tops.Mount(Root,Lit,Land,false));
+        Meshes.Crops[Type].Bulb=Bulb.Mount(Root,Lit,Land,false);
+        Meshes.Crops[Type].Stem=Tops.Mount(Root,Lit,Land,false);
     }
-    Parts.Add(TEXT("HarvestStem"),Parts.FindChecked(RowPart(0,TEXT("Stem"))).Get());
-    for(int I=0;I<9;++I){
+    for(int I=0;I<UE_ARRAY_COUNT(Meshes.Crumbs);++I){
         Clay Clod;
         const double R=.45+.32*(I%3);
         Clod.Egg(V::ZeroVector,{R,.76*R,.84*R},Dye(I%2?0x583823:0x805030),6,4);
-        Parts.Add(RowPart(I,TEXT("Crumb")),Clod.Mount(Root,Lit,Land,false));
+        Meshes.Crumbs[I]=Clod.Mount(Root,Lit,Land,false);
     }
 
     Clay Trug;
@@ -326,8 +327,8 @@ void AWalker::PlantGarden()
     }
     Trug.Egg({0,0,2},{10,7,3},Dye(0xdac79f));
     auto* Basket=Trug.Mount(Root,Lit,Eye);
-    Parts.Add(TEXT("Produce"),Basket);
-    for(int Type=0;Type<3;++Type){
+    Meshes.Basket=Basket;
+    for(int Type=0;Type<UE_ARRAY_COUNT(Meshes.Crops);++Type){
         Clay Roots;
         for(int I=0;I<5;++I){
             V Center(-6.+3*I,I%2?3.:-3.,5.+.45*(I%3));
@@ -347,33 +348,53 @@ void AWalker::PlantGarden()
                 Leaf(Roots,Tip,G,Seed(Type),Type==0?5.3:6.8,LeafAngle);
             }
         }
-        Parts.Add(RowPart(Type,TEXT("Picked")),Roots.Mount(Root,Lit,Basket));
+        Meshes.Crops[Type].Picked=Roots.Mount(Root,Lit,Basket);
     }
+    BindGarden(MoveTemp(Meshes));
+}
+
+void AWalker::BindGarden(FGardenMeshes&& Meshes)
+{
+    checkf(Meshes.IsComplete(),TEXT("Incomplete garden mesh bindings"));
+    // Restore against the previous meshes, even if the pull continues on
+    // the same section. New beds need their first soil and crop update.
+    RootSelection.Restore([this](int Row,int Section,bool Visible){
+        auto* Roots=GardenView.Rows[Row].Roots.Get();
+        if(IsValid(Roots))Roots->SetMeshSectionVisible(Section,Visible);
+    });
+    GardenView=MoveTemp(Meshes);
+    GardenReady=false;
+    SelectHarvestStem(HarvestTypeIndex);
+}
+
+void AWalker::SelectHarvestStem(int Type)
+{
+    HarvestTypeIndex=Type;
+    // Rehearsal measures grip against this same stem throughout the pull.
+    Parts.Add(TEXT("HarvestStem"),GardenView.Crops[Type].Stem.Get());
 }
 
 void AWalker::ShowBasket(bool Visible,double Bob)
 {
-    auto* Trug=Parts.FindChecked(TEXT("Produce")).Get();
+    auto* Trug=GardenView.Basket.Get();
     Trug->SetVisibility(Visible);
     Trug->SetRelativeLocation({58,-19,-14.+Bob});
-    for(int Type=0;Type<3;++Type)
-        Parts.FindChecked(RowPart(Type,TEXT("Picked")))->SetVisibility(Visible&&Day.InspectedCrop()==Type);
+    for(int Type=0;Type<UE_ARRAY_COUNT(GardenView.Crops);++Type)
+        GardenView.Crops[Type].Picked->SetVisibility(Visible&&Day.InspectedCrop()==Type);
 }
 void AWalker::ShowGarden()
 {
+    // Day can reset without rebuilding the garden. Finish any old pull
+    // before skipping unchanged beds, including on the first frame back.
+    RootSelection.Update(Day.Plot,Day.Gesture,[this](int Row,int Section,bool Visible){
+        GardenView.Rows[Row].Roots->SetMeshSectionVisible(Section,Visible);
+    });
     for(int I=0;I<Garden::Rows;++I){
-        Crop C=Day.Plot.Beds[I];
+        const Crop C=Day.Plot.Beds[I];
         const int Wet=Day.Plot.WetCount(I);
-        if(C==Crop::Ripe){
-            auto* Roots=CastChecked<UProceduralMeshComponent>(Parts.FindChecked(RowPart(I,TEXT("Roots"))).Get());
-            const bool Pull=Day.Gesture.Kind==Handling::Harvest&&Day.Gesture.Index==I;
-            for(int J=0;J<2*Garden::Columns;++J){
-                const bool Visible=!Pull||Day.Gesture.Destination!=J;
-                if(Roots->IsMeshSectionVisible(J)!=Visible)Roots->SetMeshSectionVisible(J,Visible);
-            }
-        }
         if(GardenReady&&Displayed[I]==C&&DisplayedWet[I]==Wet)continue;
-        auto* Bed=CastChecked<UProceduralMeshComponent>(Parts.FindChecked(RowPart(I,TEXT("Soil"))).Get());
+        const auto& Row=GardenView.Rows[I];
+        auto* Bed=Row.Soil.Get();
         for(int J=0;J<Garden::Columns;++J){
             if(GardenReady&&(J<DisplayedWet[I])==(J<Wet))continue;
             Bed->SetMeshSectionVisible(2*J,J>=Wet);
@@ -381,8 +402,8 @@ void AWalker::ShowGarden()
         }
         Displayed[I]=C;
         DisplayedWet[I]=Wet;
-        Parts.FindChecked(RowPart(I,TEXT("Sprouts")))->SetVisibility(C==Crop::Dry||C==Crop::Wet);
-        Parts.FindChecked(RowPart(I,TEXT("Roots")))->SetVisibility(C==Crop::Ripe);
+        Row.Sprouts->SetVisibility(C==Crop::Dry||C==Crop::Wet);
+        Row.Roots->SetVisibility(C==Crop::Ripe);
     }
     GardenReady=true;
 }
@@ -446,7 +467,7 @@ void AWalker::TendRow()
     if(D.Plot.Beds[D.Row]==Crop::Ripe){
         D.Gesture.Start(Handling::Harvest,D.Row);
         D.HandTarget=D.Target;
-        Parts.FindChecked(TEXT("HarvestStem"))=Parts.FindChecked(RowPart(D.Row%3,TEXT("Stem")));
+        SelectHarvestStem(D.Row%UE_ARRAY_COUNT(GardenView.Crops));
         const int First=2*FMath::Clamp(FMath::RoundToInt((Valley::Plant(D.Row,0).X-D.Target.X)/88.),0,Garden::Columns-1);
         const V A=Harvest::Center(D.Row,First),B=Harvest::Center(D.Row,First+1);
         D.Gesture.Destination=First+int(V::DistSquared(B,Position)<V::DistSquared(A,Position));

@@ -4,13 +4,19 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## One Clock for Cooking
+## Garden Component Lifetimes
 
-**`cooking-action-01` · Unreal Engine 5.9 · tested on Apple silicon**
+**`garden-bindings-01` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
 Walk from Etta’s gate to the bridge. Watch the curve of the road and listen for the change from grass to planks. Turn around and head home. You can also go straight inside for supper.
+
+### Back to the same row
+
+Water the first row of radishes and step back after three plants. Walk inside, return and look for the darker soil. Finish the row and wait for morning. Start to pick a radish, then move away before it comes free. Try again and let it lift. Press Q, select the radishes and press Enter to check the basket.
+
+The [garden guide](Tools/garden-bindings.md) explains how to add a row or replace its meshes while keeping the right plant in view.
 
 ### Step away from the pot
 

@@ -1,5 +1,13 @@
 # Playtest notes
 
+## garden-bindings-01 · Garden Component Lifetimes
+
+1 January 2027 · Water part of a row and come back after a trip inside. The damp patches show where to resume. Start picking and step back before the root lifts. It stays in place. Let it come free and the bunch stays picked.
+
+The [garden](Tools/garden-bindings.md) now keeps 43 mesh references with the player. With all eight beds ripe, one unchanged garden update went from 112 root section reads to zero. The same five walks matched at 136 checkpoints. We compared 57 pairs of pictures and found 295 differing pixels out of 114,739,200. At eight ripe beds the median frame took 9.81 ms before and 9.79 ms after in three alternating runs per build. Four frames took over 50 ms on the new build and one on the old across the three garden intervals. The ranges overlap, so we can’t claim a speedup.
+
+All 99 Mac checks passed, including the installed walk. Recovery, 82 C++ suites and 121 Python tests passed. Occasional stutters remain. Windows and the feel of the pull still need a playtest.
+
 ## cooking-action-01 · One Clock for Cooking
 
 1 January 2027 · The pot takes a bunch once, when you confirm it. Pause mid-stir and the spoon and sound wait together. Walk away after resuming and the vegetables stay in the pot. The first crop still determines which seeds appear in the morning.

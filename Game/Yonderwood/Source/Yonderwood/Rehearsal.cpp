@@ -236,8 +236,8 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     }
     State->SetNumberField(TEXT("below_rose"),BelowRose);
     int HeldCrop=-1,VisibleCrops=0;
-    for(int Type=0;Type<3;++Type)
-        if(Parts.FindChecked(FName(*FString::Printf(TEXT("Row%dPicked"),Type)))->IsVisible()){HeldCrop=Type; ++VisibleCrops;}
+    for(int Type=0;Type<UE_ARRAY_COUNT(GardenView.Crops);++Type)
+        if(GardenView.Crops[Type].Picked->IsVisible()){HeldCrop=Type; ++VisibleCrops;}
     State->SetNumberField(TEXT("visible_crops"),VisibleCrops);
     State->SetNumberField(TEXT("held_crop"),HeldCrop);
     for(int Type=0;Type<3;++Type)
@@ -823,6 +823,64 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     return State;
 }
 
+namespace
+{
+// Only explicit garden rehearsal marks inspect sections. Keep full scans out
+// of normal snapshots, frame timing and the presentation path.
+void ObserveGarden(const AWalker& Walker,FJsonObject& State)
+{
+    using namespace Farm;
+    const auto& View=Walker.GardenView;
+    const auto& Plot=Walker.Day.Plot;
+    const auto& Pull=Walker.Day.Gesture;
+    const bool Active=Pull.Kind==Handling::Harvest;
+    const int Types=UE_ARRAY_COUNT(View.Crops);
+    const int Count=3*View.Rows.Num()+3*Types+UE_ARRAY_COUNT(View.Crumbs)+1;
+    State.SetNumberField(TEXT("garden_meshes"),View.IsComplete()?Count:0);
+    State.SetNumberField(TEXT("garden_inline_bytes"),sizeof(View));
+    State.SetNumberField(TEXT("garden_row_bytes"),View.AllocatedBytes());
+    State.SetNumberField(TEXT("garden_selection_bytes"),sizeof(Walker.RootSelection)+sizeof(Walker.HarvestTypeIndex));
+    State.SetNumberField(TEXT("parts_allocated_bytes"),Walker.Parts.GetAllocatedSize());
+    State.SetNumberField(TEXT("parts_entries"),Walker.Parts.Num());
+    State.SetNumberField(TEXT("pull_row"),Active?Pull.Index:-1);
+    State.SetNumberField(TEXT("pull_section"),Active?Pull.Destination:-1);
+
+    bool Soil=true,Beds=true;
+    int Hidden=0,Row=-1,Section=-1;
+    for(int I=0;I<Garden::Rows;++I){
+        const auto& Mesh=View.Rows[I];
+        const auto C=Plot.Beds[I];
+        Beds&=Mesh.Sprouts->IsVisible()==(C==Crop::Dry||C==Crop::Wet);
+        Beds&=Mesh.Roots->IsVisible()==(C==Crop::Ripe);
+        Soil&=Mesh.Soil->IsVisible();
+        for(int J=0;J<2*Garden::Columns;++J){
+            const bool Wet=J/2<Plot.WetCount(I);
+            Soil&=Mesh.Soil->IsMeshSectionVisible(J)==(J%2?Wet:!Wet);
+            if(!Mesh.Roots->IsMeshSectionVisible(J)){++Hidden;Row=I;Section=J;}
+        }
+    }
+    State.SetBoolField(TEXT("correct_beds"),Beds);
+    State.SetBoolField(TEXT("correct_soil"),Soil);
+    State.SetNumberField(TEXT("hidden_roots"),Hidden);
+    State.SetNumberField(TEXT("hidden_row"),Row);
+    State.SetNumberField(TEXT("hidden_section"),Section);
+
+    const int Type=Active?Pull.Index%Types:Walker.HarvestTypeIndex;
+    State.SetBoolField(TEXT("stem_matches"),Walker.HarvestTypeIndex==Type&&
+        Walker.Parts.FindChecked(TEXT("HarvestStem")).Get()==View.Crops[Type].Stem.Get());
+    int Bulb=-1,Stem=-1,Crumbs=0;
+    for(int I=0;I<Types;++I){
+        if(View.Crops[I].Bulb->IsVisible())Bulb=Bulb==-1?I:-2;
+        if(View.Crops[I].Stem->IsVisible())Stem=Stem==-1?I:-2;
+    }
+    for(const auto& Crumb:View.Crumbs)if(Crumb->IsVisible())++Crumbs;
+    State.SetNumberField(TEXT("visible_crumbs"),Crumbs);
+    State.SetNumberField(TEXT("held_bulb"),Bulb);
+    State.SetNumberField(TEXT("held_stem"),Stem);
+    State.SetBoolField(TEXT("trug_visible"),View.Basket->IsVisible());
+}
+}
+
 // Development packages accept a local input script. All controls enter through
 // the player's normal InputKey path. Never poll or modify a personal save.
 void AWalker::Rehearse(AHands* Hands)
@@ -928,7 +986,9 @@ void AWalker::Rehearse(AHands* Hands)
         if(Op==TEXT("shot")||Op==TEXT("record"))
         {
             FString Text;
-            FJsonSerializer::Serialize(Snapshot(),TJsonWriterFactory<>::Create(&Text));
+            auto State=Snapshot();
+            if(Arg.StartsWith(TEXT("gb_")))ObserveGarden(*this,*State);
+            FJsonSerializer::Serialize(State,TJsonWriterFactory<>::Create(&Text));
             FFileHelper::SaveStringToFile(Text,*(TestDir/(Arg+TEXT(".json"))),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
             FrameMs.Reset();
             if(Op==TEXT("shot")){

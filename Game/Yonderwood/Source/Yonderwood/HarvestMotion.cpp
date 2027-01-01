@@ -1,6 +1,8 @@
 #include "HarvestMotion.h"
 #include "Evening.h"
 #include "Clay.h"
+#include "GardenMeshes.h"
+#include "ProceduralMeshComponent.h"
 #include "Camera/CameraComponent.h"
 
 using namespace Farm;
@@ -21,21 +23,21 @@ void AWalker::BendToRow()
 
 void AWalker::ShowHarvest(double Bobbing)
 {
-    using Harvest::RowPart;
     const auto& Pull=Day.Gesture;
     const double T=Pull.Age;
     const bool Active=Pull.Kind==Handling::Harvest;
-    auto* Stem=Parts.FindChecked(TEXT("HarvestStem")).Get();
+    // The gesture loses its row on interruption, before the last stem is hidden.
+    auto* Stem=GardenView.Crops[HarvestTypeIndex].Stem.Get();
     if(!Active&&!Stem->IsVisible())return;
     const int Type=Active?Pull.Index%3:-1;
     const V Base=Active?Harvest::Center(Pull.Index,Pull.Destination):V::ZeroVector;
     for(int I=0;I<3;++I){
         const bool Held=Type==I&&T<.94;
-        Parts.FindChecked(RowPart(I,TEXT("Bulb")))->SetVisibility(Held);
-        Parts.FindChecked(RowPart(I,TEXT("Stem")))->SetVisibility(Held);
+        GardenView.Crops[I].Bulb->SetVisibility(Held);
+        GardenView.Crops[I].Stem->SetVisibility(Held);
     }
     for(int I=0;I<9;++I){
-        auto* Soil=Parts.FindChecked(RowPart(I,TEXT("Crumb"))).Get();
+        auto* Soil=GardenView.Crumbs[I].Get();
         const double Age=T-Pull.Contact()-.053-.009*I;
         const double Z=3.+(66.+7.*(I%3))*Age-490.*Age*Age;
         const bool Falling=Active&&Age>=0&&Z>0.;
@@ -57,8 +59,8 @@ void AWalker::ShowHarvest(double Bobbing)
     const V Basket(58,-19,-14.+Bobbing-30.*(1.-Ease(.53,.8,T)));
     if(T>.53){
         ShowBasket(true,Bobbing);
-        Parts.FindChecked(TEXT("Produce"))->SetRelativeLocation(Basket);
-        Parts.FindChecked(RowPart(Type,TEXT("Picked")))->SetVisibility(T>=.91);
+        GardenView.Basket->SetRelativeLocation(Basket);
+        GardenView.Crops[Type].Picked->SetVisibility(T>=.91);
         Poses[0]={Grip::Basket,Basket+V(-5.3,-10.2,-.26),FRotator(0,6.,0)};
     }
 
@@ -75,7 +77,7 @@ void AWalker::ShowHarvest(double Bobbing)
     const V Crown=Center+FQuat::Slerp(View.GetRotation().Inverse(),Axis,Lift).GetAxisZ()*(Scale*R);
     const double StemScale=1.-.65*Ease(.91,.94,T);
     const V Pinch=Crown+Axis.GetAxisZ()*(StemScale*Harvest::Neck);
-    auto* Bulb=Parts.FindChecked(RowPart(Type,TEXT("Bulb"))).Get();
+    auto* Bulb=GardenView.Crops[Type].Bulb.Get();
     Bulb->SetWorldLocationAndRotation(View.TransformPosition(Center),
         FQuat::Slerp(FQuat::Identity,View.GetRotation()*Axis,Lift));
     Bulb->SetWorldScale3D(V(Scale));
