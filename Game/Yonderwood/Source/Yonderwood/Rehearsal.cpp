@@ -47,7 +47,21 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     auto State=MakeShared<FJsonObject>();
     if(!TestDir.IsEmpty())Farm::Portable::Describe(*this,*State);
     State->SetStringField(TEXT("build"),Version);
-    if(!TestDir.IsEmpty())Farm::Climate::Observe(*State,ClimatePlace());
+    if(!TestDir.IsEmpty()){
+        Farm::Climate::Observe(*State,ClimatePlace());
+        const auto& Sample=Forecast();
+        auto Report=MakeShared<FJsonObject>();
+        Report->SetNumberField(TEXT("period"),Sample.Period);
+        Report->SetNumberField(TEXT("previous"),int(Sample.Previous));
+        Report->SetNumberField(TEXT("current"),int(Sample.Current));
+        Report->SetNumberField(TEXT("next"),int(Sample.Next));
+        Report->SetNumberField(TEXT("blend"),Sample.Blend);
+        Report->SetNumberField(TEXT("cloud"),Sample.Cloud);
+        Report->SetNumberField(TEXT("precipitation"),Sample.Precipitation);
+        Report->SetNumberField(TEXT("mist"),Sample.Mist);
+        Report->SetNumberField(TEXT("wind"),Sample.Wind);
+        State->SetObjectField(TEXT("forecast"),Report);
+    }
     Farm::Places::RecordTrial(*this,*State);
     State->SetBoolField(TEXT("marigold_packed"),Day.Contents().Find(Farm::Pocket::Marigold)>=0);
     State->SetBoolField(TEXT("yarrow_packed"),Day.Contents().Find(Farm::Pocket::Yarrow)>=0);
@@ -966,6 +980,18 @@ void AWalker::Rehearse(AHands* Hands)
         }
         if(Op==TEXT("places") && !RoadTrial && !PortableTrial && !NearScene && FParse::Param(FCommandLine::Get(),TEXT("Rehearsal"))){
             Farm::Places::ConfigureTrial(*this,Words);
+            return;
+        }
+        // Rehearsals can land on a precise second within the next world hour.
+        // Use the ordinary clock, never a weather override or a second timer.
+        if(Op==TEXT("world_second") && Words.Num()==2 && !TestDir.IsEmpty() &&
+           FParse::Param(FCommandLine::Get(),TEXT("Rehearsal")) && !PortableTrial && !RoadTrial &&
+           !PlaceTrial && !NearScene && Menu<0 && !Sketch && !Day.PackOpen && !Day.KitchenOpen && Prefs.Rate==0){
+            const double Hour=Num(1)/3600.;
+            if(Hour>=Day.Hour && Hour<=Day.Hour+1.){
+                Day.AdvanceTo(Hour);
+                RefreshForecast();
+            }
             return;
         }
         if(Op==TEXT("fixture")){

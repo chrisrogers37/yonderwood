@@ -131,10 +131,11 @@ void AWalker::ResetEvening()
     BakerState=BakerBehavior{};
     PoolVisit=PassingVisit{};
     FlockAge=BirdFlight=-1;
+    if(RoadTrial)ResetSettlement();
+    RefreshForecast();
     StreetLife(0);
     Day.Animal=Map.Stray; Day.Woman=Map.Mending;
     Day.SongIn=FMath::Min(22.,Prefs.Interval*60.);
-    if(RoadTrial)ResetSettlement();
     Heading=180; Tilt=-9; Walked=0; LastLight=-100; Menu=-1; Sketch=false; BindingKey=false;
     Eye->SetRelativeLocation(FVector(0,0,Day.Stance));
     UpdateDoor(0);
@@ -287,6 +288,7 @@ void AWalker::Play(float Dt,AHands* H)
         Tilt=FMath::Clamp(Tilt+H->Delta.Y*Prefs.Sensitivity*(Prefs.Invert?-1:1),-82.,82.);
         MovePlayer(Dt,H);
     }
+    RefreshForecast();
     StreetLife(Dt);
     Day.Inspect=FMath::Max(0.,Day.Inspect-Dt);
     if(!Day.Inspect)Day.Preview=Pocket::None;

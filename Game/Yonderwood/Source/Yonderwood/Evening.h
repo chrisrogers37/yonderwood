@@ -22,6 +22,7 @@
 #include "GardenSelection.h"
 #include "LivingCanopy.h"
 #include <string_view>
+#include "WeatherEndpoint.h"
 #include "Evening.generated.h"
 
 class FJsonObject;
@@ -89,6 +90,10 @@ class AWalker : public APawn
 public:
     AWalker();
     std::string_view ClimatePlace() const;
+    double ForecastHour() const;
+    void RefreshForecast();
+    Farm::Weather::Endpoint OutingWeather;
+    const Farm::Weather::Sample& Forecast() const { return OutingWeather.Read(); }
     virtual void BeginPlay() override;
     virtual void Tick(float Delta) override;
     void Play(float Dt,AHands* Hands);
