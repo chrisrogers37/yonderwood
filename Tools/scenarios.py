@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from build import PROJECT
 from probe import check
+from place_sound_walk import place_sound_walk, place_sound_mix, place_sound_controls
 from interaction_ids import Aim
 from village_walk import village_kit, village_cost
 from menu_walk import menu_point, menu_walk

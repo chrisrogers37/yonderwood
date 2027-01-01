@@ -7,6 +7,7 @@
 #include "LoftWindow.h"
 #include "Camera/CameraComponent.h"
 #include "VillageSound.h"
+#include "PlaceEmitters.h"
 #include "Glenoran.h"
 #include "Components/AudioComponent.h"
 #include "Sound/SoundWaveProcedural.h"
@@ -467,7 +468,17 @@ void AWalker::SetupAudio()
     };
     CottageVoice=MakeVoice();
     HomesteadVoice=MakeVoice();
+    PreparePlaceAudio();
+    for(std::size_t i=0;i<Farm::PlaceAudio::MaxVoices;++i)
+        PlaceComponents.Add(MakeVoice());
     for(int I=0;I<=CanopyLayer;++I){
+        if(I==RiverLayer){
+            // Keep the existing sample bank and layer indices. Local playback
+            // owns both the river component and its queue from here on.
+            Sounds.Add(PlaceComponents[0]); Waves.Add(nullptr);
+            Samples.Add(Synthesize(I)); Cursors.Add(0);
+            continue;
+        }
         auto* Wave=NewObject<USoundWaveProcedural>(this);
         Wave->SetSampleRate(Rate);Wave->NumChannels=1;Wave->Duration=INDEFINITELY_LOOPING_DURATION;
         auto* A=NewObject<UAudioComponent>(this); A->bAutoActivate=false; A->bAllowSpatialization=false;
@@ -572,17 +583,18 @@ void AWalker::UpdateAudio(float Dt)
     const double Aperture=FRotator::NormalizeAxis(Loft.Yaw-Panel->GetRelativeRotation().Yaw)/90.;
     const auto Opening=Farm::WindowWind::Levels(Farm::BreezeResponse::Read(Farm::ValleyAir::Sample(Day.Time)).Gust,
         Aperture,FVector::Distance(Eye->GetComponentLocation(),Loft.Center),Day.Inside,Position.Z>=340.);
+    if(LocalSound)UpdatePlaceAudio(Dt,Day.Inside?0.:RiverGain(Farm::XY(Position)),Samples[RiverLayer]);
     double Levels[]={Opening.Wind,H>5&&H<20?Opening.DayBirds:0.,
                      Outside*FMath::Max(1-Farm::Ease(60,980,Dist),Farm::Ease(0,.32,Day.Pour)*Farm::Ease(0,.33,1.2-Day.Pour)),
                      Day.Inside?.7:0.,Day.Crouched?.31:.58,Day.SongTime>0?Prefs.Music:0.,
-                     Day.Inside?0.:RiverGain(Farm::XY(Position)),Market,Forest,Birds};
+                     0.,Market,Forest,Birds};
     Levels[1]*=1-.78*Birds;
     // Pause once on leaving the road. At home no additional waves need feeding.
     const int Count=OnRoad||MarketGain>0||ForestGain>0?Sounds.Num():FMath::Min(Sounds.Num(),MarketLayer);
-    RiverLevel=0;
     MarketGain=ForestGain=0;
     for(int I=0;I<Count;++I)
     {
+        if(I==RiverLayer)continue;
         auto* A=Sounds[I].Get();
         const float Gain=Levels[I]*Prefs.Volume;
         if(I==StepsLayer){
@@ -603,7 +615,6 @@ void AWalker::UpdateAudio(float Dt)
         }
         A->SetVolumeMultiplier(Gain);
         A->SetPaused(false);
-        if(I==RiverLayer)RiverLevel=Gain;
         if(I==MarketLayer)MarketGain=Gain;
         if(I==ForestLayer)ForestGain=Gain;
         auto* W=Waves[I].Get();
