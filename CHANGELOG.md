@@ -1,5 +1,13 @@
 # Playtest notes
 
+## distant-time-01 · While You’re Away
+
+1 January 2027 · Water the first row, then go to the market. Watch Mabel work the loaf. Wait until seven in the morning and walk back. The watered row is ready. The dry one can wait. Pick once and take another look after a second visit.
+
+Try the same morning beside the garden. We compared one and three mornings in both places. The crop and the loaf reached the same point each time. Mabel can notice a real return without repeating a greeting for every morning you spent away.
+
+Time passes inside the outing. Closing the game does not grow anything. Tested on Apple silicon. Windows and the feel of the return with physical controls still need a playtest.
+
 ## nearby-queries-01 · What’s Nearby
 
 Ring the bell at the barn. Try the door beside it, then follow the road across the bridge. A new lookup checks nearby walls as you walk. Movement speeds and the order of the prompts stay the same.

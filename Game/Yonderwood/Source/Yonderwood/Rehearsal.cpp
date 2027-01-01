@@ -138,7 +138,15 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
         State->SetNumberField(Prefix+TEXT("age"),Cue.Age);
     };
     RecordVisit(TEXT("potter_"),PotterAttention);
-    RecordVisit(TEXT("baker_"),BakerState.Attention);
+    // Read the effective far visit without consuming it or waking the stall.
+    auto VisitNow=BakerState.Attention;
+    auto Absence=BakerAway;
+    Absence.Resume(VisitNow,Day.Time);
+    RecordVisit(TEXT("baker_"),VisitNow);
+    State->SetNumberField(TEXT("dawn_events"),Day.Dawns.Delivered());
+    State->SetNumberField(TEXT("next_dawn"),Day.Dawns.NextSecond());
+    State->SetNumberField(TEXT("garden_updates"),Day.GardenUpdates);
+    State->SetNumberField(TEXT("baker_updates"),Day.BakerUpdates);
     State->SetNumberField(TEXT("potter_pitch"),Parts.FindChecked(TEXT("PotterHead"))->GetRelativeRotation().Pitch);
     State->SetNumberField(TEXT("potter_arm_pitch"),Parts.FindChecked(TEXT("PotterArms"))->GetRelativeRotation().Pitch);
     State->SetBoolField(TEXT("potter_familiar"),Day.Trip.Familiar());
@@ -713,7 +721,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     }
     State->SetNumberField(TEXT("clock"),Day.Hour);
     State->SetNumberField(TEXT("rate"),Prefs.Rate);
-    State->SetNumberField(TEXT("active_rate"),Menu>=0||Sketch?0.:Day.ClockRate(Prefs.Rate));
+    State->SetNumberField(TEXT("active_rate"),Menu>=0||Sketch||Day.PackOpen||Day.KitchenOpen?0.:Day.ClockRate(Prefs.Rate));
     State->SetNumberField(TEXT("preview"),Prefs.Preview);
     State->SetNumberField(TEXT("stamina"),Day.Breath);
     State->SetNumberField(TEXT("drain"),Prefs.Drain);

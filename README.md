@@ -4,13 +4,28 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## What’s Nearby
+## While You’re Away
 
-**`nearby-queries-01` · Unreal Engine 5.9 · tested on Apple silicon**
+**`distant-time-01` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
 Walk from Etta’s gate to the bridge. Watch the curve of the road and listen for the change from grass to planks. Turn around and head home. You can also go straight inside for supper.
+
+### Come home in the morning
+
+Fill the can at the well and water the first row. Leave the second dry. Go to Mabel’s bread stall. Use **Wait until** in the pause menu to reach 07:00. Come back and pick the ripe crop. Visit again and look for the bare row. Try leaving it unpicked for three mornings on another outing. The [paired walk](Tools/distant_walk.py) compares those mornings with waiting beside the garden.
+
+### Give a second town the same clock
+
+1. [Register a place](docs/adding-a-place.md). Make a separate garden and resident visit for each town. Call `Places::Join(place.Id, localId)` for every recipient. Register each garden key once with the same [DawnSchedule](Game/Yonderwood/Source/Yonderwood/DawnSchedule.h). Check that `Add` succeeds.
+2. Use the outing’s absolute world hour for `AdvanceTo`. Route each event by its instance key and call `ApplyGardenDawn` with that garden and the due second. Equal times run in key order. The schedule covers hours 0 through 876,000 and keeps one name per recipient. Each dawn costs one delivery per registered key.
+3. On a distant visit, track departure and return with cumulative active seconds. Give each resident its own `ResidentAbsence` and `ResidentVisit`. Let local sight decide who notices you. Sample the baker’s work from the world hour when visible. Menu waits advance the world without spending active seconds.
+4. Compare both registration orders, a pause at dawn and repeated returns in the [two-town test](Tools/test_distant_time.cpp). Its second town exists only in the test. In the ordinary outing the experiment covers one household and Mabel’s loaf.
+
+```sh
+clang++ -std=c++17 -O2 Tools/test_distant_time.cpp -o /tmp/yw-distant && /tmp/yw-distant
+```
 
 ### Ring two bells
 

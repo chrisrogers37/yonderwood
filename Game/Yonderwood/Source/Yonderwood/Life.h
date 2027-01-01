@@ -3,6 +3,9 @@
 #include "Valley.h"
 #include "Footfall.h"
 #include "Garden.h"
+#include "GardenDawn.h"
+#include "DawnSchedule.h"
+#include "OutingClock.h"
 #include "HandAction.h"
 #include "Care.h"
 #include "BucketMotion.h"
@@ -50,6 +53,11 @@ struct Life
     double HarvestEndedAt=-1.;
     FVector HandTarget=FVector::ZeroVector,HandView=FVector::ForwardVector;
     Garden Plot;
+    Distant::DawnSchedule Dawns{Hour};
+    Distant::WorldSum WorldDelta;
+    double PresentationStep=0.;
+    bool RefreshBeds=true;
+    uint64 GardenUpdates=0,BakerUpdates=0;
     // Ingredient selection pauses time. Only confirmation changes the pot.
     bool KitchenOpen=false;
     int KitchenPick=0, CookMask=0, CookPrior=0;
@@ -119,13 +127,23 @@ struct Life
     }
     double ClockRate(double Normal)const
     {
-        if(Choice==Aim::None&&SpeechTime<=0)return Normal;
-        return Normal>0?1.:0.;
+        return Distant::WorldRate(Normal,Choice!=Aim::None||SpeechTime>0);
     }
     void AdvanceTo(double HourTo)
     {
-        if(HourTo>=Garden::NextHour(Hour,Garden::Morning))
-        {
+        WorldDelta={};
+        SetWorldHour(HourTo);
+    }
+    void AdvanceBy(double WorldHours)
+    {
+        if(WorldHours>0.)SetWorldHour(WorldDelta.Add(Hour,WorldHours));
+    }
+    void SetWorldHour(double HourTo)
+    {
+        // One recipient owns the original homestead and its once-per-day resets.
+        const bool Advanced=Dawns.AdvanceTo(HourTo,[this](Distant::DawnEvent Event){
+            Distant::ApplyGardenDawn(Plot,Event.DueSecond);
+            RefreshBeds=true;
             SheepInput.Cancel();
             Roam.Dawn();
             StrokeLeft=0;
@@ -153,9 +171,8 @@ struct Life
             Contact=Lift=CanDip=Reach=0;
             PourRow=-1;
             CanWater=Plot.Level();
-        }
-        Plot.Advance(Hour,HourTo);
-        Hour=HourTo;
+        });
+        if(Advanced)Hour=HourTo;
     }
     double DoorAngle=0,Greeting=0,Petting=0,Touch=0,HintTime=0;
     bool DoorOpen=false,MouseFill=false;

@@ -8,6 +8,7 @@
 #include "PlaceRehearsal.h"
 #include "BakerFrame.h"
 #include "BakerSight.h"
+#include "PlaceDefinition.h"
 #include "Glenoran.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Camera/CameraComponent.h"
@@ -100,6 +101,10 @@ void AWalker::ResetEvening()
     if(PlaceTrial)Places::ClearTrial(*this);
     ClearNearby();
     Day=Life{};
+    Day.Hour=StartHour;
+    Day.Dawns=Distant::DawnSchedule(StartHour);
+    Day.Dawns.Add(Places::Join("farm.home","homestead"));
+    BakerAway={};
     // Restart can come from anywhere, outside the nearby hinge update.
     for(int W=0;W<UE_ARRAY_COUNT(LoftWindow::Windows);++W)
         for(int Side:{-1,1})
@@ -122,7 +127,7 @@ void AWalker::ResetEvening()
     FlockAge=BirdFlight=-1;
     StreetLife(0);
     Day.Animal=Map.Stray; Day.Woman=Map.Mending;
-    Day.Hour=StartHour; Day.SongIn=FMath::Min(22.,Prefs.Interval*60.);
+    Day.SongIn=FMath::Min(22.,Prefs.Interval*60.);
     Heading=180; Tilt=-9; Walked=0; LastLight=-100; Menu=-1; Sketch=false; BindingKey=false;
     Eye->SetRelativeLocation(FVector(0,0,Day.Stance));
     UpdateDoor(0);
@@ -131,9 +136,17 @@ void AWalker::ResetEvening()
 void AWalker::StreetLife(float Dt)
 {
     const auto Stall=BakerSpot();
-    const auto View=BakerView({Stall.X,Stall.Y,Stall.Z},{Position.X,Position.Y,Position.Z+Day.Stance});
-    const double Counter=View.Distance;
-    BakerState.Advance(Dt,View);
+    const double Counter=FVector::Dist2D(Position,Stall);
+    const double Before=Day.Time-Dt;
+    if(Counter<3400.){
+        BakerAway.Resume(BakerState.Attention,Before);
+        const auto View=BakerView({Stall.X,Stall.Y,Stall.Z},{Position.X,Position.Y,Position.Z+Day.Stance});
+        BakerState.Attention.Advance(Dt,View);
+        BakerState.Work=Distant::WorkSeconds(StartHour,Day.Hour);
+        ++Day.BakerUpdates;
+    }else{
+        BakerAway.Leave(Before);
+    }
     const double PoolDistance=FVector::Dist2D(Position,PerchSpot());
     BirdFlight=PoolVisit.Advance(Dt,PoolDistance,230.,320.,12.);
 
@@ -226,7 +239,10 @@ void AWalker::Play(float Dt,AHands* H)
         if(List.Find(Day.Selected)<0)Day.Selected=List.Count?List.Items[0]:Pocket::None;
         return;
     }
-    Day.Time+=Dt;
+    // Every pausing overlay returns before this point. Waiting bypasses active time.
+    const auto StepTime=Distant::Step(Dt,Prefs.Rate,Day.Choice!=Aim::None||Day.SpeechTime>0,false);
+    Day.Time+=StepTime.ActiveSeconds;
+    Day.PresentationStep=StepTime.PresentationSeconds;
     // The hinges remember their position while moving between rooms.
     if(FVector::DistSquared(Position,LoftWindow::Windows[0].Center)<2500.*2500.){
         for(int W=0;W<UE_ARRAY_COUNT(LoftWindow::Windows);++W){
@@ -251,7 +267,7 @@ void AWalker::Play(float Dt,AHands* H)
             }
         }
     }
-    Day.AdvanceTo(Day.Hour+Dt*Day.ClockRate(Prefs.Rate)/3600.);
+    Day.AdvanceBy(StepTime.WorldHours);
     const bool Climbing=Day.Loft.Active();
     UpdateDoor(Dt);
     if(Climbing){
