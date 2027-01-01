@@ -1,5 +1,13 @@
 # Playtest notes
 
+## village-kit-01 · The Village Builder’s Kit
+
+1 January 2027 · Look for the brick kiln on the way to the potter. Follow the blue-green eaves to the drying shelves, then find the mill by the river. Step back until you can see the tall loading doors and the lower roof beside them. Which building can you pick out first from the path?
+
+Both builders now use local measurements for the roof, timber frame, windows, foundation and places where you can stand. Each keeps its own tiles, weathering and outline. The doors stay closed. You can still reach both work tables and watch the wheel turn.
+
+[Try a steeper roof](Tools/village-kit.md) in the test mill. The example raises the ridge by 25 cm while the wall, axle and walking route stay put. The turned building is confined to the test.
+
 ## readable-river-02 · A River You Can Read
 
 1 January 2027 · Face the bridge from the farm. Turn right before the planks and keep the water on your left. Wade between the rows of stones where you can see the gravel. Farther along, hold Shift and W and tap Space on the flat stone just before the water. Try jumping back, then take the bridge home.

@@ -1,17 +1,17 @@
-#include "Evening.h"
+#include "VillageExterior.h"
+#include "VillageRoof.h"
+#include "VillageStructure.h"
+#include "Valley.h"
 #include "Woodwork.h"
 #include "MedievalExterior.h"
-#include "Components/PointLightComponent.h"
-#include "Materials/MaterialInstanceDynamic.h"
 
 using namespace Farm;
 
 namespace MillBuildings
 {
 // Origin at the mill's front left corner. The house shares its west wall.
-const V Corner(-4930,1300,-365);
 const V East(1,0,0),Front(0,-1,0),Up(0,0,1);
-const Color Lime=Surface(Dye(0xe5cea4),.4f);
+const Color Lime=Surface(Dye(Village::MillLime),.4f);
 const Color Iron=Surface(Dye(0x362e28),.82f);
 const Color Shadow=Surface(Dye(0x211d19),.8f);
 const Color Stone=Surface(Dye(0xb4a084),.5f);
@@ -25,7 +25,7 @@ struct Mill
 
     void Timber(V A,V B,double W=18,double H=18)
     {
-        Hew(Walls,Rand,A,B,W,H,Dye(0x67412b,Rand.FRandRange(.77,1.12)));
+        Hew(Walls,Rand,A,B,W,H,Dye(Village::MillOak,Rand.FRandRange(.77,1.12)));
     }
 
     // Follow the actual arrises and recessed joints. The spray reaches higher
@@ -46,24 +46,18 @@ struct Mill
     }
 
     // Overhanging slate with dark soffits, overlapping ridge caps and exposed tails.
-    void Roof(V Peak,V Along,V Fall,int Tiles,int Courses)
+    void Roof(const Village::RoofPlan& Plan)
     {
-        const V Span=Along*(Tiles*12.);
+        const V Peak=Village::Vector(Plan.Peak),Along=Village::Vector(Plan.Along);
+        const V Span=Along*Plan.HalfSpan();
         Timber(Peak-Span,Peak+Span,22,24);
         for(double Side:{-1.,1.}){
-            V Step(Fall.X*Side,Fall.Y*Side,Fall.Z);
-            V A=Peak-Span,B=Peak+Span,Eave=Step*Courses;
-            Walls.Quad(A,B,B+Eave,A+Eave,Lumber(Dye(0x493324),Along));
-            const int First=Walls.Colors.Num();
-            Tiling(Walls,Rand,A+Along*6+Up*5+Step*.46,Along,Step,Tiles,Courses,24);
-            // Cool grey-blue slates leave the warm red roof as the way home.
-            for(int I=First;I<Walls.Colors.Num();++I){
-                Color& Slate=Walls.Colors[I];
-                Slate.R*=.39f; Slate.G*=1.92f; Slate.B*=4.8f;
-            }
+            const Village::RoofSlope Slope(Walls,Rand,Plan,Side);
+            const V Step=Slope.Step,A=Slope.A,B=Slope.B,Eave=Slope.Drop;
             Timber(A,A+Eave,23,22);
             Timber(B,B+Eave,23,22);
-            Timber(A+Eave-Up*8,B+Eave-Up*8,22,16);
+            Slope.EaveBeam(Walls,Rand,-Up*8,0,22,16,
+                           Dye(Village::MillOak,Rand.FRandRange(.77,1.12)));
             // A weathered verge with a narrow drip and pegged end joints.
             const V Down=Step.GetSafeNormal();
             const V Rise=(Up-Down*Down.Z).GetSafeNormal();
@@ -79,12 +73,12 @@ struct Mill
                 for(double T:{-.43,0.,.43})
                     MedievalExterior::Peg(Walls,Mid+Eave*T+Out*6+Rise*3,Out,2.7);
             }
-            for(int J=1;J<Tiles;J+=3){
+            for(int J=1;J<Plan.Tiles;J+=3){
                 V Tail=A+Along*(J*24)+Eave-Up*11;
                 Timber(Tail-Step*4,Tail+Step*.5,12,14);
             }
         }
-        for(int I=0;I<Tiles;I+=2){
+        for(int I=0;I<Plan.Tiles;I+=2){
             V A=Peak-Span+Along*(I*24)+Up*9;
             Walls.Rod(A,A+Along*49,15,12,Surface(Dye(0x536273),.6f),12);
         }
@@ -93,26 +87,12 @@ struct Mill
     void Window(V P,V Across,V Out,bool Shutters=false)
     {
         Walls.Box(P-Out*11,Across.GetAbs()*114+Out.GetAbs()*21+Up*114,Shadow);
-        for(int I=-3;I<3;++I)for(int J=-2;J<2;++J){
-            V A=P+Across*(18*I)+Up*(27*J),B=A+Across*18;
-            Glass.Quad(A,B,B+Up*27,A+Up*27,
-                Dye(J<0?0xffbd66:0xf29c4c,Rand.FRandRange(.69,1.14)));
-        }
-        for(int I=-3;I<=3;++I){
-            V Bar=P+Across*(I*18)+Out*2;
-            if(I%3)Walls.Rod(Bar-Up*54,Bar+Up*54,1.3,1.3,Iron,6);
-            else Timber(Bar-Up*55,Bar+Up*55,10,10);
-        }
-        for(int I=-1;I<=1;++I){
-            V Bar=P+Up*(27*I)+Out*2;
-            Walls.Rod(Bar-Across*54,Bar+Across*54,1.3,1.3,Iron,6);
-        }
+
         // The bottom of each stile takes the rain. Splice in a short
         // length of bare oak on the exposed casements.
         const bool Repaired=P.X>700 || (Shutters&&P.X<-500);
-        for(double S:{-1.,1.}){
-            V Edge=P+Up*(S*57);
-            Timber(Edge-Across*67,Edge+Across*67,17,12);
+        Village::Glaze(Walls,Glass,Rand,P,Across,Out,Iron,Village::MillGlass,
+            [this](V A,V B,double W,double H){Timber(A,B,W,H);},[&](double S){
             const V Face=P+Across*S*55+Out*8;
             if(Repaired&&S>0){
                 EasedBoard(Walls,Face+Up*15,Up*37,Across*5.5,8,Dye(0x71513a));
@@ -120,7 +100,7 @@ struct Mill
             }else EasedBoard(Walls,Face,Up*52,Across*5.5,8,Dye(0x765137));
             for(double H:{-44.,44.})
                 MedievalExterior::Peg(Walls,Face+Out*4+Up*H,Out,1.7);
-            if(!Shutters)continue;
+            if(!Shutters)return;
             for(int I=0;I<4;++I){
                 V Board=P+Across*S*(66+12*I);
                 const uint32 Paint=(I==2&&S>0&&Repaired)?0x9a8051:0x657b53;
@@ -128,24 +108,27 @@ struct Mill
             }
             for(double Z:{-34.,34.})
                 MedievalExterior::Strap(Walls,P+Across*S*60+Up*Z+Out*3,Out,Across*S,44,7);
-        }
+        });
         if(P.Z>300||Shutters){
             EasedBoard(Walls,P+Up*63+Out*8,Across*71,Out*15,6,Dye(0x886545));
             EasedBoard(Walls,P-Up*58+Out*12,Across*68,Out*9,8,Dye(0x99724d));
         }
     }
 
-    void Door(V Sill,double H,bool Double)
+    void Door(const Village::Opening& Opening,bool Double)
     {
-        double Half=Double?96:48;
+        const V Sill=Village::Vector(Opening.Sill);
+        const double H=Opening.Height,Half=Opening.Width*.5;
+        const int Count=Double?6:3;
+        const double Plank=Half/Count;
         V P=Sill+Up*(H*.5);
         Walls.Box(P-Front*11,{Half*2+8,22,H},Shadow);
         Timber(Sill+Up*H-East*(Half+26),Sill+Up*H+East*(Half+26),22,21);
         for(double S:{-1.,1.}){
             V Foot=Sill+East*S*(Half+7);
             Timber(Foot,Foot+Up*H,18,19);
-            for(int I=0;I<(Double?6:3);++I)
-                EasedBoard(Walls,P+East*S*(8+16*I),Up*(H*.5-2),East*7.9,7,
+            for(int I=0;I<Count;++I)
+                EasedBoard(Walls,P+East*S*((I+.5)*Plank),Up*(H*.5-2),East*(Plank*.5-.1),7,
                            Dye(Double?0x784932:0x506a51,Rand.FRandRange(.76,1.23)));
             if(!Double&&S>0)continue;
             for(double Z:{.17,.8}){
@@ -196,11 +179,12 @@ struct Mill
         }
     }
 
-    void MillHouse()
+    void MillHouse(const Places::Frame& Pose)
     {
         // A solid stone ground floor carries the lighter timber-framed granary.
-        Walls.Box({500,390,132},{1000,780,336},Surface(Dye(0x574f45),.5f));
-        Walls.Box({500,390,395},{1000,780,190},Lime);
+        Village::Foundation(Walls,Village::MillBase,Pose,Surface(Dye(0x574f45),.5f));
+        const auto& Upper=Village::MillUpper;
+        Walls.Box(Village::Vector(Upper.Center),Village::Vector(Upper.Size),Lime);
         for(double S:{-1.,1.}){
             const double X=500+500*S,Y=390+390*S;
             const int First=Walls.Points.Num();
@@ -217,30 +201,29 @@ struct Mill
             Granary({500,Y,0},-Front*S);
             Timber({X,-22,293},{X,802,293},27,26);
             Timber({X,-22,480},{X,802,480},26,24);
-            for(double At:{8.,200.,390.,580.,772.}){
-                Timber({X,At,293},{X,At,482});
-                if(At<770)Timber({X,At,407},{X,At+55,479},13,14);
-            }
+            Village::BracedBays({X,0,0},-Front,{8.,200.,390.,580.,772.},
+                Village::MillBay,[this](V A,V B,double W,double H){Timber(A,B,W,H);});
             for(double At:{103.,484.,676.})
                 if(S>0||At!=484)Window({X+S*9,At,378},-Front,East*S);
 
-            Walls.Tri({0,Y,490},{1000,Y,490},{500,Y,790},Lime);
+            const auto& Gable=Village::MillRoof;
+            Walls.Tri({0,Y,490},{1000,Y,490},{500,Y,Gable.Peak.Z},Lime);
             for(double Z:{293.,480.})Timber({-18,Y,Z},{1018,Y,Z},26,25);
             for(double T:{-1.,1.}){
                 double Outer=500+T*488,Inner=500+T*123;
                 Timber({Outer,Y,292},{Outer,Y,492},22,23);
-                Timber({Inner,Y,292},{Inner,Y,713},21,21);
-                Timber({500,Y,789},{Outer,Y,493},22,24);
-                Timber({Outer,Y,482},{Inner,Y,603},17,18);
-                Timber({500+T*307,Y,478},{500+T*307,Y,603});
+                Timber({Inner,Y,292},{Inner,Y,Gable.HeightAt(123)-3.2},21,21);
+                Timber({500,Y,Gable.Peak.Z-1},{Outer,Y,Gable.HeightAt(488)-4.2},22,24);
+                Timber({Outer,Y,482},{Inner,Y,Gable.HeightAt(307)-2.8},17,18);
+                Timber({500+T*307,Y,478},{500+T*307,Y,Gable.HeightAt(307)-2.8});
                 Timber({Outer,Y,298},{500+T*386,Y,474});
                 Timber({Inner,Y,298},{500+T*228,Y,474});
                 Window({500+T*306,Y+S*8,386},East,-Front*S);
             }
-            Timber({500,Y,551},{500,Y,790},21,22);
+            Timber({500,Y,551},{500,Y,Gable.Peak.Z},21,22);
             Timber({350,Y,554},{650,Y,554},22,22);
         }
-        Roof({500,390,790},-Front,{22,0,-13.2},38,25);
+        Roof(Village::MillRoof);
         // Leave quiet stone between the left window and doors behind Fergus.
         Window({130,-18,146},East,Front);
         Window({846,-18,146},East,Front);
@@ -251,8 +234,8 @@ struct Mill
         Window({260,798,150},East,-Front);
         Window({740,798,150},East,-Front);
         Window({1018,608,160},-Front,East);
-        Door({500,-22,5},235,true);
-        Door({500,-21,314},215,true);
+        Door(Village::MillDoor,true);
+        Door(Village::LoftDoor,true);
     }
 
     void Hoist()
@@ -279,16 +262,17 @@ struct Mill
         }
     }
 
-    void Cottage()
+    void Cottage(const Places::Frame& Pose)
     {
-        Walls.Box({-360,360,119},{720,600,302},Lime);
-        Walls.Tri({-720,60,270},{-720,360,450},{-720,660,270},Lime);
+        const auto& Gable=Village::AnnexRoof;
+        Village::Foundation(Walls,Village::AnnexWall,Pose,Lime);
+        Walls.Tri({-720,60,270},{-720,360,Gable.Peak.Z},{-720,660,270},Lime);
         const int Footing=Walls.Points.Num();
         Rubble(Walls,Rand,{-720,60,-29},-Front,Up,-East,600,100,5);
         Watermark(Footing);
         EasedBoard(Walls,{-734,360,71},-Front*308,Up*10,14,Dye(0x6a452d));
         Timber({-720,60,262},{-720,660,262},22,24);
-        Timber({-720,360,262},{-720,360,448});
+        Timber({-720,360,262},{-720,360,Gable.Peak.Z-2});
         for(double S:{-1.,1.}){
             double Y=360+S*300;
             const int First=Walls.Points.Num();
@@ -299,42 +283,45 @@ struct Mill
                 EasedBoard(Walls,{(A+B)*.5,Y+S*14,71},East*((B-A)*.5),Up*10,13,Dye(0x724e35));
             };
             if(S<0){
-                Sill(-729,-395);
-                Sill(-285,9);
+                Sill(-729,Village::AnnexDoor.EdgeX(-1,7));
+                Sill(Village::AnnexDoor.EdgeX(1,7),9);
             }else Sill(-729,9);
             // Short knees carry the eave above the green shutters.
-            EasedBoard(Walls,{-360,Y+S*37,245},East*365,Up*6,13,Dye(0x62422d));
+            const double EaveZ=Gable.Eave(S).Z;
+            EasedBoard(Walls,{-360,Y+S*37,EaveZ+11},East*365,Up*6,13,Dye(0x62422d));
             for(double X:{-710.,-430.,-251.,-14.}){
-                const V Head(X,Y,234);
+                const V Head(X,Y,EaveZ);
                 EasedBoard(Walls,Head+Out*19,Out*25,Up*10,18,Dye(0x775237));
                 EasedBoard(Walls,Head+Out*20-Up*21,Out*17+Up*17,East*7,13,Dye(0x835839));
                 MedievalExterior::Peg(Walls,Head+Out*44,Out,2.5);
             }
             Timber({-722,Y,70},{-8,Y,70},17,15);
             Timber({-722,Y,260},{-8,Y,260},22,24);
-            Timber({-720,360,447},{-720,Y,263});
-            Timber({-721,360,391},{-721,360+S*165,262},14,14);
+            Timber({-720,360,Gable.Peak.Z-3},{-720,Y,263});
+            Timber({-721,360,270+(Gable.Peak.Z-270)*(121./180)},{-721,360+S*165,262},14,14);
             for(double X:{-710.,-430.,-251.,-14.})
                 Timber({X,Y,68},{X,Y,263});
             Window({-573,Y+S*9,151},East,-Front*S,true);
             Window({-133,Y+S*9,151},East,-Front*S,true);
         }
         Window({-729,360,152},-Front,-East,true);
-        Door({-340,39,5},205,false);
-        Walls.Box({-340,20,1},{159,76,10},Stone);
-        Roof({-380,360,450},East,{0,20,-12},32,18);
+        Door(Village::AnnexDoor,false);
+        Walls.Box(Village::Vector(Village::AnnexDoor.Sill)+V(0,-19,-4),
+                  {Village::AnnexDoor.Width+63,76,10},Stone);
+        Roof(Gable);
         // Twin chimney pots on a fieldstone stack.
-        Walls.Box({-573,408,459},{75,64,202},Stone);
+        const double Stack=Gable.HeightAt(48);
+        Walls.Box({-573,408,Stack+37.8},{75,64,202},Stone);
         for(double S:{-1.,1.}){
-            Rubble(Walls,Rand,{-610,408+S*32,384},East,Up,-Front*S,75,176,9);
-            Rubble(Walls,Rand,{-573+S*37,376,384},-Front,Up,East*S,64,176,9);
-            V P(-573+S*21,408,564);
+            Rubble(Walls,Rand,{-610,408+S*32,Stack-37.2},East,Up,-Front*S,75,176,9);
+            Rubble(Walls,Rand,{-573+S*37,376,Stack-37.2},-Front,Up,East*S,64,176,9);
+            V P(-573+S*21,408,Stack+142.8);
             Color ClayPot=Surface(Dye(0xac5836),.6f);
             Walls.Rod(P,P+Up*44,16,13,ClayPot,14);
             Walls.Rod(P+Up*42,P+Up*50,16,16,ClayPot,14);
             Walls.Rod(P+Up*50,P+Up*51,12,12,Shadow,14);
         }
-        Walls.Box({-573,408,560},{109,102,14},Stone);
+        Walls.Box({-573,408,Stack+138.8},{109,102,14},Stone);
 
         // A sill box of marigolds beside the green door.
         Walls.Box({-573,39,86},{137,29,23},Dye(0x925435));
@@ -413,33 +400,14 @@ struct Mill
 };
 }
 
-void AWalker::Watermill()
+Village::Mounted Farm::Village::BuildMill(const Site& site)
 {
-    using namespace MillBuildings;
-    Mill Site(Map.Seed+419);
-    Site.MillHouse();
-    Site.Hoist();
-    Site.Cottage();
-    const V Spare(769,-59,58),GrainTub(824,-103,0),Sheaves(902,-60,0);
-    Site.Millstone(Spare);
-    Site.Bushel(GrainTub,true);
-    Site.Bushel(Sheaves,false);
-
-    auto* Root=Land->GetOwner();
-    Site.Walls.Mount(Root,Grain,Land)->SetRelativeLocation(Corner);
-    Site.Glass.Mount(Root,Glow,Land,false)->SetRelativeLocation(Corner);
-    auto* Lamp=NewObject<UPointLightComponent>(Root);
-    Lamp->SetupAttachment(Land);
-    Lamp->SetRelativeLocation(Corner+V(-573,-12,151));
-    Lamp->SetLightColor(Dye(0xffab5f));
-    Lamp->SetIntensity(320);
-    Lamp->SetAttenuationRadius(209);
-    Lamp->SetCastShadows(false);
-    Lamp->RegisterComponent();
-
-    Map.Block(XY(Corner)+Point(500,390),1032,816);
-    Map.Block(XY(Corner)+Point(-360,360),752,632);
-    Map.Block(XY(Corner)+Point(-573,36),137,29);
-    Map.Block(XY(Corner+Spare)+Point(0,11),116,24);
-    for(V Tub:{GrainTub,Sheaves})Map.Block(XY(Corner+Tub),70,70);
+    MillBuildings::Mill mill(site.Seed+419);
+    mill.MillHouse(site.Pose);
+    mill.Hoist();
+    mill.Cottage(site.Pose);
+    mill.Millstone(Vector(Spare));
+    mill.Bushel(Vector(GrainTub),true);
+    mill.Bushel(Vector(Sheaves),false);
+    return Mount(site,mill.Walls,mill.Glass,{{-573,-12,151},0xffab5f,209,320},TEXT("mill"));
 }

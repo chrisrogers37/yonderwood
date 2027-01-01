@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "VillageExterior.h"
 #include "Woodwork.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -6,7 +7,8 @@ using namespace Farm;
 
 namespace
 {
-const V MillAxle(-3740,1560,-194);
+const V MillAxle=Village::Vector(Village::MillFrame.World(Village::Axle));
+const V Race=Village::Vector(Village::MillFrame.World({0,1,0}))-Village::Vector(Village::MillFrame.Origin);
 constexpr int PaddleCount=24;
 constexpr double DegreesPerSecond=20.;
 constexpr double PaddleInterval=360./PaddleCount/DegreesPerSecond;
@@ -87,13 +89,11 @@ void AWalker::PrepareMillWheel()
     Clay Frame,Wheel,Spray;
     Bearings(Frame,G);
     auto* Base=Frame.Mount(Root,Grain,Land);
-    Base->SetRelativeLocationAndRotation(MillAxle,FRotator(0,90,0));
+    Base->SetRelativeLocationAndRotation(MillAxle,FRotator(0,Farm::Village::MillFrame.Heading(90),0));
     Runner(Wheel,G);
     // Keep the moving timber free of the static world's projected grain.
     Parts.Add(TEXT("MillWheel"),Wheel.Mount(Root,Lit,Base));
-    Map.Block(XY(MillAxle),124,466);
-    Map.Block(XY(MillAxle)+Point(104,0),45,205);
-    Map.Block(XY(MillAxle)-Point(133,0),148,120);
+    Farm::Village::RegisterWheel(Map);
 
     for(FName Name:FrothNames){
         Clay Wake;
@@ -119,7 +119,7 @@ void AWalker::ShowMillWheel()
     Parts.FindChecked(TEXT("MillWheel"))->SetRelativeRotation(
         FRotator(-111.7-FMath::Fmod(Day.Time*DegreesPerSecond,360.),0,0));
     auto SurfacePoint=[](double X){
-        double Z=Valley::Water({MillAxle.X,MillAxle.Y+X})-MillAxle.Z;
+        double Z=Valley::Water(XY(MillAxle+Race*X))-MillAxle.Z;
         return V(X,0,Z+2);
     };
     for(int I=0;I<UE_ARRAY_COUNT(FrothNames);++I){

@@ -5,6 +5,7 @@ from pathlib import Path
 from build import PROJECT
 from probe import check
 from interaction_ids import Aim
+from village_walk import village_kit, village_cost
 from menu_walk import menu_point, menu_walk
 from math import dist
 from chamomile_walks import chamomile, herb_details, installed_chamomile

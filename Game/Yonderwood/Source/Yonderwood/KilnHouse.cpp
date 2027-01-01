@@ -1,20 +1,20 @@
-#include "Evening.h"
+#include "VillageExterior.h"
+#include "VillageRoof.h"
+#include "VillageStructure.h"
+#include "Valley.h"
 #include "Woodwork.h"
 #include "MedievalExterior.h"
-#include "Components/PointLightComponent.h"
-#include "Materials/MaterialInstanceDynamic.h"
 
 using namespace Farm;
 
 namespace KilnWorkshop
 {
 // Local origin at the middle of the front sill. +Y looks out across the yard.
-const V Sill=AWalker::PotterYard()+V(10,-290,0);
-const V Kiln(-455,182,0);
+const V Kiln=Village::Vector(Village::Kiln);
 const V Up(0,0,1),Across(1,0,0),Front(0,1,0);
 const Color Iron=Surface(Dye(0x37302b),.84f);
 const Color Soot=Surface(Dye(0x231915),.8f);
-const Color Lime=Surface(Dye(0xe2c69b),.4f);
+const Color Lime=Surface(Dye(Village::PotteryLime),.4f);
 const Color Slip=Surface(Dye(0xf4dcab),.8f);
 
 struct PotteryYard
@@ -25,20 +25,7 @@ struct PotteryYard
 
     void Beam(V A,V B,double W=18,double H=18)
     {
-        Hew(House,Rand,A,B,W,H,Dye(0x63412b,Rand.FRandRange(.74,1.19)));
-    }
-
-    void Roof(V Peak,V Along,V Fall,int Count,int Rows)
-    {
-        V A=Peak-Along*Count*12,B=Peak+Along*Count*12;
-        House.Quad(A,B,B+Fall*Rows,A+Fall*Rows,Lumber(Dye(0x402c22),Along));
-        const int First=House.Colors.Num();
-        Tiling(House,Rand,A+Along*6+Up*5+Fall*.43,Along,Fall,Count,Rows,24);
-        // Blue-green glazed tiles, leaving the red roof as the landmark for home.
-        for(int I=First;I<House.Colors.Num();++I){
-            Color& C=House.Colors[I];
-            C.R*=.21f; C.G*=1.84f; C.B*=3.22f;
-        }
+        Hew(House,Rand,A,B,W,H,Dye(Village::PotteryOak,Rand.FRandRange(.74,1.19)));
     }
 
     // Overlapping half-round pantiles. The lower half beds into the verge
@@ -68,24 +55,8 @@ struct PotteryYard
 
     void Window(V Center,V Right,V Out)
     {
-        // Thick, uneven glass. Light falls off at the top and under the sill.
-        for(int I=-3;I<3;++I)for(int J=-2;J<2;++J){
-            V A=Center+Right*(18*I)+Up*(27*J),B=A+Right*18;
-            Light.Quad(A,B,B+Up*27,A+Up*27,
-                Dye(J<0?0xffbc63:0xf6a24f,Rand.FRandRange(.68,1.25)));
-        }
-        for(int I=-3;I<=3;++I){
-            V P=Center+Right*(18*I)+Out*2;
-            if(I%3)House.Rod(P-Up*54,P+Up*54,1.1,1.1,Iron,6);
-            else Beam(P-Up*54,P+Up*54,9,9);
-        }
-        for(int J=-1;J<=1;++J){
-            V P=Center+Up*(27*J)+Out*2;
-            House.Rod(P-Right*54,P+Right*54,1.1,1.1,Iron,6);
-        }
-        for(double S:{-1.,1.}){
-            V P=Center+Up*(S*55)+Out*2;
-            Beam(P-Right*67,P+Right*67,16,10);
+        Village::Glaze(House,Light,Rand,Center,Right,Out,Iron,Village::PotteryGlass,
+            [this](V A,V B,double W,double H){Beam(A,B,W,H);},[&](double S){
             for(int I=0;I<3;++I){
                 V B=Center+Right*S*(65+11*I);
                 EasedBoard(House,B,Up*49,Right*5.5,7,Dye(0x376566,Rand.FRandRange(.76,1.16)));
@@ -95,63 +66,75 @@ struct PotteryYard
                 House.Rod(B-Right*17,B+Right*17,2,2,Iron,6);
                 House.Egg(B+Right*S*9+Out*2,V(1.7),Slip,7,4);
             }
-        }
+        });
     }
 
-    void Frame()
+    void Frame(const Places::Frame& Pose)
     {
-        House.Box({0,-341,155},{1170,652,346},Lime);
+        const auto& Door=Village::PotteryDoor;
+        const auto& Roof=Village::PotteryRoof;
+        const V Peak=Village::Vector(Roof.Peak);
+        Village::Foundation(House,Village::PotteryWall,Pose,Lime);
         for(double S:{-1.,1.}){
             double Y=-341+S*326,X=585*S;
             Rubble(House,Rand,{X,-674,-10},Front,Up,Across*S,667,82,4);
             // Solid plaster gable ends and weathered wall plates.
-            House.Tri({X,-667,328},{X,-15,328},{X,-341,553},Lime);
+            House.Tri({X,-667,328},{X,-15,328},{X,-341,Peak.Z-1},Lime);
             Beam({X,-677,315},{X,-4,315},24,23);
-            Beam({X,-341,313},{X,-341,555});
+            Beam({X,-341,313},{X,-341,Peak.Z+1});
             for(double T:{-1.,1.}){
-                Beam({X,-341,552},{X,-341+T*342,314});
-                Beam({X,-341+T*180,321},{X,-341,450},14,14);
+                Beam({X,-341,Peak.Z-2},{X,-341+T*342,Roof.HeightAt(342)-.6});
+                Beam({X,-341+T*180,321},{X,-341,328+(Peak.Z-328)*(122./226)},14,14);
                 Beam({X,-341+T*320,-8},{X,-341+T*320,320},24,24);
             }
             Window({X+S*5,-341,163},Front,Across*S);
             Beam({-600,Y,67},{600,Y,67},17,14);
             Beam({-620,Y,300},{620,Y,300},27,23);
-            for(double Post:{-572.,-255.,-108.,87.,278.,567.}){
-                Beam({Post,Y,62},{Post,Y,304},21,22);
-                if(Post<540)Beam({Post,Y,211},{Post+85,Y,296},14,14);
-            }
+            const double Left=S>0?Door.EdgeX(-1,13):-255;
+            const double Right=S>0?Door.EdgeX(1,14):-108;
+            Village::BracedBays({0,Y,0},Across,{-572.,Left,Right,87.,278.,567.},
+                Village::PotteryBay,[this](V A,V B,double W,double H){Beam(A,B,W,H);});
             // Exposed rafter tails under a broad sweep of tiled eaves.
-            Roof({0,-341,554},Across,{0,S*20,-14},52,20);
-            Beam({-626,-341+S*393,266},{626,-341+S*393,266},20,20);
+            const Village::RoofSlope Slope(House,Rand,Roof,S);
+            Slope.EaveBeam(House,Rand,-Front*(S*7)-Up*8,2,20,20,
+                           Dye(Village::PotteryOak,Rand.FRandRange(.74,1.19)));
             for(int J=-8;J<=8;++J)
-                Beam({75.*J,-341+S*311,324},{75.*J,-341+S*406,257},13,16);
+                Beam({75.*J,-341+S*311,Roof.HeightAt(311)-12.3},
+                     Slope.Eave+Across*(75.*J)+Front*(S*6)-Up*17,13,16);
             for(double Edge:{-620.,620.}){
-                Beam({Edge,-341,554},{Edge,-341+S*406,270},19,21);
-                Coping({Edge,-341,565},{Edge,-341+S*408,279},13,13);
+                const V A=Peak+Across*Edge,B=Slope.Eave+Across*Edge;
+                Beam(A,B+Front*(S*6)-Up*4,19,21);
+                Coping(A+Up*11,B+Front*(S*8)+Up*5,13,13);
             }
         }
-        Coping({-635,-341,563},{635,-341,563},32,17);
-        for(double X:{-615.,615.})Finial({X,-341,569});
+        Coping(Peak-Across*635+Up*9,Peak+Across*635+Up*9,32,17);
+        for(double X:{-615.,615.})Finial(Peak+Across*X+Up*15);
         Rubble(House,Rand,{-595,-666,-10},Across,Up,-Front,1190,82,4);
-        Rubble(House,Rand,{-595,-15,-10},Across,Up,Front,343,82,4);
-        Rubble(House,Rand,{-112,-15,-10},Across,Up,Front,707,82,4);
+        Rubble(House,Rand,{-595,-15,-10},Across,Up,Front,Door.EdgeX(-1,10)+595,82,4);
+        const double Reveal=Door.EdgeX(1,10);
+        Rubble(House,Rand,{Reveal,-15,-10},Across,Up,Front,595-Reveal,82,4);
         Window({182,-8,159},Across,Front);
         Window({-365,-672,159},Across,-Front);
         Window({395,-672,159},Across,-Front);
 
         // A pair of closed, plank workshop doors with riveted strap hinges.
-        House.Box({-182,-7,112},{145,10,230},Soot);
-        Beam({-268,-5,224},{-96,-5,224},20,18);
+        const V Sill=Village::Vector(Door.Sill);
+        const double Half=Door.Width*.5,Plank=Half/4;
+        const V Center=Sill+Up*(Door.Height*.5);
+        House.Box(Center+V(0,-6,3),{Door.Width+25,10,Door.Height+18},Soot);
+        const V Head=Sill+V(0,-4,Door.Height+9);
+        Beam(Head-Across*(Half+26),Head+Across*(Half+26),20,18);
         for(double S:{-1.,1.}){
-            const double Jamb=-182+S*68;
-            Beam({Jamb,-6,-4},{Jamb,-6,226},17,18);
+            const V Jamb=Sill+Across*(S*(Half+8))-Front*5;
+            Beam(Jamb-Up*7,Jamb+Up*(Door.Height+11),17,18);
             for(int I=0;I<4;++I)
-                EasedBoard(House,{-182+S*(7.5+I*15),-1,109},Up*106,Across*7.4,6,
-                           Dye(0x855737,Rand.FRandRange(.7,1.22)));
-            for(double Z:{44.,181.})
-                MedievalExterior::Strap(House,{Jamb-S*6,2,Z},Front,Across*(-S),55,13);
-            House.Box({-182+S*9,3,106},{8,2,18},Iron);
-            House.Egg({-182+S*9,6,106},{3,3,4},Surface(Dye(0xc59b55),.8f));
+                EasedBoard(House,Center+Across*(S*(I+.5)*Plank),Up*(Door.Height*.5),
+                           Across*(Plank*.5-.1),6,Dye(0x855737,Rand.FRandRange(.7,1.22)));
+            for(double Z:{41.,Door.Height-34})
+                MedievalExterior::Strap(House,Jamb+V(-S*6,8,Z),Front,Across*(-S),55,13);
+            const V Latch=Center+V(S*9,4,-3);
+            House.Box(Latch,{8,2,18},Iron);
+            House.Egg(Latch+Front*3,{3,3,4},Surface(Dye(0xc59b55),.8f));
         }
     }
 
@@ -159,10 +142,11 @@ struct PotteryYard
     {
         // A firebrick lining on the kiln side, toothed into the lime next
         // to the jamb. Keep both the old frame and its footing visible.
+        const auto& Door=Village::PotteryDoor;
         FRandomStream Wear(712);
         for(int J=0;J<14;++J){
             const double Z=80+J*15;
-            const double End=J<7?-269:J<10?-302:-354;
+            const double End=Door.EdgeX(-1,J<7?27:J<10?60:112);
             double X=-561;
             while(X<End){
                 double Span=Wear.FRandRange(28,38);
@@ -176,8 +160,9 @@ struct PotteryYard
             }
         }
         // Dressed replacement stones over the rough lower courses.
-        for(double Start:{-586.,-110.}){
-            const int Count=Start<-500?6:7;
+        for(double Side:{-1.,1.}){
+            const int Count=Side<0?6:7;
+            const double Start=Side<0?Door.EdgeX(-1,20)-54*Count:Door.EdgeX(1,12);
             for(int I=0;I<Count;++I){
                 const V P(Start+27+54*I,-6,68);
                 House.Box(P,{52.6,23,15},Surface(Dye(I==2?0xb69874:0x887864,
@@ -191,8 +176,9 @@ struct PotteryYard
 
         // Scalloped drip course below the exposed run of green roof.
         // Omit the drying bay where the cross gable covers this eave.
+        const V Eave=Village::Vector(Village::PotteryRoof.Eave(1));
         for(int I=0;I<32;++I){
-            const V P(-603+24.*I,62,278);
+            const V P=Eave+Across*(-603+24.*I)+Front*3+Up*4;
             const Color Glaze=Surface(Dye(I%5?0x457374:0x667d6c,Wear.FRandRange(.72,1.12)),.6f);
             House.Box(P,{23.2,14,14},Glaze);
             House.Rod(P-Front*7-Up*5,P+Front*8-Up*5,10,11,Glaze,10);
@@ -200,39 +186,39 @@ struct PotteryYard
 
         // Knee braces carry the eave out over the doors. The rack already
         // has two uprights, so only the exposed bays need a bracket.
-        for(double X:{-572.,-255.,-108.,87.}){
-            Hew(House,Wear,{X,-9,208},{X,50,265},16,18,Dye(0x593525));
-            Hew(House,Wear,{X,-16,265},{X,64,265},19,19,Dye(0x71482f));
-            MedievalExterior::Peg(House,{X,64,265},Front,3.1);
+        for(double X:{-572.,Door.EdgeX(-1,13),Door.EdgeX(1,14),87.}){
+            Hew(House,Wear,{X,-9,208},{X,50,Eave.Z-9},16,18,Dye(0x593525));
+            Hew(House,Wear,{X,-16,Eave.Z-9},{X,64,Eave.Z-9},19,19,Dye(0x71482f));
+            MedievalExterior::Peg(House,{X,64,Eave.Z-9},Front,3.1);
         }
     }
 
     void Loft()
     {
         // Cross gable over the drying bay, with a wheel of amber glass.
-        const V Peak(383,0,501);
+        const auto& Roof=Village::DryingRoof;
+        const V Peak=Village::Vector(Roof.Peak)+Front*96;
         House.Tri({174,23,292},{592,23,292},Peak+Front*23,Lime);
         for(double S:{-1.,1.}){
-            V Fall(S*21,0,-21);
-            Roof(Peak-Front*96,Front,Fall,16,10);
-            Beam(Peak+Front*94,Peak+Front*94+Fall*10,21,22);
-            Beam(Peak+Front*28,Peak+Front*28+Fall*10,18,20);
-            Beam({383+S*66,27,298},{383+S*66,27,433},14,15);
-            Beam({383+S*170,28,292},{383+S*74,28,391},13,13);
-            Coping(Peak+Front*96+Up*11,Peak+Front*96+Up*11+Fall*10,9,15);
+            const Village::RoofSlope Slope(House,Rand,Roof,S);
+            Beam(Peak+Front*94,Peak+Front*94+Slope.Drop,21,22);
+            Beam(Peak+Front*28,Peak+Front*28+Slope.Drop,18,20);
+            Beam({383+S*66,27,298},{383+S*66,27,Roof.HeightAt(66)-2},14,15);
+            Beam({383+S*170,28,292},{383+S*74,28,Roof.HeightAt(74)-36},13,13);
+            Coping(Peak+Front*96+Up*11,Peak+Front*96+Up*11+Slope.Drop,9,15);
             // Tie the projecting verge back to the wall at both springers.
             const double X=383+S*174;
             EasedBoard(House,{X,57,293},Front*57,Up*13,23,Dye(0x68412b));
-            EasedBoard(House,{X,58,315},Front*41,Up*10,19,Dye(0x563420));
+            EasedBoard(House,{X,58,Roof.HeightAt(174)-12},Front*41,Up*10,19,Dye(0x563420));
             MedievalExterior::Peg(House,{X,114,293},Front,3.4);
             House.Box({383+S*109,39,291},{90,6,12},Iron);
             MedievalExterior::Strap(House,{383+S*66,42,291},Front,Across*S,87,14);
         }
         Beam({155,29,291},{609,29,291},22,24);
-        Beam({383,96,509},{383,-268,509},23,21);
-        Coping({383,-288,516},{383,113,516},11,17);
-        Finial({383,85,524});
-        Beam({383,29,419},{383,29,492},17,18);
+        Beam(Peak+Front*96+Up*8,Peak-Front*268+Up*8,23,21);
+        Coping(Peak-Front*288+Up*15,Peak+Front*113+Up*15,11,17);
+        Finial(Peak+Front*85+Up*23);
+        Beam({383,29,419},Peak+Front*29-Up*9,17,18);
         V P(383,26,369);
         Light.Rod(P,P+Front*3,48,48,Dye(0xffb555,1.25),32);
         auto Rim=[&](int I){double A=I*UE_PI/16;return P+Front*6+V(FMath::Cos(A),0,FMath::Sin(A))*48;};
@@ -470,36 +456,13 @@ struct PotteryYard
 };
 }
 
-void AWalker::KilnHouse()
+Village::Mounted Farm::Village::BuildPottery(const Site& site)
 {
-    using namespace KilnWorkshop;
-    PotteryYard Yard(Map.Seed+338);
-    Yard.Frame();
-    Yard.Repairs();
-    Yard.Loft();
-    Yard.Furnace();
-    Yard.DryingRack();
-    auto* Root=Land->GetOwner();
-    Yard.House.Mount(Root,Grain,Land)->SetRelativeLocation(Sill);
-    Yard.Light.Mount(Root,Glow,Land,false)->SetRelativeLocation(Sill);
-    auto* Coals=NewObject<UPointLightComponent>(Root);
-    Coals->SetupAttachment(Land);
-    Coals->SetRelativeLocation(Sill+Kiln+V(0,192,42));
-    Coals->SetAttenuationRadius(174);
-    Coals->SetLightColor(Dye(0xff903c));
-    Coals->SetIntensity(460);
-    Coals->SetCastShadows(false);
-    Coals->RegisterComponent();
-
-    Map.Block(XY(Sill)+Point(0,-340),1200,680);
-    Map.Block(XY(Sill)+Point(436,51),284,102);
-    Map.Block(XY(Sill)+Point(417,140),210,86);
-    Map.Block(XY(Sill)+Point(530,128),46,46);
-    Map.Block(XY(Sill)+Point(-644,193),98,110);
-    Map.Block(XY(Sill+Kiln)+Point(0,131),136,88);
-    // Fit the curved wall closely enough to walk around the shoulders.
-    for(int I=-3;I<=3;++I){
-        double Width=2*FMath::Sqrt(Sq(124)-Sq(35.*I));
-        Map.Block(XY(Sill+Kiln)+Point(0,35.*I),Width,35);
-    }
+    KilnWorkshop::PotteryYard yard(site.Seed+338);
+    yard.Frame(site.Pose);
+    yard.Repairs();
+    yard.Loft();
+    yard.Furnace();
+    yard.DryingRack();
+    return Mount(site,yard.House,yard.Light,{{Kiln.X,Kiln.Y+192,42},0xff903c,174,460},TEXT("pottery"));
 }

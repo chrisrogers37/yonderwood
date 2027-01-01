@@ -151,7 +151,7 @@ public:
     void TalkToFergus();
     Farm::FergusFrame FergusCues() const;
     void ShowFergus(const Farm::FergusFrame& Frame);
-    static FVector FergusSpot(){return {-4630,990,-241};}
+    static FVector FergusSpot();
     void PreparePotter();
     void BuildPotter(const FVector& Yard);
     void UpdatePotter(Farm::Point P);
@@ -167,7 +167,7 @@ public:
     bool AnswerVisit(AHands* Hands,bool Press);
     static FVector CrockSpot(){return {-514,-3103,117};}
     // Anchor the kiln, character, collision, pottery and dialogue to the same yard.
-    static FVector PotterYard(){return {-14350,-2380,-560};}
+    static FVector PotterYard();
     static FVector PotterSpot(){return PotterYard()+FVector(0,0,113);}
     void Flutter(float Light);
     void Barn();
