@@ -1,6 +1,7 @@
 #include "Evening.h"
 #include "Woodwork.h"
-#include "ValleyAir.h"
+#include "BreezeResponse.h"
+#include "Stock.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 using namespace Farm;
@@ -9,6 +10,25 @@ namespace MarketWind
 {
 const V X(1,0,0),Y(0,1,0),Z(0,0,1);
 const V Cart(-12788,-224,-560);
+
+// Broken crests in two rows so the far side still catches light above
+// the near rim at low water. Keep within +/-52 by +/-15 cm before drift.
+void WaterMarks(Clay& M)
+{
+    const Color Light=Dye(0xa7ccca),Shade=Dye(0x38585f);
+    auto Stroke=[&](double U,double W,double Length,double Rise,double Width,Color Tint){
+        const V P(U,W,0),Span(Length,Rise,0);
+        M.Quad(P-Span,P-Y*Width,P+Span,P+Y*Width,Tint);
+    };
+    for(double S:{-1.,1.}){
+        Stroke(-33*S,11*S,13,1.6,1.1,Light);
+        Stroke(-13*S,12.4*S,4,-.3,.65,Light);
+        Stroke(-26*S,8*S,16,1.1,1.25,Shade);
+        Stroke(11*S,4*S,10,-1,.85,Light);
+        Stroke(26*S,3*S,3,.2,.5,Light);
+        Stroke(36*S,8*S,15,-1.3,1.,Shade);
+    }
+}
 
 // Leave flecks of the grain visible through the flour.
 void Flour(Clay& M,FRandomStream& G)
@@ -117,6 +137,12 @@ void AWalker::MarketBreeze()
 {
     using namespace MarketWind;
     auto* Root=Land->GetOwner();
+    Clay Ripples;
+    WaterMarks(Ripples);
+    for(int I=0;I<2;++I){
+        auto* Level=Parts.FindChecked(StockPart(TEXT("TroughWater"),I)).Get();
+        Parts.Add(StockPart(TEXT("TroughBreeze"),I),Ripples.Mount(Root,Lit,Level,false));
+    }
     FRandomStream G(Map.Seed+813);
     Clay Details;
     Flour(Details,G);
@@ -160,10 +186,13 @@ void AWalker::MarketBreeze()
 void AWalker::ShowValleyBreeze()
 {
     // Vertex alpha already weights the displacement from root to tip.
-    const auto Air=ValleyAir::Sample(Day.Time);
-    const double Bend=3.8*Air.Gust+7.6*Air.Sway;
-    Wind->SetVectorParameterValue(TEXT("Breeze"),
-        Color(Bend-1.2*Air.Cross,.32*Bend+3.75*Air.Cross,-.055*Bend,0));
+    const auto Air=BreezeResponse::Read(ValleyAir::Sample(Day.Time));
+    Wind->SetVectorParameterValue(TEXT("Breeze"),Color(Air.X,Air.Y,-.055*Air.Bend,0));
+    // Parent owns the fill level. Only the crests spread and drift.
+    const auto Wave=BreezeResponse::Trough(Air);
+    const FTransform Drift(FQuat::Identity,V(Wave.Xcm,Wave.Ycm,Wave.LocalZcm),V(Wave.WidthScale,1,1));
+    for(int I=0;I<2;++I)
+        Parts.FindChecked(StockPart(TEXT("TroughBreeze"),I))->SetRelativeTransform(Drift);
 }
 
 void AWalker::ShowMarketBreeze()

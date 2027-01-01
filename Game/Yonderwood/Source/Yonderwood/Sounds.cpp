@@ -1,5 +1,9 @@
 #include "Evening.h"
 #include "HomesteadSound.h"
+#include "BreezeResponse.h"
+#include "WindowWind.h"
+#include "LoftWindow.h"
+#include "Camera/CameraComponent.h"
 #include "VillageSound.h"
 #include "Glenoran.h"
 #include "Components/AudioComponent.h"
@@ -406,7 +410,7 @@ TArray<uint8> Synthesize(int Layer)
     {
         double T=double(I)/Rate,N=G.FRandRange(-1,1),Y=0;
         Slow+=.013*(N-Slow); Mid+=.2*(N-Mid);
-        if(Layer==0)Y=(Slow*.34+Mid*.025)*(.8+.3*Tone(1./6,T));
+        if(Layer==0)Y=(Slow*.34+Mid*.065)*.8*Farm::WindowWind::Draft; // The outing supplies the gust envelope.
         if(Layer==1){
             double U=FMath::Fmod(T,4.);
             if(U<.72){
@@ -465,7 +469,7 @@ void AWalker::SetupAudio()
         auto* Wave=NewObject<USoundWaveProcedural>(this);
         Wave->SetSampleRate(Rate);Wave->NumChannels=1;Wave->Duration=INDEFINITELY_LOOPING_DURATION;
         auto* A=NewObject<UAudioComponent>(this); A->bAutoActivate=false; A->bAllowSpatialization=false;
-        if(I>=RiverLayer)Wave->VirtualizationMode=EVirtualizationMode::PlayWhenSilent;
+        if(I==0||I>=RiverLayer)Wave->VirtualizationMode=EVirtualizationMode::PlayWhenSilent;
         A->SetSound(Wave); A->SetVolumeMultiplier(I>=RiverLayer?0.f:.001f); A->RegisterComponent();
         Waves.Add(Wave); Sounds.Add(A);Samples.Add(Synthesize(I));Cursors.Add(0);
         if(I==StepsLayer){
@@ -502,6 +506,8 @@ void AWalker::UpdateAudio(float Dt)
         if(Start){
             if(Foley.Playing==Farm::HomesteadSound::Cue::Lower&&!Foley.Landing)HomesteadVoice->Stop();
             else PlaySamples(HomesteadVoice,ContactSamples(Foley),Prefs.Volume);
+            using Cue=Farm::HomesteadSound::Cue;
+            if(Foley.Playing==Cue::Open||Foley.Playing==Cue::Close)++Day.ShutterStarts;
         }
         if(Foley.Left>0.){
             HomesteadVoice->SetVolumeMultiplier(Prefs.Volume);
@@ -548,7 +554,14 @@ void AWalker::UpdateAudio(float Dt)
             *Farm::Ease(1940,690,FMath::Abs(Position.Y+346));
         Birds=Forest*Daylight;
     }
-    double Levels[]={Outside,Outside*(H>5&&H<20?1.:0.),Outside*FMath::Max(1-Farm::Ease(60,980,Dist),Farm::Ease(0,.32,Day.Pour)*Farm::Ease(0,.33,1.2-Day.Pour)),
+    // Reuse the one wind bed. Listen at this opening even after using another pair.
+    const auto& Loft=LoftWindow::Windows[0];
+    const auto* Panel=Parts.FindChecked(LoftWindow::Leaf(0,-1)).Get();
+    const double Aperture=FRotator::NormalizeAxis(Loft.Yaw-Panel->GetRelativeRotation().Yaw)/90.;
+    const auto Opening=Farm::WindowWind::Levels(Farm::BreezeResponse::Read(Farm::ValleyAir::Sample(Day.Time)).Gust,
+        Aperture,FVector::Distance(Eye->GetComponentLocation(),Loft.Center),Day.Inside,Position.Z>=340.);
+    double Levels[]={Opening.Wind,H>5&&H<20?Opening.DayBirds:0.,
+                     Outside*FMath::Max(1-Farm::Ease(60,980,Dist),Farm::Ease(0,.32,Day.Pour)*Farm::Ease(0,.33,1.2-Day.Pour)),
                      Day.Inside?.7:0.,Day.Crouched?.31:.58,Day.SongTime>0?Prefs.Music:0.,
                      Day.Inside?0.:RiverGain(Farm::XY(Position)),Market,Forest,Birds};
     Levels[1]*=1-.78*Birds;

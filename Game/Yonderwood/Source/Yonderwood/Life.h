@@ -159,7 +159,9 @@ struct Life
     double DoorAngle=0,Greeting=0,Petting=0,Touch=0,HintTime=0;
     bool DoorOpen=false,MouseFill=false;
     int Greetings=0,Pats=0,Plants=0,DoorUses=0;
-    FString Hint;
+    FString Hint,ShutterHint;
+    int ShutterStarts=0;
+    const FString& CurrentHint() const {return ShutterHint.IsEmpty()?Hint:ShutterHint;}
     FVector TouchPoint=FVector::ZeroVector;
     int Bowls[2]={0,0}; // 0 shelf, 1 hand, 2 near, 3 far
     int Invites=0,Seatings=0,Crossings=0,Harvests=0,Fills=0;

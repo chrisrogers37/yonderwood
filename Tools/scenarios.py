@@ -14,6 +14,7 @@ from spoon_walk import spoon_angles
 from landscape_walk import landscape_views
 from medieval_walk import medieval_views
 from footing_walk import footing_walk, installed_footing, footing_jump
+from world_reacts_walk import world_reacts_walk, installed_reacts
 from free_hand_walk import free_hand_walk, installed_pail
 from weight_walks import weight_walk
 from offer_walk import offer_walk
@@ -1383,6 +1384,7 @@ def installed():
     installed_road(w.reset())
     installed_footing(w.reset())
     installed_pail(w.reset())
+    installed_reacts(w.reset())
     return w.reset().shot('fresh',hud=True,recipe=0,seed_type=-1,held_mark=0,kitchen=False,kingfisher=-1.,flock=-1.,baker_look=0.,**ROAD_FRESH,**YARD_FRESH,**HOME_START,**MILL_FRESH,**JAR_START,**NEW_BERRIES,distance=0,door_open=False,door_uses=0,cursor=True,locked=False,**FRESH,**GARDEN_START,**NEW_PEN,**NEW_LUNCH,**EMPTY_TABLE)
 
 def navigation():

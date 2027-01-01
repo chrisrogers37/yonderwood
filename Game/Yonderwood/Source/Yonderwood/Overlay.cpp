@@ -282,7 +282,7 @@ void AFarmHUD::DrawHUD()
         if(D.Memory.Kept()&&D.Showing(Pocket::Seeds))Item(TEXT("Seeds in Granny's linen bag"));
     }
     const auto Offer=D.Offer();
-    const bool ShowHint=P.Assist&&P.Prompt&&D.HintTime>0;
+    const bool ShowHint=P.Assist&&P.Prompt&&(D.HintTime>0||!D.ShutterHint.IsEmpty());
     const bool Prompt=D.Choice!=Aim::None;
     const bool Speaking=D.Looking==Aim::Crock||D.Looking==Aim::Potter||D.Looking==Aim::Fergus||
         D.Looking==Aim::Greet||D.Looking==Aim::None||(Offer.Managed&&!Offer.Available&&!ShowHint);
@@ -333,7 +333,7 @@ void AFarmHUD::DrawHUD()
     const bool AskSheep=D.Looking==Aim::Pat&&D.CanAskSheep();
     if(ShowHint){
         const float Top=AskSheep?(P.Road&&D.Notice?138:92):(Low?Y:591);
-        Rect(350,Top,580,44,Ink);Text(D.Hint,640,Top+12,Paper,1.04,1);
+        Rect(350,Top,580,44,Ink);Text(D.CurrentHint(),640,Top+12,Paper,1.04,1);
         if(!AskSheep)return;
     }
     if(D.Looking==Aim::None||D.Looking==Aim::Occupied)return;

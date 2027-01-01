@@ -4,11 +4,21 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## The Ground Beneath Us
+## A World That Reacts
 
-**`ground-beneath-02` · Unreal Engine 5.9 · tested on Apple silicon**
+**`world-reacts-02` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
+
+Watch a rose in the garden, then go inside and climb the ladder. Face the loft shutters. Press **E** or click to close them. Wait for the catch and listen as the cloth settles. Open them again. Can you tell which way the shutters are set with your eyes closed? Head out to the barn or pasture and look for the breeze on the water.
+
+### Bringing the breeze to another town
+
+Use [BreezeResponse](Game/Yonderwood/Source/Yonderwood/BreezeResponse.h) to read `ValleyAir::Sample(Day.Time)`. Give each curtain its own hinge fraction and yaw. Keep the top edge pinned and measure drift down the panel. For sound, feed the same gust, local hinge, eye distance in centimetres and room membership to [WindowWind](Game/Yonderwood/Source/Yonderwood/WindowWind.h). Use the existing wind and daytime bird layers. Apply the wind scale to the source just once. The first audible opening is the loft.
+
+Attach ripples to the moving surface. Both current troughs face the same way. For a rotated basin, project drift into its local axes and retest rim clearance at both fill levels. [Compare two orientations](Tools/test_breeze_response.cpp) and [repeat the shutter walk](Tools/world_reacts_walk.py) with the camera, volume and outing time held constant. [Compare the recorded mixes](Tools/window_mix.py) after the catch goes quiet.
+
+### The Ground Beneath Us
 
 Face away from the cottage and walk off the stone step. Try the same path with **R** for a run or hold **Shift** to sprint. Press **Space** as you leave the step. Follow the slope down to the bridge and listen for the change underfoot. Try again with an empty bucket from the barn, then put it back before supper.
 
