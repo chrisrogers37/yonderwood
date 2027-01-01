@@ -109,17 +109,10 @@ static void SoundTiming()
     assert(Sample(Cue::Tip,.32)==0.&&Sample(Cue::Tip,.41)!=0.);
     assert(Sample(Cue::Tip,.96)==0.&&Sample(Cue::Tip,1.128)==0.);
     assert(Sample(Cue::Lower,.23)==0.&&Sample(Cue::ReturnFull,.23)!=0.);
+    // No landing transient hidden in the action buffer.
     for(Cue C:{Cue::Tip,Cue::Lower,Cue::ReturnFull}){
-        const double Land=C==Cue::Tip?1.55:.40;
-        // Silence the slosh to isolate the first tap. The handle's dry
-        // click follows the base, while the grip is still closed.
-        auto Tap=[&](double T){return Acoustics::Contact(C,T,0.,.15);};
-        assert(Tap(Land-.001)==0.&&Tap(Land+.001)!=0.);
-        if(C!=Cue::ReturnFull){
-            auto Dry=[&](double T){return Sample(C,T)-Tap(T);};
-            assert(Dry(Land+.039)==0.&&Dry(Land+.041)!=0.);
-        }else assert(Tap(Land+.041)==Acoustics::Contact(Cue::Lower,Land+.041,0.,.15));
-        assert(Sample(C,Land+.20)==0.);
+        const double Land=C==Cue::Tip?BucketMotion::TipLanding:BucketMotion::ReturnLanding;
+        for(int I=0;I<8400;++I)assert(Sample(C,Land+I/24000.)==0.);
     }
     // Check margin for ambience and a stronger splash at the trough.
     for(int K=int(Cue::Up);K<=int(Cue::Stroke);++K){
@@ -134,8 +127,165 @@ static void SoundTiming()
             if(T>.36&&T<.44)Flow+=Y*Y;
             if(T>.49&&T<.57)Splash+=Y*Y;
         }
-        assert(Peak>.02&&Peak<.5);
+        if(Cue(K)==Cue::Lower)assert(Peak==0.);
+        else assert(Peak>.02&&Peak<.5);
         if(Cue(K)==Cue::Tip)assert(Flow>0.&&Splash>2.*Flow);
+    }
+}
+static void Landings()
+{
+    LoftMotion Loft;
+    BucketMotion B;
+    HomesteadSound::Frame F={0.,Loft,B,-1.,false,false,0.,0.};
+    for(int Rate:{15,24,30,60,90,120,144})for(int Home:{0,1})
+        for(Cue C:{Cue::Lower,Cue::ReturnFull,Cue::Tip}){
+            HomesteadSound S;
+            F.Now=2.;
+            if(C==Cue::Tip)B.Pour(F.Now,1-Home,Home);
+            else B.Return(F.Now,C==Cue::ReturnFull,Home);
+            const double Due=B.Start+(C==Cue::Tip?BucketMotion::TipLanding:BucketMotion::ReturnLanding);
+            assert(S.Advance(F,true)&&S.Playing==C&&!S.Landing);
+            for(int I=0;I<=2*Rate;++I){
+                F.Now=2.+double(I)/Rate;
+                const bool First=F.Now>=Due&&!S.Contacts;
+                assert(S.Advance(F,true)==First);
+                if(First)assert(S.Landing&&S.Playing==C&&S.LastContact==C);
+                const double Left=S.Left;
+                assert(!S.Advance(F,true)&&S.Left==Left);
+                assert(S.Contacts==(F.Now>=Due));
+            }
+            assert(S.Starts==1&&S.ContactAt>=Due&&S.ContactAt-Due<=1./Rate+1.e-9);
+            assert(S.Left==0.);
+        }
+
+    HomesteadSound S;
+    B.Return(F.Now=5.,true,0);
+    assert(S.Advance(F,true));
+    F.Now=5.38;
+    for(int I=0;I<100;++I)assert(!S.Advance(F,true)&&!S.Contacts);
+    F.Now=5.475;
+    assert(!S.Advance(F,false)&&!S.Advance(F,true)&&!S.Contacts);
+    B.Return(F.Now=6.,true,0);
+    assert(!S.Advance(F,false));
+    F.Now=6.40;
+    assert(S.Advance(F,true)&&S.Contacts==1); // unmute before contact
+    assert(!S.Advance(F,false)&&!S.Advance(F,true)&&!S.Left);
+    B.Return(F.Now=7.,false,0);
+    assert(S.Advance(F,true));
+    B={};
+    F.Now=7.45;
+    assert(!S.Advance(F,true)&&S.Contacts==1); // cancelled
+    B.Return(F.Now=8.,false,0);
+    assert(S.Advance(F,true));
+    B={};
+    F.Now=8.8;
+    assert(S.Advance(F,true)&&S.Contacts==2); // hitch across completion
+    F.Now=8.84;
+    assert(!S.Advance(F,true)&&S.Left>0.);
+    B.Pickup(F.Now=8.85);
+    assert(S.Advance(F,true)&&S.Playing==Cue::Lift&&!S.Landing);
+    assert(B.QueueWhileLifting(F.Now));
+    B.Return(F.Now=9.5,false,0);
+    assert(S.Advance(F,true));
+    S={};
+    B={};
+    F.Now=10.;
+    assert(!S.Advance(F,true)&&!S.Contacts&&S.ContactAt<0.);
+    F.Blanket=true;
+    assert(S.Advance(F,true));
+    F.Now=10.1;
+    F.Blanket=false;
+    assert(!S.Advance(F,true)&&!S.Contacts); // leave, no shelf action
+}
+
+static void ShelfReturns()
+{
+    LoftMotion Loft;
+    BucketMotion B;
+    for(int Rate:{15,24,30,60,90,120,144}){
+        HomesteadSound S;
+        HomesteadSound::Frame F={1.,Loft,B,-1.,false,true,0.,0.};
+        assert(S.Advance(F,true)&&S.Playing==Cue::Fold);
+        F.Now=2.;
+        F.Blanket=false;
+        F.WoolReturnedAt=F.Now+.40;
+        for(int I=0;I<=Rate;++I){
+            F.Now=2.+double(I)/Rate;
+            const bool First=F.Now>=F.WoolReturnedAt&&!S.Contacts;
+            assert(S.Advance(F,true)==First);
+            if(First)assert(S.Playing==Cue::Shelf&&S.Landing&&S.ContactAt==F.Now);
+            const double Left=S.Left;
+            for(int Repeat=0;Repeat<10;++Repeat)
+                assert(!S.Advance(F,true)&&S.Left==Left);
+            assert(S.Contacts==(F.Now>=F.WoolReturnedAt)&&S.Starts==1+S.Contacts);
+        }
+        assert(S.ContactAt-F.WoolReturnedAt<=1./Rate+1.e-9&&S.Left==0.);
+    }
+    HomesteadSound S;
+    HomesteadSound::Frame F={4.,Loft,B,-1.,false,false,0.,0.};
+    assert(!S.Advance(F,true));
+    F.WoolReturnedAt=3.9;
+    assert(!S.Advance(F,true)); // first observed after expiry
+    F.WoolReturnedAt=4.4;
+    assert(!S.Advance(F,true));
+    F.Now=4.41;
+    assert(!S.Advance(F,false)&&!S.Advance(F,true)&&!S.Starts&&!S.Contacts);
+    F.WoolReturnedAt=4.81;
+    assert(!S.Advance(F,true));
+    F.Now=4.5;
+    F.Blanket=true;
+    assert(S.Advance(F,true)&&S.Playing==Cue::Fold);
+    F.Now=4.6;
+    F.Blanket=false;
+    assert(!S.Advance(F,true));
+    F.Now=4.85;
+    assert(!S.Advance(F,true)&&!S.Contacts); // retake cancelled stale stamp
+    F.WoolReturnedAt=5.25;
+    assert(!S.Advance(F,true));
+    F.Now=5.;
+    F.WoolReturnedAt=-1.;
+    assert(!S.Advance(F,true));
+    F.Now=5.26;
+    assert(!S.Advance(F,true)&&!S.Contacts); // cleanup
+    F.WoolReturnedAt=5.66;
+    assert(!S.Advance(F,false));
+    F.Now=5.66;
+    assert(S.Advance(F,true)&&S.Contacts==1&&S.Starts==2);
+    F.Now=5.68;
+    F.Blanket=true;
+    assert(S.Advance(F,true)&&S.Playing==Cue::Fold&&!S.Landing);
+}
+
+static void Materials()
+{
+    auto Energy=[](Cue C){
+        std::mt19937 G(2815+int(C));
+        double Low=0.,Mid=0.,Peak=0.,Total=0.,Previous=1.;
+        for(int Window=0;Window<9;++Window){
+            double E=0.;
+            for(int I=0;I<480;++I){
+                const double T=(Window*480+I)/24000.,N=2.*G()/G.max()-1.;
+                Low+=.053*(N-Low); Mid+=.54*(N-Mid);
+                const double Y=Acoustics::SetDown(C,T,Low,Mid);
+                assert(std::isfinite(Y));
+                if(C==Cue::Tip)assert(Y==Acoustics::SetDown(Cue::Lower,T,Low,Mid));
+                Peak=std::max(Peak,std::abs(Y));
+                E+=Y*Y;
+            }
+            // Any second tap at +40 ms would interrupt this decay.
+            if(Window>=2)assert(E<Previous);
+            Previous=E;
+            Total+=E;
+        }
+        assert(Peak>.02&&Peak<.5);
+        assert(Acoustics::SetDown(C,0.,1.,1.)==0.);
+        assert(Acoustics::SetDown(C,.18,1.,1.)==0.);
+        return Total;
+    };
+    const double Wool=Energy(Cue::Shelf),Full=Energy(Cue::ReturnFull);
+    for(Cue C:{Cue::Tip,Cue::Lower}){
+        const double Empty=Energy(C);
+        assert(Wool<Empty&&Empty<Full);
     }
 }
 int main()
@@ -143,4 +293,7 @@ int main()
     Steps();
     Actions();
     SoundTiming();
+    Landings();
+    ShelfReturns();
+    Materials();
 }

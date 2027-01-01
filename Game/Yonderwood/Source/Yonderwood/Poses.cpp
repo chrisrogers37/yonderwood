@@ -33,8 +33,9 @@ void AWalker::Present(float Dt)
     ShowEtta(EttaCues(),Dt,Paused);
     Piece(TEXT("Flame"))->SetRelativeScale3D({1.,1.,.94+.14*FMath::Sin(T*10)+.07*FMath::Cos(T*16)});
     PoseSheep(Paused?0:Dt);
-    const bool Bundle=D.Ewe.Holding!=Supply::None&&!(D.Ewe.Holding==Supply::Blanket&&D.Inspect>0)&&
-        (D.Touch<=0||(D.Ewe.Holding==Supply::Blanket&&(D.Touch<.47||D.Time-D.WoolTakenAt<.85)));
+    const bool PuttingBack=SoftCarry::Returning(T,D.WoolReturnedAt);
+    const bool Bundle=PuttingBack||(D.Ewe.Holding!=Supply::None&&!(D.Ewe.Holding==Supply::Blanket&&D.Inspect>0)&&
+        (D.Touch<=0||(D.Ewe.Holding==Supply::Blanket&&(D.Touch<.47||D.Time-D.WoolTakenAt<.85))));
     Piece(TEXT("Fruit"))->SetVisibility(D.Jam.Ripe());
     const bool BowlHeld=D.Find(1)>=0||D.Gesture.Bowl();
     const double Touch=FMath::Sin(UE_PI*FMath::Clamp(D.Touch/.85,0.,1.));
@@ -71,14 +72,15 @@ void AWalker::Present(float Dt)
             auto* Item=Piece(Hay?TEXT("CarryHay"):TEXT("CarryWool"));
             if(Hay)Right={Grip::Hay,Item->GetRelativeLocation()+FVector(-4.5,4.05,1.),FRotator(0,-6.,0)};
             else{
-                const double Arrive=BlanketFold::Reach(D.Touch);
-                const double Hold=Ease(.55,.09,D.Touch);
+                const double Remaining=PuttingBack?SoftCarry::ReturnTouch(T,D.WoolReturnedAt):D.Touch;
+                const double Arrive=BlanketFold::Reach(Remaining);
+                const double Hold=Ease(.55,.09,Remaining);
                 const auto Fold=Item->GetRelativeTransform();
                 for(int I=0;I<2;++I){
                     const double Side=I?1.:-1.;
                     // Plant the upturned palm under the load. Only the cloth between
                     // and beyond the hands is free to sag or trail a step.
-                    const FVector Support=Fold.TransformPosition({Side*D.WoolSide*BlanketFold::SupportX,BlanketFold::SupportY,0.});
+                    const FVector Support=Fold.TransformPosition({Side*D.WoolSide*BlanketFold::SupportX,BlanketFold::SupportY,0.})*FoldProjection;
                     const FVector Normal=Fold.GetUnitAxis(EAxis::Z);
                     const FVector Start(36.,Side*23.,-48.);
                     const FVector Pad=FMath::Lerp(Start,Support-1.65*Normal,Arrive);

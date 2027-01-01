@@ -1,5 +1,5 @@
 #include "Stock.h"
-#include "BlanketFold.h"
+#include "SoftCarry.h"
 #include "Evening.h"
 #include "Woodwork.h"
 #include "Camera/CameraComponent.h"
@@ -131,14 +131,15 @@ void Folded(Clay& M)
 // Read the immutable shelf vertices so repeated lifts cannot accumulate
 // displacement. Inverse-transpose the normals for the same vertical bend.
 void DrapeFold(UProceduralMeshComponent* Carry,UProceduralMeshComponent* Shelf,
-               const BlanketFold& Motion,TArray<V>& Points,TArray<V>& Normals)
+               const BlanketFold& Motion,const SoftCarry::Cloth& ClothBend,
+               TArray<V>& Points,TArray<V>& Normals)
 {
     const auto& Rest=Shelf->GetProcMeshSection(0)->ProcVertexBuffer;
     Points.SetNumUninitialized(Rest.Num());
     Normals.SetNumUninitialized(Rest.Num());
     for(int I=0;I<Rest.Num();++I){
         const V P=Rest[I].Position,N=Rest[I].Normal;
-        const auto Bend=Motion.Drape(P.X,P.Y);
+        const auto Bend=ClothBend.Drape(Motion,P.X,P.Y);
         Points[I]={P.X,P.Y,P.Z-Bend.Drop};
         Normals[I]=V(N.X+N.Z*Bend.Dx,N.Y+N.Z*Bend.Dy,N.Z).GetSafeNormal();
     }
@@ -211,8 +212,14 @@ void AWalker::PoseSheep(float Dt)
     Piece(TEXT("RackHay"))->SetVisibility(!Ewe.Fed&&Ewe.Holding!=Supply::Hay);
     auto* Shelf=CastChecked<UProceduralMeshComponent>(Piece(TEXT("Fold")));
     const bool Taking=Ewe.Holding==Supply::Blanket&&D.Time-D.WoolTakenAt<.85&&D.Touch>0.;
-    const bool Parked=Taking&&D.Touch>=.47;
-    Shelf->SetVisibility(!Ewe.Warm&&(Ewe.Holding!=Supply::Blanket||Parked));
+    const bool Returning=SoftCarry::Returning(T,D.WoolReturnedAt);
+    const double FoldTouch=Returning?SoftCarry::ReturnTouch(T,D.WoolReturnedAt):D.Touch;
+    const bool Lowering=Returning&&T<D.WoolReturnedAt;
+    const bool Parked=(Taking&&D.Touch>=.47)||(Returning&&!Lowering);
+    Shelf->SetVisibility(!Lowering&&!Ewe.Warm&&(Ewe.Holding!=Supply::Blanket||Parked));
+    Shelf->SetWorldRotation(FRotator(0.,D.WoolReturnFlip?180.:0.,0.));
+    FoldProjection=1.;
+    Shelf->SetRelativeScale3D(V(1.,1.,SoftCarry::ShelfThickness(T,D.WoolReturnedAt)));
     auto* Covering=Piece(TEXT("Cover"));
     Covering->SetVisibility(Ewe.Warm);
     const double Drape=Ease(0.,.45,D.Tuck);
@@ -222,29 +229,49 @@ void AWalker::PoseSheep(float Dt)
     const double Hand=D.Moving?FMath::Sin(D.Travel*.058)*.9:0;
     Piece(TEXT("CarryHay"))->SetRelativeLocationAndRotation({49,21,-17.5+Hand},FRotator(-26,18,0));
     auto* Wool=CastChecked<UProceduralMeshComponent>(Piece(TEXT("CarryWool")));
-    const bool Holding=Ewe.Holding==Supply::Blanket&&D.Touch<.47&&D.Inspect<=0;
+    const bool Holding=Lowering||(Ewe.Holding==Supply::Blanket&&D.Touch<.47&&D.Inspect<=0);
+    const bool Revealed=Holding&&!Wool->IsVisible();
     Wool->SetVisibility(Holding);
-    if(!Holding&&!Parked)FoldMotion={};
-    else{
-        if(FoldMotion.Advance(Dt,D.Touch,D.Travel,D.Moving))
-            DrapeFold(Wool,Shelf,FoldMotion,FoldPoints,FoldNormals);
+    const bool HasPail=D.PailHome>=0||D.Bucket.Busy(T);
+    const double Active=SoftCarry::WoolStep(CarryLag,{T,Position.X,Position.Y,Heading},
+                                            HasPail,Holding,Parked);
+    if(!Holding&&!Parked){
+        if(Ewe.Holding!=Supply::Blanket)FoldMotion={};
+    }else{
+        const bool Changed=SoftCarry::AdvanceFold(FoldMotion,Active,Revealed,FoldTouch,D.Travel,D.Moving);
         const double Draw=FoldMotion.Draw,Sway=FoldMotion.Sway;
         const FVector Rest(53.,.6*Sway,-16.+.56*FoldMotion.Bob);
         const FQuat Facing=FRotator(-2.,2.+90.*D.WoolSide,2.*Sway).Quaternion();
         const FVector Size(BlanketFold::Scale);
         FTransform Carry(Facing,Rest,Size);
-        if(Taking){
+        if(Taking||Returning){
             // Keep the real shelf visible until both palms arrive. Project
             // every point of the same fold along its sightline, so the
             // change to the shorter view arms preserves the whole outline.
             const auto From=Shelf->GetComponentTransform().GetRelativeTransform(Eye->GetComponentTransform());
             const FVector Source=From.GetLocation();
-            const double Weight=Ease(.28,.72,Source.GetSafeNormal().X);
-            const double Ratio=FMath::Min(1.,70./FMath::Max(1.,Source.X));
+            // If the player turns away while lowering, finish below view
+            // instead of sweeping through the eye to a shelf behind them.
+            const FVector Ray=Source.GetSafeNormal();
+            const double Weight=Returning?SoftCarry::ReturnWeight(Ray.X,Source.X):Ease(.28,.72,Ray.X);
+            const double Range=Returning?Source.Size():Source.X;
+            const double Ratio=FMath::Min(1.,70./FMath::Max(1.,Range));
+            FoldProjection=SoftCarry::ArmProjection(FoldTouch,Ratio,Weight);
             const FTransform Start(From.GetRotation(),Source*Ratio,From.GetScale3D()*Ratio);
             Carry.Blend(FTransform(Facing,Rest,Size),Start,Weight*(1.-Draw));
-            Carry.AddToTranslation(FVector(0.,0.,Weight*9.*Draw*(1.-Draw)));
+            const double Lower=Returning?48.*(1.-Weight)*(1.-Draw):0.;
+            Carry.AddToTranslation(FVector(0.,0.,Weight*9.*Draw*(1.-Draw)-Lower));
         }
+        const auto AxisX=Carry.GetUnitAxis(EAxis::X);
+        const auto AxisY=Carry.GetUnitAxis(EAxis::Y);
+        const auto ClothBend=SoftCarry::FoldPose(CarryLag,Draw,{AxisX.X,AxisX.Y,AxisY.X,AxisY.Y});
+        if(Changed||ClothBend.BendChanged(LastFoldBend)){
+            DrapeFold(Wool,Shelf,FoldMotion,ClothBend,FoldPoints,FoldNormals);
+            LastFoldBend=ClothBend;
+        }
+        Carry.AddToTranslation(FVector(ClothBend.Forward,ClothBend.Right,0.));
+        Carry.SetTranslation(Carry.GetTranslation()/FoldProjection);
+        Carry.SetScale3D(Carry.GetScale3D()/FoldProjection);
         Wool->SetRelativeTransform(Carry);
     }
 

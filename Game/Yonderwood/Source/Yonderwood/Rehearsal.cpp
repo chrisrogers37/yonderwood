@@ -315,7 +315,8 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
                 const auto& Back=ArmMotionState[I].Shapes[J].ForearmBack;
                 State->SetNumberField(TEXT("wrist_bend"),FMath::RadiansToDegrees(FMath::Acos(-Back.X)));
             }
-            if(Shown==Farm::Grip::Cloth&&Day.Ewe.Holding==Farm::Supply::Blanket){
+            if(Shown==Farm::Grip::Cloth&&(Day.Ewe.Holding==Farm::Supply::Blanket||
+               Farm::SoftCarry::Returning(Day.Time,Day.WoolReturnedAt))){
                 auto* Wool=CastChecked<UProceduralMeshComponent>(Parts.FindChecked(TEXT("CarryWool")).Get());
                 auto* Shelf=CastChecked<UProceduralMeshComponent>(Parts.FindChecked(TEXT("Fold")).Get());
                 const auto& Fold=Wool->GetRelativeTransform();
@@ -329,7 +330,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
                             return Shelf->IsVisible()?Rest[K].Position:Carry[K].Position;
                     return FVector(0.,0.,1000.);
                 };
-                const FVector Support=Fold.TransformPosition(Under((I?1.:-1.)*Day.WoolSide*Farm::BlanketFold::SupportX));
+                const FVector Support=Fold.TransformPosition(Under((I?1.:-1.)*Day.WoolSide*Farm::BlanketFold::SupportX))*FoldProjection;
                 const FVector Pad=Part->GetRelativeLocation()+1.65*Fold.GetUnitAxis(EAxis::Z);
                 const auto& Present=Shelf->IsVisible()?Shelf->GetComponentTransform():Wool->GetComponentTransform();
                 const FVector Centre=Eye->GetComponentTransform().InverseTransformPosition(Present.GetLocation());
@@ -340,6 +341,20 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
                 State->SetNumberField(TEXT("wool_drop"),
                     -Under(0.).Z*Fold.GetScale3D().Z);
                 State->SetNumberField(TEXT("wool_sway"),FoldMotion.Sway);
+                State->SetNumberField(TEXT("wool_skew"),(Under(-10.).Z-Under(10.).Z)*Fold.GetScale3D().Z);
+                // Check the visible surface independently of the projected grip proxy.
+                State->SetNumberField(TEXT("wool_shelf_gap"),
+                    FVector::Distance(Wool->GetComponentLocation(),Shelf->GetComponentLocation()));
+                State->SetNumberField(TEXT("wool_axis_dot"),
+                    FVector::DotProduct(Wool->GetForwardVector(),Shelf->GetForwardVector()));
+                State->SetNumberField(TEXT("shelf_axis_x"),Shelf->GetForwardVector().X);
+                const FVector LocalPad((I?1.:-1.)*Day.WoolSide*Farm::BlanketFold::SupportX,
+                                       Farm::BlanketFold::SupportY,0.);
+                const FVector TargetPad=Eye->GetComponentTransform().InverseTransformPosition(
+                    Present.TransformPosition(LocalPad));
+                State->SetNumberField(I?TEXT("wool_right_ray"):TEXT("wool_left_ray"),
+                    FVector::Distance(Pad.GetSafeNormal(),TargetPad.GetSafeNormal()));
+                State->SetNumberField(TEXT("wool_u"),Centre.Y/FMath::Max(1.,Centre.X));
             }
             if(Shown==Farm::Grip::Latch){
                 const auto& Lever=Parts.FindChecked(TEXT("DoorLatch"))->GetComponentTransform();
@@ -456,6 +471,10 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("object_audio"),CottageVoiceLeft);
     State->SetNumberField(TEXT("home_sound"),int(Day.Foley.Playing));
     State->SetNumberField(TEXT("home_sound_left"),Day.Foley.Left);
+    State->SetNumberField(TEXT("home_starts"),Day.Foley.Starts);
+    State->SetNumberField(TEXT("weight_contacts"),Day.Foley.Contacts);
+    State->SetNumberField(TEXT("home_contact"),int(Day.Foley.LastContact));
+    State->SetNumberField(TEXT("home_contact_at"),Day.Foley.ContactAt);
     State->SetBoolField(TEXT("timber"),Day.Foley.Timber);
     State->SetNumberField(TEXT("mouse_age"),Day.Road.MouseAge);
     State->SetBoolField(TEXT("mouse_out"),Parts.FindChecked(TEXT("RoadMouse"))->IsVisible());
@@ -495,7 +514,20 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     const auto* HeldBucket=Parts.FindChecked(TEXT("HeldPail")).Get();
     State->SetBoolField(TEXT("bucket_visible"),HeldBucket->IsVisible());
     State->SetBoolField(TEXT("bucket_busy"),Day.Bucket.Active(Day.Time));
-    State->SetBoolField(TEXT("bucket_water"),Parts.FindChecked(TEXT("PailWater"))->IsVisible());
+    const auto Lag=CarryLag.Current();
+    State->SetNumberField(TEXT("carry_forward"),Lag.Forward);
+    State->SetNumberField(TEXT("carry_right"),Lag.Right);
+    State->SetNumberField(TEXT("carry_stride"),Lag.Stride);
+    State->SetNumberField(TEXT("carry_water"),Day.Bucket.At(Day.Time,Day.PailFull()).Water);
+    const auto* Disk=Parts.FindChecked(TEXT("PailWater")).Get();
+    State->SetBoolField(TEXT("bucket_water"),Disk->IsVisible());
+    if(Disk->IsVisible()){
+        const auto& Local=Disk->GetRelativeTransform();
+        const double Radius=16.4*Local.GetScale3D().X;
+        State->SetNumberField(TEXT("water_level"),Local.GetLocation().Z);
+        State->SetNumberField(TEXT("water_radius"),Radius);
+        State->SetNumberField(TEXT("water_rise"),Radius*Local.GetUnitAxis(EAxis::Z).Size2D());
+    }
     State->SetBoolField(TEXT("bucket_stream"),Parts.FindChecked(TEXT("PailStream"))->IsVisible());
     const auto* Body=Parts.FindChecked(TEXT("PailStaves")).Get();
     const bool BucketBusy=Day.Bucket.Busy(Day.Time);
@@ -589,7 +621,11 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetBoolField(TEXT("rack_hay"),Parts.FindChecked(TEXT("RackHay"))->IsVisible());
     State->SetBoolField(TEXT("folded"),Parts.FindChecked(TEXT("Fold"))->IsVisible());
     State->SetBoolField(TEXT("carry_hay"),Parts.FindChecked(TEXT("CarryHay"))->IsVisible());
-    State->SetBoolField(TEXT("carry_wool"),Parts.FindChecked(TEXT("CarryWool"))->IsVisible());
+    const bool CarryWool=Parts.FindChecked(TEXT("CarryWool"))->IsVisible();
+    State->SetBoolField(TEXT("carry_wool"),CarryWool);
+    State->SetNumberField(TEXT("shelf_thickness"),Parts.FindChecked(TEXT("Fold"))->GetRelativeScale3D().Z);
+    State->SetNumberField(TEXT("wool_across"),CarryWool?LastFoldBend.Across:0.);
+    State->SetNumberField(TEXT("wool_along"),CarryWool?LastFoldBend.Along:0.);
     State->SetNumberField(TEXT("butterflies"),Butterflies);
     State->SetNumberField(TEXT("fireflies"),Fireflies);
     State->SetNumberField(TEXT("plants"),Day.Plants);
