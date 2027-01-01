@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from build import PROJECT
 from probe import check
+from menu_walk import menu_point, menu_walk
 from math import dist
 from chamomile_walks import chamomile, herb_details, installed_chamomile
 from living_garden_walks import living_garden, garden_return, installed_garden
@@ -85,13 +86,17 @@ class Walk:
     def shot(self,name,**kw):return self.mark(name,True,**kw)
     def text(self):return '\n'.join(self.steps)
     def option(self,index,key='Right',count=1):
+        rows=25
+        if type(index) is not int or not 0<=index<rows:
+            raise ValueError(f"menu row must be an integer from 0 to {rows-1}")
         if self.index<0:
             self.key('Escape')
             self.index=0
-        while self.index!=index:
-            d=1 if (index-self.index)%25<=12 else -1
-            self.key('Down' if d==1 else 'Up')
-            self.index=(self.index+d)%25
+        down=(index-self.index)%rows
+        up=rows-down
+        for _ in range(min(down,up)):
+            self.key('Down' if down<=up else 'Up')
+        self.index=index
         for _ in range(count):self.key(key)
         if key=='Enter' and index in (0,23):self.index=-1
         return self
@@ -1451,7 +1456,7 @@ def homefront():
     w.reset().go(-1180,-3000).go(-1320,-3110).look(8,10).option(3,'Left',5).close().key('H')
     return w.wait(.5).shot('porch_dusk',preview=19,hud=False,door_open=False)
 
-def pointer():
+def pointer(width=1280, height=720):
     free=dict(cursor=True,locked=False,drag=False,temporary_capture=True)
     w=Walk().wait(.6).mark('launch',heading=180,rate=12,**free)
     w.do('axis','MouseX',100).wait(.18).mark('browse',heading=180,**free)
@@ -1463,7 +1468,7 @@ def pointer():
     w.down('LeftMouseButton').do('axis','MouseX',50).wait(.1).do('deactivate',1).wait(.2)
     w.mark('switched',menu=0,hide_drag=False,**free).key('Escape')
     w.option(1).option(2,'Right',22).mark('fast_clock',rate=78,pace=348).option(2,'Enter')
-    w.shot('reset_clock',rate=12,pace=348,menu=2).option(2,'Right').do('pointer',.55,.334)
+    w.shot('reset_clock',rate=12,pace=348,menu=2).option(2,'Right').do('pointer',*menu_point(width,height,.55,.334))
     w.key('LeftMouseButton').mark('clock_click',rate=12,pace=348,menu=2).close()
     w.at(2125,5734).look(65,-22).do('pointer',.5,.5).key('LeftMouseButton',.5).wait(.62)
     w.mark('cancel',water=0,fill_level=0,**free).key('LeftMouseButton',1.95)
