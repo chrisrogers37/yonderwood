@@ -12,7 +12,12 @@ using namespace Farm;
 void AWalker::Present(float Dt)
 {
     auto& D=Day;
-    ShowGarden();
+    // A remote bed needs a fresh pose only after a reset or a due dawn.
+    if(D.RefreshBeds||(XY(Position)-Valley::Plant(Garden::Rows/2,Garden::Columns/2)).SizeSquared()<Sq(2400.)){
+        ShowGarden();
+        D.RefreshBeds=false;
+        ++D.GardenUpdates;
+    }
     ShowLantern();
     ShowWorkbox();
     ShowLavender();

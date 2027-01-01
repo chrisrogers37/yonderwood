@@ -18,6 +18,7 @@ from world_reacts_walk import world_reacts_walk, installed_reacts
 from nearby_walk import nearby_walk
 from place_walk import place_walk
 from free_hand_walk import free_hand_walk, installed_pail
+from distant_walk import distant_walk, installed_distant
 from resident_walks import resident_walk, installed_residents
 from weight_walks import weight_walk
 from offer_walk import offer_walk
@@ -1388,6 +1389,7 @@ def installed():
     installed_footing(w.reset())
     installed_pail(w.reset())
     installed_residents(w.reset())
+    installed_distant(w.reset())
     installed_reacts(w.reset())
     return w.reset().shot('fresh',hud=True,recipe=0,seed_type=-1,held_mark=0,kitchen=False,kingfisher=-1.,flock=-1.,baker_look=0.,**ROAD_FRESH,**YARD_FRESH,**HOME_START,**MILL_FRESH,**JAR_START,**NEW_BERRIES,distance=0,door_open=False,door_uses=0,cursor=True,locked=False,**FRESH,**GARDEN_START,**NEW_PEN,**NEW_LUNCH,**EMPTY_TABLE)
 

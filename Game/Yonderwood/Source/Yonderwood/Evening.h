@@ -7,6 +7,7 @@
 #include "Life.h"
 #include "Arms.h"
 #include "BakerBehavior.h"
+#include "ResidentWork.h"
 #include "ResidentVisit.h"
 #include "SoftCarry.h"
 #include "Evening.generated.h"
@@ -257,6 +258,7 @@ public:
     UPROPERTY() TArray<TObjectPtr<USceneComponent>> MarketLeaves;
     void StreetLife(float Dt);
     Farm::BakerBehavior BakerState;
+    Farm::Distant::ResidentAbsence BakerAway;
     Farm::PassingVisit PoolVisit;
     double BirdFlight=-1,FlockAge=-1;
     static FVector BakerSpot(){return {-13128,300,-408};}

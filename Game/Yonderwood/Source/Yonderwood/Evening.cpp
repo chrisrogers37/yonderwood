@@ -147,6 +147,7 @@ void AWalker::Tick(float Delta)
     const float Dt=FMath::Min(Delta,0.08f);
     Elapsed+=Dt;
     Wait-=Dt;
+    Day.PresentationStep=0.;
     if(Hands->LostWindow){
         Hands->LostWindow=false;
         Sketch=false; BindingKey=false; Day.PackOpen=Day.KitchenOpen=false;
@@ -189,7 +190,7 @@ void AWalker::Tick(float Delta)
         Eye->SetWorldRotation(FRotator(FMath::Clamp(Tilt+Correction,-86.,86.),Heading+TurnIn,0.));
     }
     const double DrawStart=TestDir.IsEmpty()?0.:FPlatformTime::Seconds();
-    Present(Dt);
+    Present(Day.PresentationStep);
     if(!TestDir.IsEmpty()){
         // The test-only overhead view leaves the pawn and all input on foot.
         if(SurveyEye.Z>0.)
