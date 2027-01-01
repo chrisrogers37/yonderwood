@@ -37,6 +37,10 @@ Save each observation immediately in **Human observations**. Split compound comm
 - **Off record** or **pause** immediately sets Paused. Discard speech until explicit resume. Resume only the confirmed session, set Live and continue above its highest sequence including withdrawn and pending. One writer per session.
 - **Stop** ends capture even while paused. Reconcile every session result page. Set Status to Ended, `Ended` timestamp and `Pending` observation count. Give separate saved, withdrawn and pending totals. Link only a confirmed session. Report failed closure separately.
 
+## Trace a handoff on request
+
+Follow the observation’s **Playtest note** to its **Story page** in the same project. Report the last confirmed step and what is waiting. Check the live reservation for an owner, the pull request for a merge and the release for the build and platform. A saved note or Ready spec does not dispatch a team. If links are missing or records disagree, describe the gap privately. Leave planning, assignment and implementation to a separate request.
+
 ## Common mistakes
 
 | Temptation | Response |
