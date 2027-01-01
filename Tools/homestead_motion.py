@@ -1,6 +1,7 @@
 """Frame checks for the homestead at the rehearsal driver's fixed 30 Hz."""
 from math import dist
 
+from interaction_ids import Aim
 from homestead_walks import BOTTOM, HOME, OPEN, REACH, SHUT, TOP, WATERED, carrying, setting_down, tipping
 from probe import check
 from touch_checks import held
@@ -59,7 +60,7 @@ def _bucket(w):
 
 
 def _pour(w):
-    _bucket(w).mark('ready', target=47, **carrying(0, True)).down('E').wait(.01).up('E')
+    _bucket(w).mark('ready', target=Aim.Trough, **carrying(0, True)).down('E').wait(.01).up('E')
     # Flow ends at .91 s, the foot lands at 1.55 s and the hand clears at 1.90 s.
     for i in range(57):
         hold = tipping(0) if i < 38 else setting_down(0, i >= 47, i >= 53)
@@ -96,7 +97,7 @@ def homestead_motion():
                           f'{action} changed {key} while paused')
 
     w = Motion().wait(.8).key('H').at(-338, -2765).look(95, -3)
-    w.shot('up_start', hud=False, timber=True, target=41, **BOTTOM)
+    w.shot('up_start', hud=False, timber=True, target=Aim.ClimbLoft, **BOTTOM)
     _ladder(w, 'up')
     w.mark('down_start', **TOP)
     _ladder(w, 'down')

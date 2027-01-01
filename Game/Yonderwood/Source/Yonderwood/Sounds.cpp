@@ -154,7 +154,7 @@ TArray<int16> ObjectSamples(Farm::Aim Item,const Farm::CottageObjects& Home,cons
 {
     using Farm::Aim;
     const double Duration=ObjectDuration(Item);
-    FRandomStream GrainNoise(8947+int(Item));
+    FRandomStream GrainNoise(Farm::ObjectNoiseSeed(Item));
     TArray<int16> Audio;
     Audio.SetNumUninitialized(int(Rate*Duration));
     double Low=0,Mid=0,Crackle=0;

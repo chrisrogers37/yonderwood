@@ -1,4 +1,5 @@
 """Walk from the doorstep to a first harvest without fixture starts."""
+from interaction_ids import Aim
 
 
 def living_garden():
@@ -13,7 +14,7 @@ def installed_garden(w):
     w.mark('lg_start', hud=True, inside=False, wet_0=0, water_left=0, produce_0=0,
            **GARDEN_START)
     fill_at_lake(w.key('R')).key('R').key('H')
-    near_row(w).wait(.45).shot('lg_before', hud=False, target=9, garden_row=0,
+    near_row(w).wait(.45).shot('lg_before', hud=False, target=Aim.Garden, garden_row=0,
                                bed_0='dry', wet_0=0, water_left=14, can_full=True)
 
     # At 30 fps these waits take 2 + 14 frames. Move between the third and
@@ -24,7 +25,7 @@ def installed_garden(w):
     near_row(w).wait(.45).shot('lg_partial', hud=False, **partial)
     w.go(*STEP).enter().look(-30, -8).wait(1).mark('lg_inside', inside=True, **partial)
     near_row(w.go(*STEP)).wait(.45).shot('lg_return', inside=False, crossings=2,
-                                         hud=False, target=9, garden_row=0, **partial)
+                                         hud=False, target=Aim.Garden, garden_row=0, **partial)
 
     w.do('pointer', .5, .5).key('LeftMouseButton').wait(.54)
     w.shot('lg_pour', hud=False, pour_row=0, wet_0=(4, 6), bed_0='dry', watered=0,

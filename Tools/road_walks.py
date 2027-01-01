@@ -1,4 +1,5 @@
 """Continuous walk to the stock farm, plus isolated movement checks."""
+from interaction_ids import Aim
 
 # Follow the same bends in reverse on the way back to the village road.
 LANE = [(-9690, -990), (-9530, -1670), (-9140, -2320), (-9060, -3010),
@@ -63,7 +64,7 @@ def road_walk():
     path(w, VILLAGE_ROAD[5:-1]).go(*SQUARE)
     w.look(90, 14).shot('village_well', **AT_WELL, **ON_FOOT)
     w.go(*VILLAGE_ROAD[-1]).go(-14140, -1250).go(-14350, -1820).go(*YARD)
-    _view(w, 'potter', YARD, -90, -21, target=23)
+    _view(w, 'potter', YARD, -90, -21, target=Aim.Potter)
     w.go(-14350, -1820).go(-14140, -1250)
     path(w, VILLAGE_ROAD[::-1]).go(-4800, -1016).go(-3594, -766).route('home').go(*STEP)
     _view(w, 'back_home', STEP, 0, -8, inside=False, invites=0, **JAR_START)
@@ -100,6 +101,6 @@ def travel_pace():
     # Enter through the shed opening, then turn toward the workbench.
     x, y = BENCH
     w.at(*YARD[-1]).go(720, -1880).go(x, y).look(0, -35)
-    stop = dict(x=(x-10, x+10), y=(y-10, y+10), z=22., target=40, jog=False, **DEFAULT)
+    stop = dict(x=(x-10, x+10), y=(y-10, y+10), z=22., target=Aim.HerbBench, jog=False, **DEFAULT)
     w.shot('bench_stop', **stop)
     return w.wait(.7).mark('bench_still', **stop)

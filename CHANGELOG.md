@@ -1,5 +1,13 @@
 # Playtest notes
 
+## interaction-ids-01 · Stable Interaction IDs
+
+1 January 2027 · Ring the yard bell, open the cottage door and take the pail to the garden well. Try the village crank and the cooking pot too. The controls and sounds should feel familiar.
+
+All 49 original interactions now keep their numbers even when the list changes order. Walks use names for 279 expectations, including two checks for the wrong action. [Adding an interaction](Tools/interaction-ids.md) explains the one-line declaration, the compatibility tests and why a second bell keeps a separate object identity.
+
+All 99 Mac checks passed, including the installed walk. We compared 12,264 numbers in 4,088 observations with the previous build. Every one matched. Four game recordings covering the five stops matched sample for sample over 22.144 seconds. Listening on speakers and testing Windows remain open. A few frames still took more than 50 ms.
+
 ## garden-bindings-01 · Garden Component Lifetimes
 
 1 January 2027 · Water part of a row and come back after a trip inside. The damp patches show where to resume. Start picking and step back before the root lifts. It stays in place. Let it come free and the bunch stays picked.

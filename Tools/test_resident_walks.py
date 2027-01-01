@@ -1,6 +1,7 @@
 """Exercise both validators against plausible states and single-field regressions."""
 import unittest
 
+from interaction_ids import Aim
 from resident_walks import SITES, installed_residents, resident_walk
 from scenarios import Walk
 
@@ -76,7 +77,7 @@ class ResidentWalks(unittest.TestCase):
             ('bread_up', 'loaf_height', 92.), ('bread_down', 'loaf_height', 96.),
             ('early_line', 'potter_starts', 1), ('company', 'potter_familiar', False),
             ('jar_first', 'potter_familiar', True), ('jar_return', 'has_jar', False),
-            ('jar_choice', 'potter_dip', .8), ('still_reading', 'reply', 0),
+            ('jar_choice', 'potter_dip', .8), ('still_reading', 'reply', Aim.NONE),
             ('decline', 'words', ''), ('thanks', 'flowers', False),
             ('after_gift', 'remembered', False), ('old_greeting', 'speaker', ''),
             ('baker_reset', 'baker_starts', 1), ('restart', 'potter_starts', 1)

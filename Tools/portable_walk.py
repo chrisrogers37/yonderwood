@@ -2,6 +2,7 @@
 from math import dist
 from pathlib import Path
 
+from interaction_ids import Aim
 from free_hand_walk import BARN, WELL, FRESH_PAILS, LEAVE, ONE_EACH, TAKE
 from homestead_walks import HOME, carrying
 from probe import check
@@ -82,7 +83,7 @@ def portable_walk():
     fresh = ledger(OTHER, 0, 0, None, 111600)
     home = dict(visitor=FARM, x=408., y=-995.)
     there = dict(visitor=OTHER, x=-13880., y=-299.)
-    clean = dict(doing=0, hint="", hand_age=0., contact=False, bell_age=10., bell_roll=0.)
+    clean = dict(doing=Aim.NONE, hint="", hand_age=0., contact=False, bell_age=10., bell_roll=0.)
 
     command("record").shot("v1", accepted=True, visitor=FARM, **common, **first, **carried)
     command("restore").shot("migrated", accepted=True, **home, **first, **fresh, **common, **carried, **clean)
@@ -100,7 +101,7 @@ def portable_walk():
     command("restore").mark("busy", accepted=False, bucket_busy=True, **there, **common)
     w.wait(.9)
     command("sync").shot("parked", accepted=True, **there, **common, **rested, **first, **fresh, **TAKE)
-    w.look(112, -10).mark("bell", target=30, offer_ready=True).key().wait(.26)
+    w.look(112, -10).mark("bell", target=Aim.Bell, offer_ready=True).key().wait(.26)
     w.shot("other_bell", bell_age=(.3, .55), bell_roll=(-30., -4.), **there, **common, **rested,
            **first, **ledger(OTHER, 1, 0, None, 111600))
     w.wait(3.)

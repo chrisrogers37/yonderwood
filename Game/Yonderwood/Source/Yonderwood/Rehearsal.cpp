@@ -205,7 +205,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetBoolField(TEXT("holding_flowers"),Parts.FindChecked(TEXT("CarryPosy"))->IsVisible());
     State->SetNumberField(TEXT("potter_yaw"),Parts.FindChecked(TEXT("PotterHead"))->GetRelativeRotation().Yaw);
     State->SetNumberField(TEXT("wheel_yaw"),Parts.FindChecked(TEXT("PotterWheel"))->GetRelativeRotation().Yaw);
-    State->SetNumberField(TEXT("reply"),int(Day.Choice));
+    State->SetNumberField(TEXT("reply"),Farm::InteractionId(Day.Choice));
     const bool Talking=Day.SpeechTime>0||Day.Choice!=Farm::Aim::None;
     State->SetStringField(TEXT("speaker"),Talking?Day.Speaker:FString());
     State->SetStringField(TEXT("words"),Talking?Day.Words:FString());
@@ -756,11 +756,11 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("woman_y"),Day.Woman.Y);
     State->SetNumberField(TEXT("acknowledged_s"),Day.Acknowledged);
     State->SetNumberField(TEXT("seated_s"),Day.SeatedAt);
-    State->SetNumberField(TEXT("target"),int(Day.Looking));
+    State->SetNumberField(TEXT("target"),Farm::InteractionId(Day.Looking));
     const auto Offer=Day.Offer();
     State->SetBoolField(TEXT("offer_ready"),Offer.Available);
     State->SetStringField(TEXT("offer_verb"),UTF8_TO_TCHAR(Offer.Verb));
-    State->SetNumberField(TEXT("doing"),int(Day.Doing));
+    State->SetNumberField(TEXT("doing"),Farm::InteractionId(Day.Doing));
     State->SetNumberField(TEXT("assistant"),Prefs.Assist);
     State->SetNumberField(TEXT("menu"),Menu);
     State->SetNumberField(TEXT("stance"),Day.Stance);

@@ -1,6 +1,7 @@
 """Silent visits via ordinary walking input, plus isolated sight and dialogue probes."""
 from math import dist
 
+from interaction_ids import Aim
 from probe import check
 
 # Near camera, view, two sides of the 320 cm edge, departure path and final
@@ -11,7 +12,7 @@ SITES = {
     'baker': ((-13286, 275), (10, -16), (-13428, 275), (-13468, 275),
               ((-13540, 230), (-13560, 820)), .10),
 }
-QUIET = dict(speaker='', words='', reply=0, speech_left=0., notice=False,
+QUIET = dict(speaker='', words='', reply=Aim.NONE, speech_left=0., notice=False,
              potter_familiar=False, invites=0, seatings=0, at_supper=False)
 IDLE = dict(look=0., dip=0., age=-1., tracking=False)
 GLANCE = dict(clear=True, blocked=False, look=(.96, 1.), tracking=True,
@@ -107,24 +108,24 @@ def _jar(w):
     from scenarios import CROCK, IN_BLOOM, ON_LOAN, POTTER, YARD
     far = SITES['potter'][4][-1]
     w.reset().aim(CROCK).key().wait(.5).key().wait(1.)
-    w.at(*YARD).aim(POTTER).wait(.56).mark('jar_first', target=23, **QUIET, **ON_LOAN,
+    w.at(*YARD).aim(POTTER).wait(.56).mark('jar_first', target=Aim.Potter, **QUIET, **ON_LOAN,
                                           **cue('potter', 1, dip=0., **GLANCE))
     w.at(*far).wait(3.2).at(*YARD).aim(POTTER).wait(.56)
-    w.shot('jar_return', target=23, **QUIET, **ON_LOAN, **cue('potter', 2, dip=(.5, 1.), **GLANCE))
+    w.shot('jar_return', target=Aim.Potter, **QUIET, **ON_LOAN, **cue('potter', 2, dip=(.5, 1.), **GLANCE))
     conversation = dict(speaker='Potter', potter_familiar=False,
                         **cue('potter', 2, age=-1., dip=0., look=1., tracking=True))
-    choice = dict(words="My jar! I'd know those gold diamonds anywhere.", reply=23, **ON_LOAN)
+    choice = dict(words="My jar! I'd know those gold diamonds anywhere.", reply=Aim.Potter, **ON_LOAN)
     w.key().wait(.45).shot('jar_choice', speech_left=(3., 4.6), **choice, **conversation)
     w.wait(4.8).mark('still_reading', speech_left=0., **choice, **conversation)
-    w.key('B').wait(.45).mark('decline', reply=0, **ON_LOAN, **conversation,
+    w.key('B').wait(.45).mark('decline', reply=Aim.NONE, **ON_LOAN, **conversation,
                              words='Stay and watch if you like. I enjoy the company.')
     w.key().wait(.55).mark('ask_again', **choice, **conversation)
-    w.key().wait(1.1).shot('thanks', reply=0, remembered=False, **IN_BLOOM, **conversation,
+    w.key().wait(1.1).shot('thanks', reply=Aim.NONE, remembered=False, **IN_BLOOM, **conversation,
                            words='Thank you! These flowers are for Etta. Come back for a chat.')
     w.wait(4.3).mark('after_thanks', remembered=False, **IN_BLOOM, **QUIET, **cue('potter', 2, **IDLE))
     w.at(*far).wait(1.).at(*YARD).aim(POTTER).wait(.56)
     w.shot('after_gift', remembered=True, **IN_BLOOM, **QUIET, **cue('potter', 3, dip=(.5, 1.), **GLANCE))
-    w.key().wait(.5).mark('old_greeting', remembered=True, reply=0, speaker='Potter', **IN_BLOOM,
+    w.key().wait(.5).mark('old_greeting', remembered=True, reply=Aim.NONE, speaker='Potter', **IN_BLOOM,
                           words='Cade! No jar this time. You came to see me!')
 
 
@@ -178,12 +179,12 @@ def resident_walk():
     # Speak before the silent cue can start. A live line takes precedence,
     # and only the existing conversation may make the next greeting familiar.
     w.reset().at(*YARD).do('aim', *POTTER).key().wait(.5)
-    w.mark('early_line', reply=0, speaker='Potter', potter_familiar=False, **JAR_START,
+    w.mark('early_line', reply=Aim.NONE, speaker='Potter', potter_familiar=False, **JAR_START,
            words='Come closer. See how the clay spins on the wheel?',
            **cue('potter', 0, look=1., dip=0., age=-1., tracking=True))
     w.wait(4.9).mark('early_end', **QUIET, **JAR_START, **cue('potter', 0, **IDLE))
     w.at(-14350, -1790).wait(1.).at(*YARD).aim(POTTER).key().wait(.45)
-    w.mark('company', speaker='Potter', reply=0, potter_familiar=True, **JAR_START,
+    w.mark('company', speaker='Potter', reply=Aim.NONE, potter_familiar=True, **JAR_START,
            words="Back again, Cade? I'm glad of the company.")
     _sight(w, 'baker', [(-13280, 545), (-13280, 55)], [True, True])
     for side, y in (('north', 455), ('south', 145)):

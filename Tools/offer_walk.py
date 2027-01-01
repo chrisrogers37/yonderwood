@@ -1,4 +1,5 @@
 """Exercise the four object prompts through real controller input at fixed 30 fps."""
+from interaction_ids import Aim
 
 
 def offer_walk():
@@ -7,24 +8,24 @@ def offer_walk():
     w = Walk()
     mouse = 'LeftMouseButton'
     unavailable = dict(offer_ready=False, offer_verb='')
-    sit = dict(target=28, offer_ready=True, offer_verb='Sit a while', on_bench=False)
-    brush = dict(target=27, offer_ready=True, offer_verb='Brush the lavender')
-    spin = dict(target=29, offer_ready=True, offer_verb='Spin the little bird')
-    ring = dict(target=30, offer_ready=True, offer_verb='Ring the yard bell')
+    sit = dict(target=Aim.Bench, offer_ready=True, offer_verb='Sit a while', on_bench=False)
+    brush = dict(target=Aim.Lavender, offer_ready=True, offer_verb='Brush the lavender')
+    spin = dict(target=Aim.Spinner, offer_ready=True, offer_verb='Spin the little bird')
+    ring = dict(target=Aim.Bell, offer_ready=True, offer_verb='Ring the yard bell')
     visible = dict(hud=True, prompts=True, use_key='E', hint='', menu=-1)
-    line = dict(reply=0, speaker='Etta', words='Leave it on the step for now.', active_rate=1)
+    line = dict(reply=Aim.NONE, speaker='Etta', words='Leave it on the step for now.', active_rate=1)
 
     def click(x=.5):
         return w.do('pointer', x, .5).key(mouse)
 
     def decline(name):
-        w.aim(CROCK).key().wait(.4).mark(name + '_choice', reply=22, active_rate=1,
+        w.aim(CROCK).key().wait(.4).mark(name + '_choice', reply=Aim.Crock, active_rate=1,
                                         **unavailable, **JAR_START)
         w.key('B').mark(name + '_line', **line, **JAR_START)
 
     # Isolate the declined jar line. The fixture jump keeps the same speech
     # timer running through each test, including the no-input control.
-    crouching = dict(target=28, stance=(106, 107), on_bench=False, **line, **unavailable)
+    crouching = dict(target=Aim.Bench, stance=(106, 107), on_bench=False, **line, **unavailable)
     for mode in ('idle', 'use', 'pointer'):
         if mode != 'idle':
             w.reset()
@@ -38,11 +39,11 @@ def offer_walk():
         else:
             w.wait(.055).wait(.055)
         w.wait(.1).mark(mode + '_after', snap=mode == 'pointer', hud=True, **crouching)
-        w.look(25, 0).mark(mode + '_away', target=0, on_bench=False, **line, **unavailable)
+        w.look(25, 0).mark(mode + '_away', target=Aim.NONE, on_bench=False, **line, **unavailable)
         w.up('C').wait(.6)
 
     # An available action still takes priority over the tail of the line.
-    seated = dict(target=0, on_bench=True, bench_blend=1., words='', active_rate=12, **unavailable)
+    seated = dict(target=Aim.NONE, on_bench=True, bench_blend=1., words='', active_rate=12, **unavailable)
     w.aim(SEAT).shot('bench_offer', **visible, **sit, **line)
     w.key().wait(1).shot('bench_seated', hud=True, **seated)
     w.key().mark('rising', on_bench=False, bench_blend=(.4, .9), **unavailable)
@@ -54,16 +55,16 @@ def offer_walk():
     w.key('A', .4).aim(SEAT).key().mark('wrong_side', x=(-1008, -1004), on_bench=False,
                                         **unavailable)
     w.go(-875, -3240).aim(SEAT).down('D').wait(.04).key()
-    w.mark('walking', target=28, on_bench=False, **unavailable)
+    w.mark('walking', target=Aim.Bench, on_bench=False, **unavailable)
     w.up('D').wait(.2).aim(SEAT).mark('stopped', **sit)
     hint = 'She leaves my lunch by the window beside her chair.'
     w.down('C').wait(.5).aim(SEAT).key('B').key()
-    w.mark('hint_use', hint=hint, target=28, on_bench=False, **unavailable)
-    click().mark('hint_click', hint=hint, target=28, on_bench=False, **unavailable).up('C')
+    w.mark('hint_use', hint=hint, target=Aim.Bench, on_bench=False, **unavailable)
+    click().mark('hint_click', hint=hint, target=Aim.Bench, on_bench=False, **unavailable).up('C')
 
     # The short reach ends before the lavender can be brushed again.
     w.reset().at(119, -3186).aim(HERBS).shot('lavender_offer', brush_age=10., **visible, **brush)
-    brushing = dict(target=27, **unavailable)
+    brushing = dict(target=Aim.Lavender, **unavailable)
     w.key().wait(.37).shot('lavender_brushed', hud=True, brush_age=(.4, .65),
                            petal_visible=True, **brushing)
     click().mark('brush_reach', brush_age=(.55, .85), **brushing)
@@ -79,14 +80,14 @@ def offer_walk():
 
     # Start a fresh reach and face a different, otherwise ready object.
     w.wait(2.2).key().at(-680, -2800).look(104, -9)
-    click().mark('busy_hand', target=29, brush_age=(.4, .8), spin_age=10., **unavailable)
+    click().mark('busy_hand', target=Aim.Spinner, brush_age=(.4, .8), spin_age=10., **unavailable)
     w.wait(.65).option(6).close().wait(.3)
     w.shot('bird_offer', assistant=2, highlight=True, spin_age=10., **visible, **spin)
     w.do('pointer', .5, .5).down(mouse).wait(.16).do('axis', 'MouseX', 100).wait(.2)
     w.mark('dragging', drag=True, spin_age=10.).up(mouse).wait(.2).look(104, -9)
     w.mark('released', drag=False, spin_age=10., **spin)
     click(.95).mark('missed_bird', spin_age=10., **spin)
-    spinning = dict(target=29, **unavailable)
+    spinning = dict(target=Aim.Spinner, **unavailable)
     w.key().wait(.27).shot('bird_spinning', hud=True, spin_age=(.31, .61),
                            wing_roll=(2., 65.), **spinning)
     click().mark('bird_reach', spin_age=(.5, .85), **spinning)
@@ -95,7 +96,7 @@ def offer_walk():
     click().wait(.72).mark('bird_clicked', spin_age=(.7, 1.), **spinning)
 
     w.at(408, -995).look(2, -5).wait(.3).shot('bell_offer', bell_age=10., **visible, **ring)
-    ringing = dict(target=30, **unavailable)
+    ringing = dict(target=Aim.Bell, **unavailable)
     w.key().wait(.23).shot('bell_ringing', hud=True, bell_age=(.3, .53),
                           bell_roll=(-30., -4.), object_audio=(2.15, 2.6), **ringing)
     click().wait(1.85).key().mark('bell_cooling', bell_age=(2.4, 2.77), **ringing)

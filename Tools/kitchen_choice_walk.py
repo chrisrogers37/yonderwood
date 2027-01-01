@@ -1,4 +1,5 @@
 """Isolated kitchen edge cases using real interaction inputs at fixture starts."""
+from interaction_ids import Aim
 
 
 def kitchen_choices():
@@ -78,7 +79,7 @@ def kitchen_choices():
     w.key().wait(.6)
     morning(w).mark('mix_first_dawn', window_mark=2, **mixed, **ON_BOARD)
     morning(w).at(-295, -3160).aim(SEEDS)
-    w.shot('mix_missed', window_mark=2, target=20, **mixed, **ON_BOARD, **NEW_LUNCH)
+    w.shot('mix_missed', window_mark=2, target=Aim.Seeds, **mixed, **ON_BOARD, **NEW_LUNCH)
     w.key().wait(1.15).key().key('Q').key('Enter').wait(.6)
     w.shot('mix_kept', held_mark=2, seed_preview=True, **mixed, **IN_PACK)
     morning(w).mark('mix_once', window_mark=0, **mixed, **IN_PACK)

@@ -1,6 +1,8 @@
 """Stroke, stay, roam and rejoin through player input from the doorstep."""
 from math import dist
 
+from interaction_ids import Aim
+
 
 # First grazing patch, 115 cm east of the original stop.
 PATCH = (-3164, -4388, -255)
@@ -50,7 +52,7 @@ def pasture_stay():
                               f'{name}: sheep moved during stay on {axis}')
 
     w = _meet(PastureWalk().wait(.6))
-    w.shot('fl_contact', sheep='following', target=8, pats=0, hud=True)
+    w.shot('fl_contact', sheep='following', target=Aim.Pat, pats=0, hud=True)
     # Shots each advance a frame at 30 Hz. Keep one continuous, unobstructed take.
     pet = dict(sheep='following', pats=1, hud=False)
     w.key('H').key().wait(.18).shot('fl_reach', stroke_age=(.14, .33), right_grip='stroke', **pet)
@@ -65,7 +67,7 @@ def pasture_stay():
     # Hold across two thresholds, then release without a second toggle or stroke.
     stay = dict(sheep='staying', pats=1)
     w.wait(1).mark('fl_held', **stay).up('E').wait(.4)
-    w.shot('fl_stay', target=8, sheep_hold=0, **stay)
+    w.shot('fl_stay', target=Aim.Pat, sheep_hold=0, **stay)
     w.go(-3490, -4140).down('C').wait(.5).aim((-3279, -4388, -268)).key('H')
     w.wait(1.2).shot('fl_grass', hud=False, gait=(0, .01), **stay)
     w.wait(2.4).shot('fl_browse', hud=False, gait=(0, .01), **stay)
@@ -75,19 +77,19 @@ def pasture_stay():
     w.enter().look(-115, -14).shot('fl_cottage', inside=True, crossings=1, **stay)
     morning(w).mark('fl_morning', inside=True, clock=(31, 31.1), sheep='roaming', pats=1)
     path(w.leave(), TO_STRAY[:-1]).wait(.8).aim(PATCH)
-    w.shot('fl_return', target=8, crossings=2, sheep='roaming', pats=1)
+    w.shot('fl_return', target=Aim.Pat, crossings=2, sheep='roaming', pats=1)
     w.key().wait(.74).shot('fl_roam_pet', sheep='roaming', pats=2, hud=True, **CONTACT)
-    w.wait(1.6).mark('fl_still_free', sheep='roaming', pats=2, right_grip='empty', target=8)
+    w.wait(1.6).mark('fl_still_free', sheep='roaming', pats=2, right_grip='empty', target=Aim.Pat)
     w.key('E', .8).wait(.35).shot('fl_follow', sheep='following', pats=2, sheep_hold=0)
     path(w, TO_STRAY[::-1]).wait(1).mark('fl_together', sheep='following')
-    path(w, TO_GATE).wait(3).aim(EWE).shot('fl_gate', sheep='settled', target=8, **NEW_PEN)
+    path(w, TO_GATE).wait(3).aim(EWE).shot('fl_gate', sheep='settled', target=Aim.Pat, **NEW_PEN)
     w.go(-345, -320).aim(RACK).key().wait(1).aim(EWE).key().wait(1.2)
     w.mark('fl_hay', fed=True, warm=False, supply='none', pats=2)
-    blanket_shelf(w).mark('fl_shelf', target=16, folded=True).key().wait(1)
-    back_to_ewe(w).mark('fl_blanket', target=8, supply='blanket', carry_wool=True).key().wait(3)
+    blanket_shelf(w).mark('fl_shelf', target=Aim.Blanket, folded=True).key().wait(1)
+    back_to_ewe(w).mark('fl_blanket', target=Aim.Pat, supply='blanket', carry_wool=True).key().wait(3)
     w.shot('fl_care', sheep='settled', warm=True, fed=True, covered=True, pats=2)
     morning(w.go(-780, -215)).go(-435, -215).aim(EWE).wait(.24)
-    return w.shot('fl_visit', sheep='settled', familiar=True, welcomed=True, target=8)
+    return w.shot('fl_visit', sheep='settled', familiar=True, welcomed=True, target=Aim.Pat)
 
 
 def pasture_controls():
@@ -123,7 +125,7 @@ def pasture_controls():
     w.mark('fl_focus', menu=0, **unchanged).key('Escape').wait(.15)
     w.do('pointer', .5, .5).down(mouse).wait(.16).do('axis', 'MouseX', 100).wait(.7)
     w.mark('fl_drag', drag=True, **unchanged).up(mouse).wait(.2).look(-64, -39)
-    w.mark('fl_released', drag=False, target=8, **unchanged)
+    w.mark('fl_released', drag=False, target=Aim.Pat, **unchanged)
     w.do('pointer', .5, .5).key(mouse).wait(.68)
     w.shot('fl_click_pet', sheep='following', pats=1, **CONTACT)
     w.look(55).wait(.25).mark('fl_break', right_grip='empty', wool_pressed=False, sheep='following', pats=1, sheep_hold=0)
@@ -133,7 +135,7 @@ def pasture_controls():
     w.shot('fl_mouse_hold', sheep='following', sheep_hold=(.2, .8), pats=1)
     w.wait(.6).up(mouse).wait(.3).mark('fl_mouse_stay', sheep='staying', pats=1, sheep_hold=0)
     w.option(21, 'Enter').key('F').close().key('E', .8)
-    w.shot('fl_remap', use_key='F', sheep='staying', pats=1, target=8)
+    w.shot('fl_remap', use_key='F', sheep='staying', pats=1, target=Aim.Pat)
     w.key('H').key('F').wait(.72).shot('fl_stay_pet', sheep='staying', pats=2, hud=False, **CONTACT)
     w.key('Tab').mark('fl_pause_pet', menu=0, pats=2, **CONTACT)
     w.wait(.87).mark('fl_pause_wait', menu=0, pats=2, **CONTACT).key('Tab')
@@ -149,7 +151,7 @@ def pasture_controls():
     for name, delay in (('fl_first_step', 1.35), ('fl_stride', .7), ('fl_next_step', .7)):
         w.wait(delay).shot(name, sheep='roaming', pats=2, hud=False)
     w.up('C').key('H').go(-3458, -5010).aim(PATCH).wait(1).shot('fl_roam_out', sheep='roaming', pats=2)
-    w.go(-3100, -4290).aim(PATCH).shot('fl_roam_back', sheep='roaming', pats=2, target=8)
+    w.go(-3100, -4290).aim(PATCH).shot('fl_roam_back', sheep='roaming', pats=2, target=Aim.Pat)
     w.key('F', .8).wait(.35).mark('fl_recall', sheep='following', pats=2, sheep_hold=0)
     w.key('F', .8).mark('fl_before_reset', sheep='staying', pats=2)
     # Turn before the palm lands. Her ears and chin should ease back, never snap up.
@@ -160,7 +162,7 @@ def pasture_controls():
 
 def installed_pasture(w):
     """Run a fresh encounter and leave the next outing at the doorstep."""
-    _meet(w.reset()).mark('fl_start', sheep='following', target=8, pats=0)
+    _meet(w.reset()).mark('fl_start', sheep='following', target=Aim.Pat, pats=0)
     w.key('E', .8).wait(.35).shot('fl_wait', sheep='staying', pats=0, sheep_hold=0)
     w.key('H').key().wait(.79).shot('fl_installed_pet', sheep='staying', pats=1, hud=False, **CONTACT)
     w.wait(1.5).key('H').mark('fl_finished', sheep='staying', pats=1, right_grip='empty')
