@@ -55,6 +55,7 @@ void AWalker::SetUp()
     Flow=UMaterialInstanceDynamic::Create(Leaves,this);
     FlowerBanks={{1778,2984},{-3220,-5030},Map.Berry+Point(142,130),{-1146,-1830}};
     Landscape();
+    MakeRain();
     StockFarm();
     Cottage();
     Doorway();
@@ -136,7 +137,7 @@ void AWalker::ResetEvening()
     StreetLife(0);
     Day.Animal=Map.Stray; Day.Woman=Map.Mending;
     Day.SongIn=FMath::Min(22.,Prefs.Interval*60.);
-    Heading=180; Tilt=-9; Walked=0; LastLight=-100; Menu=-1; Sketch=false; BindingKey=false;
+    Heading=180; Tilt=-9; Walked=0; InvalidateWeather(); Menu=-1; Sketch=false; BindingKey=false;
     Eye->SetRelativeLocation(FVector(0,0,Day.Stance));
     UpdateDoor(0);
     Weather();

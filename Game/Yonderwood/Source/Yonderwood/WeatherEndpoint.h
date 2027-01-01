@@ -55,6 +55,7 @@ public:
 
     // A rejected change leaves both the last good binding and its sample intact.
     const Sample& Read() const { return Value; }
+    const Climate::Region& Area() const { return *Region; }
 
 private:
     const Climate::Catalog* Source = nullptr;

@@ -9,6 +9,7 @@
 #include "HandleGrip.h"
 #include "UnrealClient.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Camera/CameraComponent.h"
 #include "ProceduralMeshComponent.h"
 #include "Engine/World.h"
@@ -814,6 +815,22 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     // the motion and pause checks.
     State->SetNumberField(TEXT("sun_power"),Sun->Intensity);
     State->SetNumberField(TEXT("sky_sample"),SkySample);
+    if(!TestDir.IsEmpty()){
+        State->SetNumberField(TEXT("valley_exposure"),RainExposure());
+        State->SetNumberField(TEXT("rain_near"),RainNear);
+        State->SetNumberField(TEXT("rain_far"),RainFar);
+        State->SetNumberField(TEXT("rain_clipped"),RainClipped);
+        State->SetNumberField(TEXT("rain_meshes"),RainMesh?1:0);
+        State->SetBoolField(TEXT("rain_visible"),RainMesh && RainMesh->IsVisible());
+        State->SetNumberField(TEXT("rain_motion"),RainMotion);
+        State->SetNumberField(TEXT("rain_eye_error"),FVector::Dist(RainEye,Eye->GetComponentLocation()));
+        State->SetNumberField(TEXT("sky_period"),SkyCache.RenderedPeriod());
+        State->SetStringField(TEXT("sky_region"),UTF8_TO_TCHAR(SkyCache.RenderedRegion().c_str()));
+        State->SetNumberField(TEXT("sky_refreshes"),SkyRefreshes);
+        State->SetNumberField(TEXT("sky_veil"),SkyVeil);
+        State->SetNumberField(TEXT("weather_ms"),LastSkyMs+LastRainMs);
+        State->SetNumberField(TEXT("fog_density"),Fog->FogDensity);
+    }
     State->SetNumberField(TEXT("lake_ripple"),Parts.FindChecked(TEXT("LakeCatspawA"))->GetRelativeLocation().X);
     State->SetNumberField(TEXT("stream_foam"),StreamLines->GetRelativeLocation().Y);
     State->SetNumberField(TEXT("oran_current"),Parts.FindChecked(TEXT("OranRunA"))->GetRelativeLocation().X);

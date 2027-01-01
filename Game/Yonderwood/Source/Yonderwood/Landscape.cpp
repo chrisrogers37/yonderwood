@@ -1,5 +1,7 @@
 #include "Evening.h"
 #include "ValleyAir.h"
+#include "ClimateFile.h"
+#include "ValleyMist.h"
 #include "StockLane.h"
 #include "Clay.h"
 #include "RiverBanks.h"
@@ -103,7 +105,19 @@ static void Clouds(const Clay& Dome,TArray<Color>& Field,double Seconds)
 }
 }
 
-void AWalker::Horizon(float Light)
+Climate::Environment AWalker::WeatherChannels() const
+{
+    return ValleyWeather::Channels(Forecast());
+}
+
+void AWalker::InvalidateWeather()
+{
+    SkyCache.Invalidate();
+    SkySample=-100;
+    RainMotion=-1;
+}
+
+void AWalker::Horizon(float Light,const ValleySkyLight::Lighting& Illumination)
 {
     static Clay Dome=ValleySky::MakeDome();
     const double T=Day.Time;
@@ -125,6 +139,7 @@ void AWalker::Horizon(float Light)
     const Color Moonlit=Dye(0x465777);
     const Color Peach=Dye(0xffac70);
     const Color Tops=FMath::Lerp(Moonlit,LitCloud,Light);
+    const Color BankTint=FMath::Lerp(Moonlit,Dye(0x8698af),Light);
     SkyBlend.SetNumUninitialized(Dome.Points.Num());
     for(int I=0;I<SkyBlend.Num();++I)
     {
@@ -132,27 +147,28 @@ void AWalker::Horizon(float Light)
         const double Z=Dir.Z,Alignment=Dir|ToSun;
         const float Warmth=Twilight*(1.-Ease(.02,.52,Z))*(.19+.68*Ease(-.4,1.,Alignment));
         const Color Tint=FMath::Lerp(HorizonTint,Zenith,float(Ease(-.07,.49,Z)));
-        Color SkyTint=FMath::Lerp(Tint,Peach,Warmth);
+        Color SkyTint=FMath::Lerp(Tint,Peach,Warmth*Illumination.Sunlight);
         if(Z>.018)
         {
             const Color Field=FMath::Lerp(SkyFrom[I],SkyTo[I],float(T-Key));
             const float Rise=Ease(.025,.17,Z);
-            const float Bank=Ease(-.035,.145,Field.R)*Rise;
+            const float Bank=Ease(-.035,.145,Field.R+Illumination.Depth)*Rise;
             const float Rim=Ease(.5,1.,Alignment)*(1.-Ease(.055,.23,Field.R));
             const float Bright=FMath::Min(1.,.16+.49*Field.B+.23*Ease(.06,.28,Field.R)+.52*Rim);
             const Color Vapor=FMath::Lerp(Moonlit,FMath::Lerp(CloudBase,LitCloud,Bright),Light);
             SkyTint=FMath::Lerp(SkyTint,Tops,Field.G*Rise*(.06f+.18f*Light));
             SkyTint=FMath::Lerp(SkyTint,Vapor,Bank*(.18f+.77f*Light));
-            const float Halo=Light*(.16*Ease(.92,1.,Alignment)+.5*Ease(.994,1.,Alignment));
+            const float Halo=Illumination.Sunlight*Light*(.16*Ease(.92,1.,Alignment)+.5*Ease(.994,1.,Alignment));
             SkyTint=FMath::Lerp(SkyTint,LitCloud,Halo*(1.f-.7f*Bank));
         }
-        SkyBlend[I]=SkyTint;
+        SkyBlend[I]=FMath::Lerp(SkyTint,BankTint,Illumination.Veil);
     }
     if(!Sky)Sky=Dome.Mount(Land->GetOwner(),Glow,Land,false);
     Sky->UpdateMeshSection_LinearColor(0,Dome.Points,Dome.Normals,{},SkyBlend,{},false);
 }
 void AWalker::Weather()
 {
+    const double SkyStart=TestDir.IsEmpty()?0.:FPlatformTime::Seconds();
     double H=Prefs.Preview<0?FMath::Fmod(Day.Hour,24.):Prefs.Preview;
     float Light=Ease(4.4,7.5,H)*(1-Ease(17.,20.3,H));
     Pool->SetScalarParameterValue(TEXT("Daylight"),Light);
@@ -164,14 +180,21 @@ void AWalker::Weather()
     const Color Ray=FMath::Lerp(Dye(0xff9047),Dye(0xfff4df),Warm);
     // Let passing shade take the direct light, leaving the ambient bounce
     // on faces and the firelit interior alone. Ease off towards sunset.
-    const float Shade=Air.Cover*Light*(.13f+.25f*Warm);
-    Sun->SetIntensity(.48+Light*(3.55+Warm*2.25)*(1.05-Shade));
-    if(FMath::Abs(LastLight-H)>.003)
+    const auto& Catalog=Climate::PackagedCatalog();
+    const auto& Region=OutingWeather.Area();
+    ValleyConditions=WeatherChannels();
+    const auto Channels=ValleyWeather::Sky(ValleyConditions);
+    const auto Illumination=ValleySkyLight::Illuminate(Channels,Light,Warm,Air.Cover);
+    const auto Redraw=SkyCache.Update({Region.Id,Region.ProfileId,Catalog.Revision,Forecast().Period},
+        Farm::Weather::WorldSeconds(ForecastHour()),Day.Time,H,Channels);
+    SkyLight=Light;
+    Sun->SetIntensity(Illumination.Intensity);
+    if(Redraw.Light)
     {
-        LastLight=H;
         ForestLight(Light);
         Stars->SetVisibility(Light<.29);
-        Sun->SetLightColor(FMath::Lerp(Dye(0x90b8ff),Ray,Light));
+        const Color Filtered=FMath::Lerp(Ray,Dye(0xd5e2ef),Illumination.Veil);
+        Sun->SetLightColor(FMath::Lerp(Dye(0x90b8ff),Filtered,Light));
         // Bring in the moon gradually after sunset, without snapping the shadows.
         const double Solar=FMath::Max(7.,61*FMath::Sin((H-5.5)*UE_PI/14.));
         const double Elevation=FMath::Lerp(32.,Solar,Ease(.02,.24,Light));
@@ -183,16 +206,20 @@ void AWalker::Weather()
         Wind->SetScalarParameterValue(TEXT("Bounce"),Bounce*.94f+.045f*Twilight);
         Flow->SetScalarParameterValue(TEXT("Bounce"),Bounce*1.4);
     }
-    if(!Sky||Day.Time<SkyUpdate||Day.Time-SkyUpdate>=.15||FMath::Abs(H-SkyHour)>=.005)
+    if(!Sky||Redraw.Sky)
     {
-        SkyUpdate=Day.Time;
-        SkyHour=H;
-        Horizon(Light);
+        SkyVeil=Illumination.Veil;
+        ++SkyRefreshes;
+        Horizon(Light,Illumination);
         const Color Mist=FMath::Lerp(Dye(0x273754),Dye(0xb1c8d5),Light);
         Fog->SetFogInscatteringColor(FMath::Lerp(Mist,Dye(0xe7b89a),.26f*Twilight));
-        Fog->SetFogDensity(.025f+.012f*Twilight+.005f*(1.f-Light)+.009f*Shade);
-        Fog->SetDirectionalInscatteringColor(Ray*(Light*(.075f+.19f*Twilight)*(1.f-Shade)));
+        const auto Haze=ValleyMist::Blend(Channels.Cloud,Channels.Precipitation,
+            Channels.Mist,Light,Illumination.Shade);
+        Fog->SetFogDensity(Haze.Density);
+        Fog->SetStartDistance(Haze.StartCm);
+        Fog->SetDirectionalInscatteringColor(Ray*Haze.Directional);
     }
+    if(!TestDir.IsEmpty())LastSkyMs=1000.*(FPlatformTime::Seconds()-SkyStart);
     // A fixed sky preview still needs to follow a moving observer.
     if(Sky)Sky->SetRelativeLocation({Position.X,Position.Y,0});
     double T=Day.Time;

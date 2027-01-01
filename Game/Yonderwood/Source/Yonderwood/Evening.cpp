@@ -139,6 +139,7 @@ void AWalker::BeginPlay()
     SetActorLocation(Position);
     Eye->SetRelativeLocation(FVector(0,0,Day.Stance));
     Eye->SetWorldRotation(FRotator(Tilt,Heading,0));
+    ShowRain();
     if(TestDir.IsEmpty())RecordSession();
 }
 void AWalker::Tick(float Delta)
@@ -199,6 +200,12 @@ void AWalker::Tick(float Delta)
         // The test-only overhead view leaves the pawn and all input on foot.
         if(SurveyEye.Z>0.)
             Eye->SetWorldLocationAndRotation(SurveyEye,FRotator(-90.,-90.,0.));
+    }
+    // The camera now includes head bob, seated poses, leaning and survey.
+    const double RainStart=TestDir.IsEmpty()?0.:FPlatformTime::Seconds();
+    ShowRain();
+    if(!TestDir.IsEmpty()){
+        LastRainMs=1000.*(FPlatformTime::Seconds()-RainStart);
         LastPlayMs=1000.*(DrawStart-PlayStart);
         LastPresentMs=1000.*(FPlatformTime::Seconds()-DrawStart);
     }

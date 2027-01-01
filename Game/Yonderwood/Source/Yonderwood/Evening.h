@@ -23,6 +23,7 @@
 #include "LivingCanopy.h"
 #include <string_view>
 #include "WeatherEndpoint.h"
+#include "ValleyWeather.h"
 #include "Evening.generated.h"
 
 class FJsonObject;
@@ -208,7 +209,22 @@ public:
     int DisplayedWet[Farm::Garden::Rows]{};
     bool GardenReady=false;
     void WaitUntil(int Hour);
-    void Horizon(float Light);
+    void Horizon(float Light,const Farm::ValleySkyLight::Lighting& Illumination);
+    Farm::Climate::Environment WeatherChannels() const;
+    void InvalidateWeather();
+    double RainExposure() const;
+    void MakeRain();
+    void ShowRain();
+    UPROPERTY() TObjectPtr<class UProceduralMeshComponent> RainMesh;
+    UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> RainTint;
+    TArray<FVector> RainPoints;
+    TArray<FVector2D> RainUV;
+    FVector RainEye=FVector::ZeroVector;
+    double RainMotion=-1,RainAmount=0,LastSkyMs=0,LastRainMs=0;
+    int32 RainNear=0,RainFar=0,RainClipped=0,SkyRefreshes=0;
+    float RainLight=0,SkyLight=0,SkyVeil=0;
+    Farm::Climate::Environment ValleyConditions{};
+    Farm::ValleySkyLight::Cache SkyCache;
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> Sky;
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> Stars;
     UPROPERTY() TObjectPtr<class UProceduralMeshComponent> StreamLines;
@@ -232,7 +248,7 @@ public:
     void ShowWaterMist();
     void ShowValleyBreeze();
     TArray<FLinearColor> SkyFrom,SkyTo,SkyBlend;
-    double SkySample=-100,SkyUpdate=-100,SkyHour=-100;
+    double SkySample=-100;
     void UpdateAudio(float Dt);
     void SetupAudio();
     void PreparePlaceAudio();
@@ -364,7 +380,7 @@ public:
     Farm::Controls Prefs,Defaults;
     Farm::Valley Map;
     Farm::Life Day;
-    float StartHour=0,LastLight=-100,LastLog=0,Angle=0;
+    float StartHour=0,LastLog=0,Angle=0;
     int Menu=-1;
     bool Sketch=false,BindingKey=false;
     TArray<FString> OptionsList() const;
