@@ -185,44 +185,23 @@ void Trunk(Clay& Bark,V Base,V Fork,double H)
 }
 
 // A low fork over the water with sprays of long, drooping willow leaves.
-void Willow(Clay& Bark,Clay& Crown,FRandomStream& G,Point P,double H,double Lean)
+void Willow(LivingCanopy& Layer,Clay& Bark,Clay& Crown,FRandomStream& G,
+            const char* Name,Point P,double H,double Lean)
 {
     V Base=Valley::At(P),Up(0,0,H),Bend(.093*H*FMath::Sin(P.X*.053),Lean*H,0);
-    V Fork=Base+.23*Up+.48*Bend;
+    const auto Shape=Canopy::Form(Canopy::Species::Willow,H);
+    const V Offset=V(0,0,Shape.ForkHeight)+.48*Bend;
+    const V Fork=Base+Offset;
     Color Wood=Dye(0x574734);
-    uint32 Sunlit=H>650?0x798d45:H>500?0x6d8438:0x809752;
     Trunk(Bark,Base,Fork,H);
     for(int I=0;I<7;++I){
-        V Out=FRotator(0,I*137.5,0).Vector(),Side(-Out.Y,Out.X,0);
+        V Out=FRotator(0,I*137.5,0).Vector();
         V Foot=Valley::At(P+XY(Out)*(.19*H),-8);
         Bark.Rod(Base+.09*Up+.14*Bend,Foot,.042*H,.008*H,Lumber(Wood,Out));
-        double Spread=G.FRandRange(.17,.38);
-        V Joint=Fork+Up*G.FRandRange(.19,.37)+Out*(Spread*.44*H)+Bend*.42;
-        V Tip=Joint+Up*G.FRandRange(.13,.30)+Out*(Spread*.55*H);
-        Bark.Rod(Fork,Joint,.033*H,.021*H,Wood);
-        Bark.Rod(Joint,Tip,.022*H,.009*H,Wood);
-        for(int J=0;J<8;++J){
-            V Ray=FRotator(0,J*137.5+I*29,0).Vector();
-            V Bud=Tip+Ray*(H*G.FRandRange(.06,.22))+Up*G.FRandRange(-.05,.15);
-            Bark.Rod(Tip,Bud,.011*H,.004*H,Wood,5);
-            for(int K=0;K<5;++K){
-                V Fan=Ray*G.FRandRange(.03,.135)+Side*G.FRandRange(-.1,.1);
-                V Start=Bud;
-                double Length=G.FRandRange(.13,.42);
-                Color Tint=Dye(I%3?Sunlit:0x496636,G.FRandRange(.72,1.22));
-                for(int L=1;L<=6;++L){
-                    double T=L/6.;
-                    V End=Bud+Fan*(H*(2*T-T*T))+Up*(.16*T-(Length+.16)*T*T);
-                    V Across=FRotator(0,L*63+K*49,0).Vector()*H*(.043-.022*T);
-                    V Mid=(Start+End)*.5;
-                    Color Leaf=Surface(Tint*float(.78+.36*T),float(T*.84));
-                    Crown.Quad(Start,Mid-Across,End-Up*.034,Mid+Across*.53,Leaf);
-                    Crown.Tri(Start,Mid+Across,End+Across*.92-Up*.045,Leaf);
-                    Start=End;
-                }
-            }
-        }
     }
+    Canopy::AdvanceWillow(G);
+    Layer.Plant(Bark,Crown,Canopy::At(Shape,{{Base.X,Base.Y,Base.Z},0},
+        {Offset.X,Offset.Y,Offset.Z},"glenoran.oran",Name));
 }
 
 void Sedge(Clay& Leaves,FRandomStream& G,Point P,double Height)
@@ -343,16 +322,16 @@ void AWalker::Riverside()
     Slab(-13784,-114,145,87); Slab(-13615,-46,73,52); Slab(-13510,-73,52,33);
     Slab(-12654,-103,163,109);
 
-    auto Tree=[&](double X,double Inland,double Height){
+    auto Tree=[&](const char* Name,double X,double Inland,double Height){
         Point P(X,Inland<0?FarBank(X)-Inland:Bank(X)-Inland);
         Trees.Add(WillowSite{X,Inland,Height});
-        Willow(Bark,Crown,G,P,Height,Inland<0?-.14:.12);
+        Willow(CanopyDetail,Bark,Crown,G,Name,P,Height,Inland<0?-.14:.12);
         Map.Block(P,.13*Height,.16*Height);
     };
-    Tree(-15820,106,730); Tree(-15960,-121,860); Tree(-15300,-272,550);
-    Tree(-14545,257,620); Tree(-14335,-167,690); Tree(-14117,-303,420);
-    Tree(-13271,-142,535); Tree(-13041,-214,805); Tree(-13234,217,566);
-    Tree(-11975,139,718); Tree(-11725,-114,647); Tree(-12064,-258,490);
+    Tree("bend-1",-15820,106,730); Tree("bend-2",-15960,-121,860); Tree("bend-3",-15300,-272,550);
+    Tree("shelf-west",-14545,257,620); Tree("shelf-2",-14335,-167,690); Tree("shelf-3",-14117,-303,420);
+    Tree("pool-1",-13271,-142,535); Tree("pool-2",-13041,-214,805); Tree("shelf-east",-13234,217,566);
+    Tree("reach-1",-11975,139,718); Tree("reach-2",-11725,-114,647); Tree("reach-3",-12064,-258,490);
     Verges(Understory,G);
     Shingle(Stones,Understory,G);
     Reach(Water,Trees);

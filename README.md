@@ -4,13 +4,21 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## Stable Interaction IDs
+## The Living Canopy
 
-**`interaction-ids-01` · Unreal Engine 5.9 · tested on Apple silicon**
+**`living-canopy-02` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
 Walk from Etta’s gate to the bridge. Watch the curve of the road and listen for the change from grass to planks. Turn around and head home. You can also go straight inside for supper.
+
+### Under the trees
+
+Find the little blue door in the oak. Look up, hold C to crouch and circle the trunk. Head between the pines toward the river and look back at the willows. Try **Preview sky** at noon and 19:00. Does the path stay clear as you walk back under the branches?
+
+This trial covers 24 trees. Each [site](Game/Yonderwood/Source/Yonderwood/CanopyMesh.h) supplies a place, local name, pose, fork and [species profile](Game/Yonderwood/Source/Yonderwood/CanopySpecies.h). Keep the trunk, main branches and coarse leaves in the landscape batches. Only the small sprays fade from 6.5 to 14.5 metres. The existing breeze bends the tips.
+
+Register a site once per landscape. Give new sites unique names. For a replacement, keep the old placement draws separate from appearance. [Test a second place](Tools/test_canopy.cpp) with a rotated frame, extend the [walk](Tools/canopy_walk.py) and check both the underside and the silhouette from the lane. Keep the trunk blocker with the map. A new site needs at most one extra tip component and no player change.
 
 ### Five familiar sounds
 

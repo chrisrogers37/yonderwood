@@ -345,16 +345,17 @@ void MillLane(Clay& Edge,Clay& Flowers,FRandomStream& G,const TArray<Point>& Rou
     }
 }
 
-void Broadleaf(Clay& Wood,Clay& Canopy,V P,double S,FRandomStream& G,bool Oak,bool Close=false)
+// Keep the original hollow, bark ribs and buttress roots at the landmark.
+// Only the crown changes. The rest of the forest still draws from G.
+void HollowOak(LivingCanopy& DetailLayer,Clay& Wood,Clay& Leaves,V P,FRandomStream& G)
 {
-    double K=S*(Oak?1.66:1.);
+    const auto Shape=Canopy::Form(Canopy::Species::Oak,1.03);
+    const double K=Shape.ForkHeight/250.;
     FRandomStream Detail(int32(P.X*13+P.Y*11));
-    V Fork=P+V(-21,13,250)*K;
-    FRandomStream BarkDetail(int32(P.X*41+P.Y*17));
-    if(Close)FlutedTrunk(Wood,P,Fork,41*K,23*K,Dye(0x755338),BarkDetail);
-    else Wood.Rod(P-V(0,0,35),Fork,41*K,23*K,Dye(0x63452e));
-    auto LeafColor=[&](){return Dye(Oak?0x758138:0x587737,G.FRandRange(.68,1.25));};
-    if(Oak)for(int I=0;I<13;++I)
+    const V Offset(-21*K,13*K,Shape.ForkHeight);
+    const V Fork=P+Offset;
+    Wood.Rod(P-V(0,0,35),Fork,Shape.BaseRadius,Shape.ForkRadius,Dye(0x63452e));
+    for(int I=0;I<13;++I)
     {
         V Radial=FRotator(0,27.7*I,0).Vector();
         V Lower=Valley::At(XY(P+Radial*69),23);
@@ -372,29 +373,36 @@ void Broadleaf(Clay& Wood,Clay& Canopy,V P,double S,FRandomStream& G,bool Oak,bo
             Wood.Rod(Middle,High,4,2,Bark,6);
         }
     }
-    for(int J=0;J<(Oak?13:6);++J)
+    Canopy::AdvanceBroadleaf(G,true);
+    DetailLayer.Plant(Wood,Leaves,Canopy::At(Shape,{{P.X,P.Y,P.Z},0},
+        {Offset.X,Offset.Y,Offset.Z},"farm.woodland","hollow-oak"));
+}
+
+void Broadleaf(Clay& Wood,Clay& Canopy,V P,double S,FRandomStream& G,bool Close)
+{
+    double K=S;
+    FRandomStream Detail(int32(P.X*13+P.Y*11));
+    V Fork=P+V(-21,13,250)*K;
+    FRandomStream BarkDetail(int32(P.X*41+P.Y*17));
+    if(Close)FlutedTrunk(Wood,P,Fork,41*K,23*K,Dye(0x755338),BarkDetail);
+    else Wood.Rod(P-V(0,0,35),Fork,41*K,23*K,Dye(0x63452e));
+    auto LeafColor=[&](){return Dye(0x587737,G.FRandRange(.68,1.25));};
+    for(int J=0;J<6;++J)
     {
         double T=J*2.399;
-        double D=(Oak?335:153)*G.FRandRange(.6,1.15);
+        double D=153*G.FRandRange(.6,1.15);
         V End=P+V(FMath::Cos(T)*D,FMath::Sin(T)*D,G.FRandRange(350,540))*K;
         V Mid=(End+Fork)*.5+V(0,0,-55);
         if(Close)Mid+=V(-FMath::Sin(T),FMath::Cos(T),0)*BarkDetail.FRandRange(-34,34);
         Wood.Rod(Fork,Mid,16*K,12*K,Dye(0x5f4530),6);
         Wood.Rod(Mid,End,12*K,6*K,Dye(0x71513c),6);
-        LeafFans(Canopy,End,139*K,LeafColor(),Detail,Oak?22:12);
-        for(int N=0;N<(Oak?32:5);++N)
+        LeafFans(Canopy,End,139*K,LeafColor(),Detail,12);
+        for(int N=0;N<5;++N)
         {
             V Q=End+G.VRand()*K*121;
             auto C=LeafColor();
-            if(Oak||N<2)Wood.Rod(End,Q,4*K,1.3,Dye(0x59402b),5);
-            LeafFans(Canopy,Q,68*K,C,Detail,Oak?9:5);
-            if(Oak)for(int B=0;B<10;++B){
-                V L=Q+G.VRand()*96;
-                V Stem=G.VRand()*28,Side=G.VRand()*9;
-                Color Young=Dye(0x99ad4d,G.FRandRange(.65,1.2));
-                Canopy.Quad(L,L+Stem*.5+Side,L+Stem,L+Stem*.5-Side,Young);
-                Canopy.Quad(L,L+Side*2+Stem*.22,L+Side*3.1,L+Side*1.6-Stem*.29,Young*.88f);
-            }
+            if(N<2)Wood.Rod(End,Q,4*K,1.3,Dye(0x59402b),5);
+            LeafFans(Canopy,Q,68*K,C,Detail,5);
         }
     }
 }
@@ -467,7 +475,8 @@ void AWalker::Grove()
     };
     Clay Wood,Canopy;
     Wood.Joinery=true;
-    Broadleaf(Wood,Canopy,Valley::At({-3460,-5380}),1.03,G,true);
+    CanopyDetail.Bind(Land,Wind);
+    HollowOak(CanopyDetail,Wood,Canopy,Valley::At({-3460,-5380}),G);
     Map.Block({-3460,-5380},120,120);
     for(int I=0;I<1420;++I)
     {
@@ -491,7 +500,7 @@ void AWalker::Grove()
         auto& LeavesMesh=Clearing?Offstage:Canopy;
         const V Foot=LandscapeGrid::FarBankWeight(P)>0?LandscapeGrid::Soil(P).Foot:Valley::At(P);
         if(G.FRand()<.73)Pine(Trunk,LeavesMesh,Foot,G.FRandRange(560,1280),G,Map.Path(P)<410,TrailTree(Map,P));
-        else Broadleaf(Trunk,LeavesMesh,Foot,G.FRandRange(.86,1.3),G,false,TrailTree(Map,P));
+        else Broadleaf(Trunk,LeavesMesh,Foot,G.FRandRange(.86,1.3),G,TrailTree(Map,P));
         if(Clearing)continue;
         if(P.X<8000&&FMath::Abs(P.Y)<12000)Map.Block(P,54,54);
         if(Wood.Points.Num()>124000){
@@ -502,13 +511,29 @@ void AWalker::Grove()
     // A short wooded threshold between the farm and the meadow. Keep the
     // garden trail and the sightline to the first white flowers unobstructed.
     FRandomStream Fringe(Map.Seed+676);
-    for(const Point P:{Point(-2160,-4230),Point(-2270,-4765),Point(-2300,-5410),
-            Point(-2460,-6000),Point(-1980,-6630),Point(-1210,-4540),
-            Point(-920,-4790),Point(-580,-4830),Point(-230,-5020),
-            Point(-110,-5450),Point(65,-5880),Point(280,-5530)}){
+    // Names stay attached to the original sites, including rejected ones.
+    struct EdgeTree {const char* Name; Point Foot; bool Pine;};
+    const EdgeTree Threshold[]={
+        {"west-1",{-2160,-4230},true},{"west-2",{-2270,-4765},true},
+        {"west-3",{-2300,-5410},true},{"west-4",{-2460,-6000},true},
+        {"south",{-1980,-6630},false},{"east-1",{-1210,-4540},false},
+        {"east-2",{-920,-4790},false},{"east-3",{-580,-4830},false},
+        {"east-4",{-230,-5020},false},{"east-5",{-110,-5450},false},
+        {"gate-1",{65,-5880},true},{"gate-2",{280,-5530},true}
+    };
+    for(const auto& Edge:Threshold){
+        const Point P=Edge.Foot;
         if(Map.Path(P)<165||!Map.CanStand(P,42))continue;
-        if(P.X< -2000 || P.X>0)Pine(Wood,Canopy,Valley::At(P),Fringe.FRandRange(760,990),Fringe);
-        else Broadleaf(Wood,Canopy,Valley::At(P),Fringe.FRandRange(.8,1.04),Fringe,false);
+        const V Base=Valley::At(P);
+        const double Size=Edge.Pine ? Fringe.FRandRange(760,990) : Fringe.FRandRange(.8,1.04);
+        const auto Shape=Canopy::Form(Edge.Pine ? Canopy::Species::Pine : Canopy::Species::Broadleaf,Size);
+        const V Fork=Edge.Pine ? V(0,0,Shape.ForkHeight) : V(-21*Size,13*Size,Shape.ForkHeight);
+        Wood.Rod(Base-V(0,0,Edge.Pine?40:35),Base+Fork,Shape.BaseRadius,Shape.ForkRadius,
+                 Dye(Edge.Pine?0x68503c:0x63452e),Edge.Pine?6:8);
+        if(Edge.Pine)Canopy::AdvancePine(Fringe);
+        else Canopy::AdvanceBroadleaf(Fringe,false);
+        CanopyDetail.Plant(Wood,Canopy,Canopy::At(Shape,{{Base.X,Base.Y,Base.Z},0},
+            {Fork.X,Fork.Y,Fork.Z},"farm.threshold",Edge.Name));
         Map.Block(P,54,54);
     }
     if(!Wood.Points.IsEmpty()){Wood.Mount(Root,Grain,Land);Canopy.Mount(Root,Wind,Land);}

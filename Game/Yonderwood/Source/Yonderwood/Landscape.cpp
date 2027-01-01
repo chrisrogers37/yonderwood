@@ -196,6 +196,7 @@ void AWalker::Weather()
     if(Sky)Sky->SetRelativeLocation({Position.X,Position.Y,0});
     double T=Day.Time;
     ShowValleyBreeze();
+    CanopyDetail.Update(Position);
     ShowHeadwaters();
     ShowWaterMist();
     if(Fire)Fire->SetIntensity(4900+FMath::Sin(T*12)*390+FMath::Sin(T*6.2)*160);
