@@ -8,6 +8,7 @@ from menu_walk import menu_point, menu_walk
 from math import dist
 from chamomile_walks import chamomile, herb_details, installed_chamomile
 from living_garden_walks import living_garden, garden_return, installed_garden
+from garden_binding_walk import garden_binding_walk
 from living_kitchen_walks import living_kitchen, installed_kitchen
 from kitchen_choice_walk import kitchen_choices
 from hand_walks import hands_stress

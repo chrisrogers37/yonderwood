@@ -7,13 +7,14 @@
 #include "PotterFrame.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
+#include "ProceduralMeshComponent.h"
 using namespace Farm;
 
 void AWalker::Present(float Dt)
 {
     auto& D=Day;
-    // A remote bed needs a fresh pose only after a reset or a due dawn.
-    if(D.RefreshBeds||(XY(Position)-Valley::Plant(Garden::Rows/2,Garden::Columns/2)).SizeSquared()<Sq(2400.)){
+    // Refresh distant beds once after binding, reset or a due dawn.
+    if(!GardenReady||D.RefreshBeds||(XY(Position)-Valley::Plant(Garden::Rows/2,Garden::Columns/2)).SizeSquared()<Sq(2400.)){
         ShowGarden();
         D.RefreshBeds=false;
         ++D.GardenUpdates;
@@ -68,7 +69,7 @@ void AWalker::Present(float Dt)
     Right={};
     if(!BowlHeld&&!D.Gesture.Busy()){
         if(Produce||Fruit){
-            auto* Carrier=Piece(Produce?TEXT("Produce"):TEXT("Basket"));
+            auto* Carrier=Produce?GardenView.Basket.Get():Piece(TEXT("Basket"));
             Left={Grip::Basket,Carrier->GetRelativeLocation()+
                 (Produce?FVector(-5.3,-10.2,-.26):FVector(-4.9,-9.,-4.)),FRotator(0,6.,0)};
         }
