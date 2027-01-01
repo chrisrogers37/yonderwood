@@ -1,28 +1,21 @@
 #pragma once
-#include "PassingVisit.h"
-#include <algorithm>
+#include "ResidentVisit.h"
+#include <cmath>
 
 namespace Farm
 {
 struct BakerBehavior
 {
-    double Look=0,Work=0;
+    double Work=0;
+    ResidentVisit Attention;
 
-    void Advance(double Dt,double Distance,bool InFront)
+    ResidentVisit::Arrival Advance(double Dt,const ResidentSight::View& Sight)
     {
-        // Behind the counter counts as leaving, even at close range.
-        const double Age=Visit.Advance(Dt,InFront?Distance:10000.,320.,525.,3.);
-        Look=Age<0?0.:Ease(0.,.54,Age)*(1.-Ease(1.7,2.96,Age));
-        Work+=Dt*(1.-Look);
+        // Hands stay on the loaf even while looking up or outside the draw radius.
+        if(Dt>0 && std::isfinite(Dt))Work+=Dt;
+        return Attention.Advance(Dt,Sight);
     }
 
-private:
-    PassingVisit Visit;
-
-    static double Ease(double A,double B,double Value)
-    {
-        const double T=std::clamp((Value-A)/(B-A),0.,1.);
-        return T*T*(3-2*T);
-    }
+    ResidentVisit::Frame Pose() const {return Attention.Pose();}
 };
 }

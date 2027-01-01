@@ -5,6 +5,7 @@
 #include "FarmWell.h"
 #include "Evening.h"
 #include "BakerFrame.h"
+#include "BakerSight.h"
 #include "Glenoran.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Camera/CameraComponent.h"
@@ -111,6 +112,7 @@ void AWalker::ResetEvening()
     CookingVoice=false;
     Position=Valley::At(Map.Step);
     Day.SetFooting(Map.Step);
+    PotterAttention=ResidentVisit{};
     BakerState=BakerBehavior{};
     PoolVisit=PassingVisit{};
     FlockAge=BirdFlight=-1;
@@ -124,16 +126,19 @@ void AWalker::ResetEvening()
 }
 void AWalker::StreetLife(float Dt)
 {
-    // Only a passer-by in front of the stall catches the baker's eye.
-    const double Counter=FVector::Dist2D(Position,BakerSpot());
-    BakerState.Advance(Dt,Counter,Position.X<BakerSpot().X);
+    const auto Stall=BakerSpot();
+    const auto View=BakerView({Stall.X,Stall.Y,Stall.Z},{Position.X,Position.Y,Position.Z+Day.Stance});
+    const double Counter=View.Distance;
+    BakerState.Advance(Dt,View);
     const double PoolDistance=FVector::Dist2D(Position,PerchSpot());
     BirdFlight=PoolVisit.Advance(Dt,PoolDistance,230.,320.,12.);
 
     // Components are prepared once. Visibility from a distance is preserved
     // while avoiding per-frame skeletal work back on the farm.
-    if(Counter<3400.||Dt==0)
-        ShowBaker({Day.Time,BakerState.Work,BakerState.Look,Position+FVector(0,0,Day.Stance)-BakerSpot()});
+    if(Counter<3400.||Dt==0){
+        const auto Cue=BakerState.Pose();
+        ShowBaker({Day.Time,BakerState.Work,Cue.Look,{Cue.Target.X,Cue.Target.Y,Cue.Target.Z},Cue.Dip});
+    }
     if(PoolDistance<3400.||Dt==0){
         ShowKingfisher();
         ShowBankLife();
@@ -258,6 +263,7 @@ void AWalker::Play(float Dt,AHands* H)
     Day.Inspect=FMath::Max(0.,Day.Inspect-Dt);
     if(!Day.Inspect)Day.Preview=Pocket::None;
     Interact(H,Dt,!Climbing&&Action(H,TEXT("Use"),true),!Climbing&&Action(H,TEXT("Use")));
+    AdvancePotterAttention(Dt);
     // Keep the return independent of the spoon. A step or a glance away
     // cancels cooking immediately, but the player still eases back down.
     const bool LeanIn=Day.CookTime>.46;
