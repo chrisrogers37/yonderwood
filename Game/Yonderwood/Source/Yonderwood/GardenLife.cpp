@@ -175,7 +175,7 @@ void AWalker::ShowGardenLife()
     const double T=Day.Time;
     V Heads[UE_ARRAY_COUNT(Patch)];
     if(Nearby){
-        const auto Air=BreezeResponse::Read(ValleyAir::Sample(T));
+        const auto Air=Storm.Breeze;
         for(int I=0;I<UE_ARRAY_COUNT(Patch);++I){
             auto* Stem=Parts.FindChecked(Patch[I].Name).Get();
             // At zero yaw a negative pitch carries the crown toward +X.

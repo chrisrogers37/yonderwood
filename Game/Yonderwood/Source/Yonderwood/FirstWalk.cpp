@@ -3,6 +3,7 @@
 #include "FootingPath.h"
 #include <limits>
 #include "LoftWindow.h"
+#include "StormCloth.h"
 #include "ShutterContact.h"
 #include "FarmWell.h"
 #include "Evening.h"
@@ -108,6 +109,10 @@ void AWalker::ResetEvening()
     ClearNearby();
     if(PortableTrial)Portable::Clear(*this);
     Day=Life{};
+    Storm.History.Reset();
+    StormRippleTime=-1.;
+    StopRainSound();
+    RainLevels={};
     Day.Hour=StartHour;
     Day.Dawns=Distant::DawnSchedule(StartHour);
     Day.Dawns.Add(Places::Join("farm.home","homestead"));
@@ -169,12 +174,37 @@ void AWalker::StreetLife(float Dt)
         ShowKingfisher();
         ShowBankLife();
     }
-    if(Counter<4000.||Dt==0){
-        ShowMarketBreeze();
-        ShowChimneys();
-    }
     ShowForestLife(Dt);
 }
+void AWalker::ShowStormLinen()
+{
+    const auto& Win=LoftWindow::Windows[0];
+    const double Range=FVector::DistSquared(Position,Win.Center);
+    if(Range>=2500.*2500.)return;
+    const auto Inward=FRotator(0.,Win.Yaw+90.,0.).Vector();
+    const bool ByGable=!Day.Inside&&((Position-Win.Center)|Inward)<0.&&Range<1400.*1400.;
+    const auto* Panel=Parts.FindChecked(LoftWindow::Leaf(0,-1)).Get();
+    const double HingeAngle=FMath::Abs(FRotator::NormalizeAxis(Panel->GetRelativeRotation().Yaw-Win.Yaw));
+    if(Position.Z<=330.&&!ByGable&&Day.Time>0.&&Day.Time-Day.ShutterStart>1.)return;
+    // Start with the existing closed folds. Their rest shape never depends
+    // on the current time. Apply the measured hinge and the sampled wind.
+    static const auto Rest=LoftWindow::LinenPanels(0.,0.).Points;
+    const auto Pair=BreezeResponse::Curtain(Storm.Breeze,HingeAngle/90.,Win.Yaw);
+    auto Points=Rest;
+    for(auto& P:Points){
+        const auto Shift=Farm::Storm::LinenOffset(Pair,P.X,P.Z);
+        P+=FVector(Shift.X,Shift.Y,Shift.Z);
+    }
+    TArray<FVector> Normals;
+    Normals.SetNumUninitialized(Points.Num());
+    for(int I=0;I<Points.Num();I+=4){
+        const auto Normal=((Points[I+1]-Points[I])^(Points[I+3]-Points[I])).GetSafeNormal();
+        for(int J=0;J<4;++J)Normals[I+J]=Normal;
+    }
+    auto* Drapes=CastChecked<UProceduralMeshComponent>(Parts.FindChecked(TEXT("LoftLinen")).Get());
+    Drapes->UpdateMeshSection(0,Points,Normals,{},{},{});
+}
+
 void AWalker::BeginLadder(bool Up)
 {
     LadderOrigin=Position;
@@ -266,14 +296,6 @@ void AWalker::Play(float Dt,AHands* H)
             if(MovingLeaf){
                 HingeAngle=FMath::FInterpConstantTo(HingeAngle,Goal,double(Dt),ShutterContact::TravelRate);
                 for(int S:{-1,1})Parts.FindChecked(LoftWindow::Leaf(W,S))->SetRelativeRotation(FRotator(0,Win.Yaw+S*HingeAngle,0));
-            }
-            // The linen is also visible from outside the south gable.
-            const bool ByGable=W==0&&!Day.Inside&&Position.Y<Win.Center.Y&&
-                FVector::DistSquared(Position,Win.Center)<1400.*1400.;
-            if(W==0&&(Position.Z>330||MovingLeaf||ByGable||Day.Time<=Dt)){
-                auto Fabric=LoftWindow::LinenPanels(Day.Time,HingeAngle/90.);
-                auto* Drapes=CastChecked<UProceduralMeshComponent>(Parts.FindChecked(TEXT("LoftLinen")).Get());
-                Drapes->UpdateMeshSection_LinearColor(0,Fabric.Points,Fabric.Normals,TArray<FVector2D>(),Fabric.Colors,TArray<FProcMeshTangent>(),false);
             }
         }
     }

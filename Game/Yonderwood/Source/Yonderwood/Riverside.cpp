@@ -353,7 +353,7 @@ void AWalker::Riverside()
 
 void AWalker::ShowRiver()
 {
-    const auto Air=Farm::ValleyAir::Sample(Day.Time);
+    const auto& Air=Storm.Air;
     for(int I=0;I<UE_ARRAY_COUNT(Mirrors);++I){
         double Phase=Air.Travel*(.029+.008*I)+3*I;
         Parts.FindChecked(Mirrors[I])->SetRelativeLocation({

@@ -16,7 +16,7 @@ static Field Frame(double Time,double Weight,double Eye=0.,bool Roof=false)
         CX=X; CY=Y; Bottom=Z; Radius=R;
         return Roof && Z<=390. && std::abs(X)<=350.+R && std::abs(Y)<=350.+R;
     };
-    Visit(Eye,Eye,165.+Eye,Time,Farm::ValleyAir::Sample(Time),Weight,Covered,
+    Visit(Eye,Eye,165.+Eye,Time,Farm::ValleyAir::Sample(Time),Farm::ValleyAir::Sample(Time-TrailSeconds).Travel,Weight,Covered,
         [&](int I,const Streak& S){
             assert(I==Slots++ && S.Veil==(I>=NearCount));
             Result[I]=S;

@@ -61,7 +61,7 @@ void AWalker::UpdatePlaceAudio(float Dt, double shoreline, const TArray<uint8>& 
     const bool talking = Day.SpeechTime > 0. || Day.Choice != Farm::Aim::None;
     const double step = LocalSound->ActiveStep(Day.Time, Dt);
     LocalSound->Update({Position.X, Position.Y, Position.Z + Day.Stance},
-                       shoreline, step, Day.Inside ? 0. : Prefs.Volume, talking);
+                       shoreline, step, Day.Inside ? 0. : Prefs.Volume, talking, RainLevels.PlaceGain);
     for (std::size_t i = 0; i < MaxVoices; ++i)
     {
         const auto& voice = LocalSound->Mix.Slots[i];

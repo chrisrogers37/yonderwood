@@ -4,13 +4,19 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## Weather Over the Valley
+## One Storm, Many Surfaces
 
-**`valley-weather-03` · Unreal Engine 5.9 · tested on Apple silicon**
+**`weather-response-03` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
 Walk from Etta’s gate to the bridge. Watch the curve of the road and listen for the change from grass to planks. Turn around and head home. You can also go straight inside for supper.
+
+### Listen from the loft
+
+Try the rainy morning below. Step out from under the eaves and listen to the rain in the yard. Walk out of the trees and stop at the bridge. Look downstream for little rings between the rails. Listen for the wheel on the mill path, then head home. Climb the ladder and close the loft shutters. Can you hear the softer taps above you as the sound outside fades?
+
+Run `python3 -B Tools/playtest.py storm_walk` against the matching Mac package. The [surface guide](Tools/weather-response.md) explains how to compare the recorded master with a dry walk, check the same bend at 30 and 60 Hz and add another piece of cloth. Reuse the active observer’s wind history for delayed motion. Keep water depth, wheel phase and current independent.
 
 ### Watch the rain from the barn
 

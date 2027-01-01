@@ -24,6 +24,9 @@
 #include <string_view>
 #include "WeatherEndpoint.h"
 #include "ValleyWeather.h"
+#include "StormResponse.h"
+#include "StormSound.h"
+#include "WindowWind.h"
 #include "Evening.generated.h"
 
 class FJsonObject;
@@ -247,6 +250,25 @@ public:
     void WaterMist();
     void ShowWaterMist();
     void ShowValleyBreeze();
+    Farm::Storm::Response Storm;
+    void ShowStormLinen();
+    void ShowStormRipples(const Farm::BreezeResponse::Wind& Air,double Precipitation);
+    UPROPERTY() TObjectPtr<UProceduralMeshComponent> StormRipples;
+    TArray<FVector> StormVertices;
+    FVector StormRippleEye=FVector::ZeroVector, StormRippleDirection=FVector::ZeroVector;
+    double StormRippleTime=-1., StormRippleRain=0.;
+    FVector2D StormRippleBend=FVector2D::ZeroVector;
+    int32 StormImpacts=0, StormSheltered=0, StormSections=0;
+    uint64 StormSurfaceWrites=0;
+
+    Farm::WindowWind::Mix UpdateWeatherSound(bool Paused);
+    void UpdateRainSound(bool Paused,double Aperture,double DistanceCm);
+    void StopRainSound();
+    void ObserveStorm(FJsonObject& State) const;
+    UPROPERTY() TObjectPtr<class UAudioComponent> RainVoice;
+    Farm::Storm::RainLevels RainLevels;
+    Farm::Storm::RainPCM RainTexture;
+    int32 RainStarts=0, RainStops=0;
     TArray<FLinearColor> SkyFrom,SkyTo,SkyBlend;
     double SkySample=-100;
     void UpdateAudio(float Dt);

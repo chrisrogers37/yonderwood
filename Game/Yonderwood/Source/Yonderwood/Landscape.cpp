@@ -173,8 +173,15 @@ void AWalker::Weather()
     float Light=Ease(4.4,7.5,H)*(1-Ease(17.,20.3,H));
     Pool->SetScalarParameterValue(TEXT("Daylight"),Light);
     Flutter(Light);
+    ValleyConditions=WeatherChannels();
+    Storm.Advance(Day.Time,ValleyConditions);
+    ShowStormLinen();
+    if(FVector::Dist2D(Position,BakerSpot())<4000.){
+        ShowMarketBreeze();
+        ShowChimneys();
+    }
     ShowGardenLife();
-    const auto Air=ValleyAir::Sample(Day.Time);
+    const auto& Air=Storm.Air;
     const float Twilight=4.f*Light*(1.f-Light);
     const float Warm=FMath::Min(Ease(5.,10.,H),1.-Ease(15.3,19.2,H));
     const Color Ray=FMath::Lerp(Dye(0xff9047),Dye(0xfff4df),Warm);
@@ -182,7 +189,6 @@ void AWalker::Weather()
     // on faces and the firelit interior alone. Ease off towards sunset.
     const auto& Catalog=Climate::PackagedCatalog();
     const auto& Region=OutingWeather.Area();
-    ValleyConditions=WeatherChannels();
     const auto Channels=ValleyWeather::Sky(ValleyConditions);
     const auto Illumination=ValleySkyLight::Illuminate(Channels,Light,Warm,Air.Cover);
     const auto Redraw=SkyCache.Update({Region.Id,Region.ProfileId,Catalog.Revision,Forecast().Period},

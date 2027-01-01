@@ -38,6 +38,7 @@ from contact_walks import contact_walk
 from homestead_motion import homestead_motion
 from village_walks import village_views, village_motion
 from homestead_walks import homestead_walk, homestead_details, homestead_views
+from storm_walk import storm_walk
 from weather_walk import weather_views, weather_motion
 from valley_weather_walk import valley_weather_views, valley_weather_motion
 from road_walks import installed_road, road_walk, travel_pace

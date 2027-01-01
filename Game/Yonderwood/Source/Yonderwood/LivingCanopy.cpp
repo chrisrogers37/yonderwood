@@ -1,5 +1,6 @@
 #include "LivingCanopy.h"
 #include "Clay.h"
+#include "RainShelter.h"
 #include "Dom/JsonObject.h"
 #include "Materials/MaterialInterface.h"
 
@@ -18,9 +19,11 @@ FTransform ToLand(const Places::Frame& Pose)
 // normals catch the sun differently across the ridge. Keep some bounce
 // in the underside pigment. The twig holds the first vertex stationary.
 void AddSpray(Clay& Mesh,const Canopy::Spray& S,double Flex,double Scale,
-              const FTransform& Pose,bool BuildFaces)
+              const FTransform& Pose,bool BuildFaces,const FTransform& SitePose)
 {
-    const auto Fold=Canopy::Fold(S,Flex,Scale);
+    // Sample once when building a spray. Alpha stays zero at the twig.
+    const V Tip=SitePose.TransformPosition(Offset(S.Tip));
+    const auto Fold=Canopy::Fold(S,Flex*RainShelter::Exposure(Tip.X,Tip.Y,Tip.Z),Scale);
     const int32 First=Mesh.Points.Num();
     const Color Tint=Dye(S.Tint);
     for(const auto& P:Fold){
@@ -53,7 +56,7 @@ void LivingCanopy::Plant(Clay& Wood,Clay& Leaves,const Canopy::Site& Site)
         Wood.Rod(Pose.TransformPosition(Offset(B.From)),Pose.TransformPosition(Offset(B.To)),
                  B.StartRadius,B.EndRadius,Bark,5);
     },[&](const Canopy::Spray& S){
-        if(!S.Fine)AddSpray(Leaves,S,Site.Shape.Flex,1.,Pose,true);
+        if(!S.Fine)AddSpray(Leaves,S,Site.Shape.Flex,1.,Pose,true,Pose);
     });
     Permanent.WoodVertices+=Wood.Points.Num()-BarkStart;
     Permanent.WoodTriangles+=(Wood.Indices.Num()-BarkFaces)/3;
@@ -95,8 +98,9 @@ void LivingCanopy::Tree::Show(int32 Next,USceneComponent* Parent,UMaterialInterf
     Leaves.Points.Reserve(Sprays.Num()*7);
     Leaves.Colors.Reserve(Sprays.Num()*7);
     const double Scale=Canopy::Growth(Next);
+    const FTransform SitePose=ToLand(Site.Pose);
     for(const auto& S:Sprays)
-        AddSpray(Leaves,S,Site.Shape.Flex,Scale,FTransform::Identity,!Mesh);
+        AddSpray(Leaves,S,Site.Shape.Flex,Scale,FTransform::Identity,!Mesh,SitePose);
     if(Mesh)
         Mesh->UpdateMeshSection_LinearColor(0,Leaves.Points,{},{},Leaves.Colors,{},false);
     else{

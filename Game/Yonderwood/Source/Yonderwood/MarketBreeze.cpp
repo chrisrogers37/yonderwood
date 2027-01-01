@@ -2,6 +2,9 @@
 #include "Woodwork.h"
 #include "BreezeResponse.h"
 #include "Stock.h"
+#include "RainShelter.h"
+#include "StormCloth.h"
+#include "StormWater.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 using namespace Farm;
@@ -186,39 +189,46 @@ void AWalker::MarketBreeze()
 void AWalker::ShowValleyBreeze()
 {
     // Vertex alpha already weights the displacement from root to tip.
-    const auto Air=BreezeResponse::Read(ValleyAir::Sample(Day.Time));
-    Wind->SetVectorParameterValue(TEXT("Breeze"),Color(Air.X,Air.Y,-.055*Air.Bend,0));
-    // Parent owns the fill level. Only the crests spread and drift.
-    const auto Wave=BreezeResponse::Trough(Air);
-    const FTransform Drift(FQuat::Identity,V(Wave.Xcm,Wave.Ycm,Wave.LocalZcm),V(Wave.WidthScale,1,1));
-    for(int I=0;I<2;++I)
-        Parts.FindChecked(StockPart(TEXT("TroughBreeze"),I))->SetRelativeTransform(Drift);
+    const auto Tip=Farm::Storm::TipOffset(Storm.Breeze,1.);
+    Wind->SetVectorParameterValue(TEXT("Breeze"),Color(Tip.X,Tip.Y,Tip.Z,0));
+    // Keep the original dry trough response. Shelter attenuates the
+    // storm on wet days, with air still blowing in through the open sides.
+    const auto Wave=BreezeResponse::Trough(Storm.Breeze);
+    for(int I=0;I<2;++I){
+        auto* Marks=Parts.FindChecked(StockPart(TEXT("TroughBreeze"),I)).Get();
+        const V P=Marks->GetAttachParent()->GetComponentLocation();
+        const double Local=Farm::StormWater::WetTrough(Storm.Rain,RainShelter::Exposure(P.X,P.Y,P.Z));
+        const FTransform Drift(FQuat::Identity,V(Local*Wave.Xcm,Local*Wave.Ycm,Wave.LocalZcm),
+                               V(.32+Local*(Wave.WidthScale-.32),1,1));
+        Marks->SetRelativeTransform(Drift);
+    }
 }
 
 void AWalker::ShowMarketBreeze()
 {
     using namespace MarketWind;
     const double T=Day.Time;
+    auto Exposed=[](const V& P){return RainShelter::Exposure(P.X,P.Y,P.Z);};
     const V Cord=V(-236,-1369,4).GetSafeNormal();
     // The last pin is furthest upwind. Let each pennant catch the front
     // in turn, with a quicker flutter along the loose edges.
     for(int I=0;I<MarketFlags.Num();++I){
-        const double LocalTime=T-(MarketFlags.Num()-1-I)*.115;
-        const auto Breeze=ValleyAir::Sample(LocalTime);
-        const double Flick=FMath::Sin(6.1*LocalTime+I*1.7);
-        const double Swing=.13+.46*Breeze.Gust+.21*Breeze.Sway+(.022+.075*Breeze.Gust)*Flick;
+        const double LocalTime=Farm::Storm::FlagTime(T,I,MarketFlags.Num());
+        const double Swing=Farm::Storm::FlagAngle(Storm.History.At(LocalTime),LocalTime,I,
+            Exposed(MarketFlags[I]->GetComponentLocation()));
         MarketFlags[I]->SetRelativeRotation(FQuat(Cord,Swing));
     }
     // The heavy scalloped canvas turns more slowly around its fixed rail.
-    const auto Canvas=ValleyAir::Sample(T-.48);
-    const double HemAngle=.045+.26*Canvas.Gust+.115*Canvas.Sway+.08*Canvas.Cross;
-    Parts.FindChecked(TEXT("AppleValance"))->SetRelativeRotation(FQuat(X,HemAngle));
+    auto* Skirt=Parts.FindChecked(TEXT("AppleValance")).Get();
+    const auto Canvas=Storm.History.At(T-Farm::Storm::AwningDelay);
+    const double HemAngle=Farm::Storm::AwningAngle(Canvas,Exposed(Skirt->GetComponentLocation()));
+    Skirt->SetRelativeRotation(FQuat(X,HemAngle));
 
-    const auto Air=ValleyAir::Sample(T);
+    const auto& Air=Storm.Air;
     // Stepping close shelters the sheet. The bottom edge lifts away
     // from the wall in a gust, rotating about the fixed pin.
     const double Exposure=Ease(170.,280.,V::Dist2D(Position,Nail));
-    const double Lift=Exposure*(.06+.13*Air.Gust+.05*Air.Sway);
+    const double Lift=Farm::Storm::PaperAngle(Air,Exposure*Exposed(Nail));
     Parts.FindChecked(RiverStudy)->SetRelativeRotation(FQuat(Y,Lift));
 
     for(int I=0;I<MarketLeaves.Num();++I){
