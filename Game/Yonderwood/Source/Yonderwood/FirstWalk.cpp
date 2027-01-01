@@ -130,6 +130,7 @@ void AWalker::ResetEvening()
     StreetLife(0);
     Day.Animal=Map.Stray; Day.Woman=Map.Mending;
     Day.SongIn=FMath::Min(22.,Prefs.Interval*60.);
+    if(RoadTrial)ResetSettlement();
     Heading=180; Tilt=-9; Walked=0; LastLight=-100; Menu=-1; Sketch=false; BindingKey=false;
     Eye->SetRelativeLocation(FVector(0,0,Day.Stance));
     UpdateDoor(0);
@@ -269,7 +270,7 @@ void AWalker::Play(float Dt,AHands* H)
             }
         }
     }
-    if(!PortableTrial)Day.AdvanceBy(StepTime.WorldHours);
+    if(!PortableTrial && !RoadTrial)Day.AdvanceBy(StepTime.WorldHours);
     const bool Climbing=Day.Loft.Active();
     UpdateDoor(Dt);
     if(Climbing){
@@ -294,6 +295,7 @@ void AWalker::Play(float Dt,AHands* H)
     RestOutside(H,Dt);
     Day.Yard.Advance(Dt);
     if(NearScene)AdvanceNearby(Dt);
+    if(RoadTrial)AdvanceSettlement(Dt);
     Day.Road.Advance(Dt);
     // Write a final settled pose, then leave idle components untouched.
     if(Day.Road.MouseAge<3.5)ShowMouseLog();
@@ -371,6 +373,7 @@ void AWalker::MovePlayer(float Dt,AHands* H)
         Day.DoorOpen=true;
     auto CanMove=[&](Point To){
         if(NearScene)return NearbyStep(P,To);
+        if(RoadTrial && !ClearSettlement(P,To))return false;
         if(Upstairs){
             if(To.Y < -3300 || To.Y > -2600 || To.X < -208 || To.X > 36)return false;
             if(To.X < -159 && To.Y < -2950)return false;
@@ -392,6 +395,7 @@ void AWalker::MovePlayer(float Dt,AHands* H)
         const auto Result=Footing::TryMove(Day.Feet,{To.X,To.Y},double(Dt)/Steps,Speed,
                                            JumpDown,CanJump,Ground);
         if(!Result.Accepted)return false;
+        if(RoadTrial && P!=To)StepSettlement(P,To);
         for(int J=0;J<Result.Count;++J)
             Day.StepsTaken.Receive(Result.Events[J],Prefs.Volume>0);
         P=To;
@@ -435,6 +439,7 @@ void AWalker::MovePlayer(float Dt,AHands* H)
         }
     }
     Day.Notice=P.X< -14800&&FMath::Abs(P.Y+610)<380;
+    if(RoadTrial)SettlementInput(ERoadEvent::Moved,FPlatformTime::Seconds());
     const double Bob=Day.Feet.ViewZ-Day.Feet.Z+Day.StepsTaken.Eye(Day.Feet);
     if(Upstairs)Day.Stance=LoftMotion::ClearEye(P.X,Position.Z+Day.Stance)-Position.Z;
     Eye->SetRelativeLocation(FVector(0,0,Day.Stance+Bob));
@@ -650,9 +655,11 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
         if(Rank>Best){D.Looking=Item; D.Row=-1; Best=Rank; D.Target=Spot;}
     };
     int HeldID=D.Find(1);
-    D.NearBell=NearScene.IsValid();
+    D.NearBell=NearScene.IsValid() || RoadTrial.IsValid();
     D.NearBellBlocked=false;
-    if(NearScene){
+    if(RoadTrial){
+        AimSettlement(Head,View,HasPointer?Pointer:FVector::ZeroVector,PointerAction);
+    }else if(NearScene){
         AimNearby(Head,View,HasPointer?Pointer:FVector::ZeroVector,PointerAction);
     }else if(D.Inside)
     {
@@ -890,6 +897,7 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
             }
             break;
         case Aim::Bell:
+            if(RoadTrial){if(PullSettlement())Touch();break;}
             if(NearScene){if(PullNearby())Touch();break;}
             [[fallthrough]];
         case Aim::Spinner:case Aim::Stone:case Aim::Badge:case Aim::Hollow:
