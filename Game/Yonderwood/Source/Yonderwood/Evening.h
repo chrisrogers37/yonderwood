@@ -11,6 +11,7 @@
 #include "ResidentVisit.h"
 #include "SoftCarry.h"
 #include "Evening.generated.h"
+struct FPortableTrial;
 struct FPlaceTrial;
 struct FNearbyTrial;
 namespace Farm
@@ -344,6 +345,7 @@ public:
     void UpdateNearVoices(float Dt);
     void RecordNearby(FJsonObject& State) const;
     FString Version,TestDir;
+    TSharedPtr<FPortableTrial> PortableTrial;
     FVector SurveyEye=FVector::ZeroVector;
     TArray<FString> Commands;
     TArray<float> FrameMs;

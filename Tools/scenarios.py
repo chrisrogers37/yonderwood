@@ -18,6 +18,7 @@ from world_reacts_walk import world_reacts_walk, installed_reacts
 from nearby_walk import nearby_walk
 from place_walk import place_walk
 from free_hand_walk import free_hand_walk, installed_pail
+from portable_walk import portable_walk
 from distant_walk import distant_walk, installed_distant
 from resident_walks import resident_walk, installed_residents
 from weight_walks import weight_walk

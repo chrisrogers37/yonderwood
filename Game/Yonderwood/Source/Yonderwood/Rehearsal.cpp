@@ -1,4 +1,5 @@
 #include "Evening.h"
+#include "PortableRehearsal.h"
 #include "PlaceRehearsal.h"
 #include "LoftWindow.h"
 #include "ValleyAir.h"
@@ -42,6 +43,7 @@ bool ArmBlocksBroth(UProceduralMeshComponent& Arm,FVector From,FVector To)
 TSharedRef<FJsonObject> AWalker::Snapshot() const
 {
     auto State=MakeShared<FJsonObject>();
+    if(!TestDir.IsEmpty())Farm::Portable::Describe(*this,*State);
     State->SetStringField(TEXT("build"),Version);
     Farm::Places::RecordTrial(*this,*State);
     State->SetBoolField(TEXT("marigold_packed"),Day.Contents().Find(Farm::Pocket::Marigold)>=0);
@@ -578,7 +580,8 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
         State->SetNumberField(I?TEXT("edge_1"):TEXT("edge_0"),Slot.Edge);
         State->SetBoolField(I?TEXT("second_spot_1"):TEXT("second_spot_0"),Slot.Second);
         if(Yard->IsVisible()){
-            const auto Expected=Farm::Valley::At(Farm::PailSpot(Slot),Farm::PailHeight(Slot));
+            const auto Expected=PortableTrial&&I==0&&Slot.Yard==Farm::PailPlacement::Well ?
+                Farm::Portable::RestPoint(*this) : Farm::Valley::At(Farm::PailSpot(Slot),Farm::PailHeight(Slot));
             State->SetNumberField(I?TEXT("rest_error_1"):TEXT("rest_error_0"),
                 FVector::Distance(Expected,Yard->GetComponentLocation()));
         }
@@ -721,7 +724,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     }
     State->SetNumberField(TEXT("clock"),Day.Hour);
     State->SetNumberField(TEXT("rate"),Prefs.Rate);
-    State->SetNumberField(TEXT("active_rate"),Menu>=0||Sketch||Day.PackOpen||Day.KitchenOpen?0.:Day.ClockRate(Prefs.Rate));
+    State->SetNumberField(TEXT("active_rate"),PortableTrial||Menu>=0||Sketch||Day.PackOpen||Day.KitchenOpen?0.:Day.ClockRate(Prefs.Rate));
     State->SetNumberField(TEXT("preview"),Prefs.Preview);
     State->SetNumberField(TEXT("stamina"),Day.Breath);
     State->SetNumberField(TEXT("drain"),Prefs.Drain);
@@ -874,11 +877,16 @@ void AWalker::Rehearse(AHands* Hands)
             if(SurveyEye.Z<=0.)Eye->SetRelativeLocation(FVector(0,0,Day.Stance));
             return;
         }
-        if(Op==TEXT("nearby") && !PlaceTrial && FParse::Param(FCommandLine::Get(),TEXT("Rehearsal"))){
+        if(Op==TEXT("portable") && Words.Num()==2 && !TestDir.IsEmpty() && !PlaceTrial && !NearScene &&
+           FParse::Param(FCommandLine::Get(),TEXT("Rehearsal"))){
+            Farm::Portable::Command(*this,*Hands,Arg);
+            return;
+        }
+        if(Op==TEXT("nearby") && !PortableTrial && !PlaceTrial && FParse::Param(FCommandLine::Get(),TEXT("Rehearsal"))){
             ConfigureNearby(Arg);
             return;
         }
-        if(Op==TEXT("places") && !NearScene && FParse::Param(FCommandLine::Get(),TEXT("Rehearsal"))){
+        if(Op==TEXT("places") && !PortableTrial && !NearScene && FParse::Param(FCommandLine::Get(),TEXT("Rehearsal"))){
             Farm::Places::ConfigureTrial(*this,Words);
             return;
         }
