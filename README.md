@@ -4,13 +4,19 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## The Living Canopy
+## The Village Builder’s Kit
 
-**`living-canopy-02` · Unreal Engine 5.9 · tested on Apple silicon**
+**`village-kit-01` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
 Walk from Etta’s gate to the bridge. Watch the curve of the road and listen for the change from grass to planks. Turn around and head home. You can also go straight inside for supper.
+
+### From the kiln to the mill
+
+Start at the potter’s wheel. Look up at the glazed eaves and round window over the pots. At the mill, find the high doors under the hoist and follow the stone base to the wheel. Back away until the lower roof comes into view. Both buildings stay closed.
+
+[Try a different roof pitch](Tools/village-kit.md) without changing movement. The two exteriors share a [local plan format](Game/Yonderwood/Source/Yonderwood/VillagePlans.h). Their roof tiles, braces and signs of wear still come from each builder. The [walk](Tools/village_walk.py) checks the three doorways and both working yards.
 
 ### Under the trees
 
