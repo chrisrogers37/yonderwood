@@ -25,7 +25,10 @@ inline Point ReadPoint(const TArray<TSharedPtr<FJsonValue>>& A)
 
 struct Valley
 {
+    // Keep the authored traversal order for the map and seeded detail passes.
     TArray<TArray<Point>> Trails;
+    const TArray<Point>& Trail(const FString& Key) const;
+    TArray<TArray<Point>> MeadowTrails() const;
     TArray<FBox2D> Walls;
     Point Step,Berry,Stray,Gate,Bridge,Shelf,Places[2],Chair,Mending;
     double ShelfZ=154,TableZ=103;
@@ -57,5 +60,7 @@ struct Valley
     static Point HayRack(){return {-355,-452};}
 
     bool InPen(Point P) const {return P.X>-600&&P.X<815&&P.Y>-820&&P.Y<680;}
+private:
+    TMap<FString,int32> TrailIndices;
 };
 }

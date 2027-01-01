@@ -4,6 +4,7 @@
 #include "ShutterContact.h"
 #include "FarmWell.h"
 #include "Evening.h"
+#include "PlaceRehearsal.h"
 #include "BakerFrame.h"
 #include "BakerSight.h"
 #include "Glenoran.h"
@@ -95,6 +96,7 @@ void AWalker::SetUp()
 }
 void AWalker::ResetEvening()
 {
+    if(PlaceTrial)Places::ClearTrial(*this);
     Day=Life{};
     // Restart can come from anywhere, outside the nearby hinge update.
     for(int W=0;W<UE_ARRAY_COUNT(LoftWindow::Windows);++W)
@@ -487,6 +489,10 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     }
     auto Tell=[&](const TCHAR* Words){D.Hint=Words; D.HintTime=2.1;};
     AdvanceGardenPour(Dt);
+    if(PlaceTrial && Places::PlayTrial(*this,Dt,Press)){
+        Press=false;
+        Held=false;
+    }
     if(!Map.InPen(P)&&D.Ewe.Holding!=Supply::None &&
        !(D.Ewe.Holding==Supply::Blanket && P.X> -1530 && P.X<1340 && P.Y> -1650 && P.Y<810))
     {

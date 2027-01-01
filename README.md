@@ -4,11 +4,21 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## People Who Notice
+## A Place of Its Own
 
-**`people-notice-01` · Unreal Engine 5.9 · tested on Apple silicon**
+**`place-identity-01` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
+
+Walk from Etta’s gate to the bridge. Watch the curve of the road and listen for the change from grass to planks. Turn around and head home. You can also go straight inside for supper.
+
+### Register a place
+
+The [test region](Game/Yonderwood/Source/Yonderwood/PlaceExamples.h) joins two roads at a crossing. The second yard turns 90 degrees. A local bell ID can be used in both yards because its full name includes the place. The [walk](Tools/place_walk.py) checks what happens when a bell moves and when the two yards load in reverse order. The extra yards stay out of ordinary play.
+
+[Add a third place](docs/adding-a-place.md) with one definition and one crossing. Use the existing registry, local coordinate frame and shared hand. Keep the farm’s seed and its named roads unchanged.
+
+### People Who Notice
 
 Follow the road to Glenoran and stand in front of Martin’s wheel. Give him time to look down again. Step back a pace, then return. Now walk six metres away, wait a moment and come back. Can you catch the small nod without talking to him? Try it with or without the jar, then watch Mabel’s hands at the bread counter. **H** hides the prompts.
 

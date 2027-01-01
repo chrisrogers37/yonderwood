@@ -4,12 +4,55 @@
 #include "StockLane.h"
 #include "Glenoran.h"
 #include "Misc/FileHelper.h"
-#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonReader.h"
 
 namespace Farm
 {
 namespace
 {
+// Fixed host pass. Experimental settlements have their own route sets.
+constexpr const TCHAR* TracedTrails[]{
+    TEXT("toLake"),TEXT("highTrail"),TEXT("viewpoint"),TEXT("west"),
+    TEXT("cut"),TEXT("meadow"),TEXT("home"),TEXT("stream")
+};
+
+// Read the pairs directly so repeated keys cannot silently overwrite a trail.
+bool ReadTraces(const FString& Text,TMap<FString,TArray<Point>>& Traces)
+{
+    auto Reader=TJsonReaderFactory<>::Create(Text);
+    EJsonNotation Token;
+    auto Next=[&](EJsonNotation Expected){return Reader->ReadNext(Token)&&Token==Expected;};
+    if(!Next(EJsonNotation::ObjectStart))return false;
+    while(Next(EJsonNotation::ArrayStart)){
+        const FString Key=Reader->GetIdentifier();
+        // FString map lookup alone accepts case aliases.
+        bool Known=false;
+        for(const TCHAR* Name:TracedTrails)if(Key.Equals(Name,ESearchCase::CaseSensitive))Known=true;
+        if(!Known||Traces.Contains(Key))return false;
+        TArray<Point>& Route=Traces.Add(Key);
+        while(Next(EJsonNotation::ArrayStart)){
+            if(!Next(EJsonNotation::Number))return false;
+            const double U=Reader->GetValueAsNumber();
+            if(!Next(EJsonNotation::Number))return false;
+            const double V=Reader->GetValueAsNumber();
+            // Authoring map extents in pixels.
+            if(!(U>=0&&U<=1536&&V>=0&&V<=1024)||!Next(EJsonNotation::ArrayEnd))return false;
+            const Point P=Pixel(U,V);
+            if(!Route.IsEmpty()&&Route.Last()==P)return false;
+            Route.Add(P);
+        }
+        if(Token!=EJsonNotation::ArrayEnd||Route.Num()<2)return false;
+        if(Key==TEXT("toLake")){
+            if(Route.Num()<5)return false;
+            // Bend around the cottage footprint and leave the front step clear.
+            Route[1]={-583,-2720}; Route[2]={-570,-2420};
+            Route[3]={-543,-2016}; Route[4]={-471,-1580};
+        }
+    }
+    return Token==EJsonNotation::ObjectEnd&&!Reader->ReadNext(Token)
+        &&Traces.Num()==int32(UE_ARRAY_COUNT(TracedTrails));
+}
+
 const TArray<Point> VillageRoad{
     {-7300,-610},{-8410,-620},{-9480,-240},{-10460,60},{-11320,-170},
     {-12610,-780},{-13980,-725},{-15535,-600}
@@ -53,38 +96,44 @@ void Valley::Read(const FJsonObject& D)
         auto& A=D.GetArrayField(TEXT("places"))[I]->AsArray();
         Places[I]=ReadPoint(A); TableZ=A[2]->AsNumber();
     }
-    TSharedPtr<FJsonObject> Json;
+    TMap<FString,TArray<Point>> Traces;
     FString Text;
-    FFileHelper::LoadFileToString(Text,*(FPaths::ProjectContentDir()/TEXT("Tuning/trails.json")));
-    if(!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text),Json))
-        UE_LOG(LogTemp,Fatal,TEXT("Unable to read trails"));
-    for(const auto& Item:Json->Values)
-    {
-        TArray<Point> Route;
-        for(const auto& Value:Item.Value->AsArray())
-        {
-            Point P=ReadPoint(Value->AsArray());
-            Route.Add(Pixel(P.X,P.Y));
-        }
-        // Bend around the actual cottage footprint and leave the front step clear.
-        if(Item.Key==TEXT("toLake")){
-            Route[1]={-583,-2720}; Route[2]={-570,-2420};
-            Route[3]={-543,-2016}; Route[4]={-471,-1580};
-        }
-        Trails.Add(MoveTemp(Route));
-    }
-    Trails.Add({Point(-3600,-766),Point(-4285,-960),Bridge,Point(-6140,-780),VillageRoad[0]});
-    Trails.Add({Step,Point(-800,-2960),Point(-1280,-2620),Point(-1770,-2020)});
-    Trails.Add({Point(-913,-1100),Gate,Point(-372,-215)});
-    Trails.Add({Point(-2990,-1600),Stray,Point(-3500,-5450)});
-    Trails.Add({Point(1830,-8020),Berry,Point(2550,-8980)});
-    // Grove removes these spurs in reverse order for the original seeded layout.
-    Trails.Add(VillageRoad);
-    Trails.Add({Point(-13980,-725),Point(-14140,-1250),Point(-14350,-1820),Point(-14350,-2180)});
+    if(!FFileHelper::LoadFileToString(Text,*(FPaths::ProjectContentDir()/TEXT("Tuning/trails.json")))||
+       !ReadTraces(Text,Traces))
+        UE_LOG(LogTemp,Fatal,TEXT("Invalid Tuning/trails.json. Check route keys and map points."));
+
+    Trails.Reset();
+    TrailIndices.Reset();
+    auto AddTrail=[&](const TCHAR* Key,TArray<Point> Route){
+        check(!TrailIndices.Contains(Key));
+        TrailIndices.Add(Key,Trails.Add(MoveTemp(Route)));
+    };
+    for(const TCHAR* Key:TracedTrails)AddTrail(Key,MoveTemp(Traces.FindChecked(Key)));
+    AddTrail(TEXT("bridge"),{Point(-3600,-766),Point(-4285,-960),Bridge,Point(-6140,-780),VillageRoad[0]});
+    AddTrail(TEXT("steps"),{Step,Point(-800,-2960),Point(-1280,-2620),Point(-1770,-2020)});
+    AddTrail(TEXT("gate"),{Point(-913,-1100),Gate,Point(-372,-215)});
+    AddTrail(TEXT("stray"),{Point(-2990,-1600),Stray,Point(-3500,-5450)});
+    AddTrail(TEXT("berry"),{Point(1830,-8020),Berry,Point(2550,-8980)});
+    AddTrail(TEXT("villageRoad"),VillageRoad);
+    AddTrail(TEXT("pottersSpur"),{Point(-13980,-725),Point(-14140,-1250),Point(-14350,-1820),Point(-14350,-2180)});
     // Clear the end of the bridge rail before turning back towards the water.
-    Trails.Add({Point(-5910,-1016),Point(-5925,-800),Point(-5710,-530),Point(-5270,-60),
+    AddTrail(TEXT("millRoute"),{Point(-5910,-1016),Point(-5925,-800),Point(-5710,-530),Point(-5270,-60),
                 Point(-4870,310),Point(-4630,740),Point(-4630,990)});
-    Trails.Add(Glenoran::Lane());
+    AddTrail(TEXT("riverLane"),Glenoran::Lane());
+}
+const TArray<Point>& Valley::Trail(const FString& Key)const
+{
+    return Trails[TrailIndices.FindChecked(Key)];
+}
+TArray<TArray<Point>> Valley::MeadowTrails()const
+{
+    // Historic clearance mask predates the full village road and its spurs.
+    TArray<TArray<Point>> Mask;
+    for(const TCHAR* Key:TracedTrails)Mask.Add(Trail(Key));
+    for(const TCHAR* Key:{TEXT("bridge"),TEXT("steps"),TEXT("gate"),TEXT("stray"),TEXT("berry")})
+        Mask.Add(Trail(Key));
+    Mask.Add({Trail(TEXT("villageRoad"))[0],Point(-9300,-342)});
+    return Mask;
 }
 double Valley::TrailDistance(Point P,const TArray<Point>& R)
 {
