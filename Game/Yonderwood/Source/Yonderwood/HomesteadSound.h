@@ -1,5 +1,6 @@
 #pragma once
 #include "BucketMotion.h"
+#include "Footfall.h"
 #include "LoftMotion.h"
 #include "SheepStroke.h"
 #include <cmath>
@@ -20,7 +21,6 @@ struct HomesteadSound
     double ContactAt=-1.;
     bool Landing=false;
     static constexpr double Tail=.18;
-    bool Timber=false;
     double StepEnd=0.;
 
     struct Frame
@@ -115,27 +115,16 @@ struct HomesteadSound
         return (Start||Strike)&&Left>0.;
     }
 
-    static bool OnBoards(bool Inside,bool Bridge,double X,double Y)
+    int Footstep(double Now,Footfall& Steps,bool Audible)
     {
-        // Valley::Height also raises the plank-floored outbuilding and its sill.
-        return Inside||Bridge||(X>=616&&X<=1052&&Y>=-2180&&Y<=-1570)
-            ||(X>=568&&X<616&&std::abs(Y+1880)<106);
-    }
-
-    // One contact per camera bob. Travel already accounts for pace.
-    int Footstep(double Now,double Travel,bool Grounded,bool Audible)
-    {
-        const int Beat=int(Travel*.065/6.283185307179586+.25);
-        const bool Strike=Grounded&&Audible&&Beat>LastBeat;
-        if(Strike)StepEnd=Now+.25;
+        const int Sample=Steps.Consume(Audible);
+        if(Sample>=0)StepEnd=Now+.25;
         if(!Audible)StepEnd=0.;
-        LastBeat=Beat;
-        return Strike?2*int(Timber)+(Beat&1):-1;
+        return Sample;
     }
 private:
     Cue Pending=Cue::Quiet;
     double Started=-1.,End=0.,ActionEnd=0.,Due=0.;
-    int LastBeat=0;
     double LastShelf=-1.;
     bool Holding=false,Tucking=false,ShelfArmed=false;
 };

@@ -4,11 +4,17 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## A World With Weight
+## The Ground Beneath Us
 
-**`weight-02` · Unreal Engine 5.9 · tested on Apple silicon**
+**`ground-beneath-02` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
+
+Face away from the cottage and walk off the stone step. Try the same path with **R** for a run or hold **Shift** to sprint. Press **Space** as you leave the step. Follow the slope down to the bridge and listen for the change underfoot. Try again with an empty bucket from the barn, then put it back before supper.
+
+The [ground contact guide](Tools/footing_checks.md) explains how to check a new stretch of path, a raised floor or a bridge in another town.
+
+### A World With Weight
 
 Walk a few steps in the barnyard with an empty bucket. Turn, stop and watch the handle. Try again with water, then put the bucket back and lift the folded blanket. Make the same turn. Listen as you set each load down. You can hide the prompts with **H**.
 

@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "Footing.h"
 #include "Dom/JsonObject.h"
 
 namespace Farm
@@ -39,6 +40,7 @@ struct Valley
     static double Water(Point P);
     static double CreekSide(Point P);
     static double Bed(Point P);
+    static Footing::Support Ground(Footing::XY P);
     static double Height(Point P);
     static bool Indoors(Point P);
     static bool IsBridge(Point P);
@@ -49,7 +51,7 @@ struct Valley
         const Point Half(W*.5,L*.5);
         Walls.Add(FBox2D(P-Half,P+Half));
     }
-    bool CanStand(Point P,double Radius=26) const;
+    bool CanStand(Point P,double Radius=26,const Point* From=nullptr) const;
     double Depth(Point P) const;
     Point HisChair()const{return Places[0]-Point(86.,0.);}
     static Point HayRack(){return {-355,-452};}

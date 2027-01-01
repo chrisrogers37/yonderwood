@@ -1,4 +1,5 @@
 #include "../Game/Yonderwood/Source/Yonderwood/HomesteadSound.h"
+#include "../Game/Yonderwood/Source/Yonderwood/GroundSurface.h"
 #include <cassert>
 #include <random>
 using namespace Farm;
@@ -6,21 +7,32 @@ using Cue=HomesteadSound::Cue;
 
 static void Steps()
 {
-    assert(HomesteadSound::OnBoards(true,false,-338,-2765));
-    assert(HomesteadSound::OnBoards(false,true,-5344,-1016));
-    assert(HomesteadSound::OnBoards(false,false,700,-1880));
-    assert(HomesteadSound::OnBoards(false,false,592,-1880));
-    assert(!HomesteadSound::OnBoards(false,false,152,-1210));
+    auto Ground=[](Footing::XY P){
+        return GroundSurface::Sample(P,[](Footing::XY){return 0.;});
+    };
+    assert(Ground({-338,-2765}).Material==GroundSurface::Timber);
+    assert(Ground({-5344,-1016}).Material==GroundSurface::Timber);
+    assert(Ground({700,-1880}).Material==GroundSurface::Timber);
+    assert(Ground({592,-1880}).Material==GroundSurface::Timber);
+    assert(Ground({152,-1210}).Material==GroundSurface::Earth);
     HomesteadSound S;
-    assert(S.Footstep(0.,0.,true,true)==-1);
-    assert(S.Footstep(.4,78.,true,true)==1);
+    Footfall Steps;
+    auto Step=[&](Footing::XY P,double Time,int Id,bool Audible){
+        Steps.Receive({Footing::Kind::Step,P,Ground(P),Time,0.,std::uint64_t(Id)},Audible);
+        return S.Footstep(Time,Steps,Audible);
+    };
+    assert(S.Footstep(0.,Steps,true)==-1);
+    assert(Step({152,-1210},.4,1,true)==1);
     const double End=S.StepEnd;
-    assert(S.Footstep(.4,78.,true,true)==-1&&End==S.StepEnd);
-    S.Timber=true;
-    assert(S.Footstep(.9,176.,true,true)==2);
-    assert(S.Footstep(1.4,274.,false,true)==-1); // airborne
-    assert(S.Footstep(1.9,372.,true,false)==-1&&S.StepEnd==0.);
-    assert(S.Footstep(2.,372.,true,true)==-1);
+    assert(Step({152,-1210},.4,1,true)==-1&&End==S.StepEnd);
+    assert(Step({592,-1880},.9,2,true)==2);
+    Steps.Receive({Footing::Kind::Takeoff,{592,-1880},Ground({592,-1880}),1.4,306.,3},true);
+    assert(S.Footstep(1.4,Steps,true)==-1);
+    assert(Step({700,-1880},1.9,4,false)==-1&&S.StepEnd==0.);
+    assert(S.Footstep(2.,Steps,true)==-1);
+    Steps.Receive({Footing::Kind::Landing,{592,-1880},Ground({592,-1880}),2.2,-306.,5},true);
+    assert(S.Footstep(2.2,Steps,true)==7&&S.StepEnd==2.45);
+    assert(S.Footstep(2.3,Steps,true)==-1);
     assert(Acoustics::Step(0,.012,.1,.15)!=Acoustics::Step(2,.012,.1,.15));
     for(int I=0;I<4;++I)assert(Acoustics::Step(I,.249,.1,.15)==0.);
 }

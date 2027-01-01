@@ -341,13 +341,15 @@ TArray<uint8> RoadSamples(int Layer)
 TArray<uint8> StepSamples()
 {
     TArray<uint8> Bank;
-    Bank.SetNumUninitialized(4*StepBytes);
+    Bank.SetNumUninitialized(Farm::Footfall::BankSize*StepBytes);
     FRandomStream G(8164);
     double Low=0.,Mid=0.;
     for(int I=0;I<Bank.Num();I+=2){
         const double T=double(I%StepBytes)/(2*Rate),N=G.FRandRange(-1,1);
         Low+=.053*(N-Low); Mid+=.54*(N-Mid);
-        const double Y=Farm::Acoustics::Step(I/StepBytes,T,Low,Mid);
+        const int Index=I/StepBytes;
+        const double Y=Farm::Acoustics::Step(Farm::Footfall::Variant(Index),T,Low,Mid)
+                      *Farm::Footfall::Gain(Index);
         const int16 Value=int16(32767*FMath::Clamp(Y,-.98,.98));
         Bank[I]=Value&255;Bank[I+1]=(Value>>8)&255;
     }
@@ -493,7 +495,6 @@ void AWalker::CottageSound(Farm::Aim Item)
 void AWalker::UpdateAudio(float Dt)
 {
     auto& Foley=Day.Foley;
-    Foley.Timber=Farm::HomesteadSound::OnBoards(Day.Inside,Farm::Valley::IsBridge(Farm::XY(Position)),Position.X,Position.Y);
     if(HomesteadVoice){
         const bool Start=Foley.Advance({Day.Time,Day.Loft,Day.Bucket,Day.ShutterStart,
             Day.ClosedShutters.Contains(Day.ShutterIndex),Day.Ewe.Holding==Farm::Supply::Blanket,
@@ -561,8 +562,8 @@ void AWalker::UpdateAudio(float Dt)
         const float Gain=Levels[I]*Prefs.Volume;
         if(I==StepsLayer){
             auto* W=Waves[I].Get();
-            const bool Grounded=Day.Moving&&Day.Jump==0&&!Day.Loft.Active();
-            const int Step=Foley.Footstep(Day.Time,Day.Travel,Grounded,Gain>0);
+            // The contact carries the material, even after an edge crossing.
+            const int Step=Dt>0||Gain<=0?Foley.Footstep(Day.Time,Day.StepsTaken,Gain>0):-1;
             if(Step>=0){
                 W->ResetAudio();
                 W->QueueAudio(Samples[I].GetData()+Step*StepBytes,StepBytes);

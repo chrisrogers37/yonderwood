@@ -24,7 +24,7 @@ struct BlanketFold
         Draw=Smooth(T);
         Walk=std::clamp(Walk+Dt*(Moving?6.:-4.),0.,1.);
         const double Step=Smooth(Walk)*Draw;
-        const double Phase=Travel*.058;
+        const double Phase=Travel*.065;
         Bob=Step*std::sin(Phase);
         Sway=Step*std::sin(Phase-.6);
 

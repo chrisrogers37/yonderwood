@@ -1,5 +1,6 @@
 #include "Evening.h"
 #include "Woodwork.h"
+#include "FootingPath.h"
 #include "YardWear.h"
 #include "Components/PointLightComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -174,6 +175,16 @@ double AWalker::DoorGap(Point P,double Open)const
 {
     V Local=SwingAt(Open).UnrotateVector(V(P,0)-Hinge);
     return FMath::Sqrt(Sq(Local.X)+Sq(Local.Y-FMath::Clamp(Local.Y,0.,138.)));
+}
+
+bool AWalker::ClearsDoor(Point From,Point To,double Open)const
+{
+    // Keep the original endpoint and retreat test, then check the swept path.
+    const double Gap=DoorGap(To,Open);
+    if(Gap<31. && Gap<DoorGap(From,Open))return false;
+    const V Tip=Hinge+SwingAt(Open).RotateVector(V(0,138,0));
+    return FootingPath::ClearsSegment({From.X,From.Y},{To.X,To.Y},
+                                      {Hinge.X,Hinge.Y},{Tip.X,Tip.Y},31.);
 }
 
 void AWalker::UpdateDoor(float Dt)
@@ -406,14 +417,19 @@ void AWalker::HomeDetails()
         }
         Blooms({-311,Side+S*58,77},{1,0,0});
     }
-    Hew(Oak,G,{-621,-2984,247},{-621,-2984,382},18,16,Log());
+    // Leave the centre of the entry clear even at the apex of a jump
+    // launched from the upper tread. Shorten only the hanging trim.
+    constexpr double Tip=256.;
+    constexpr double Apex=22.+Life::StandingEyeHeight+Footing::Launch*Footing::Launch/(2.*Footing::Gravity);
+    static_assert(Tip>Apex+12., "Porch pendant obstructs the jumping player's view");
+    Hew(Oak,G,{-621,-2984,Tip+13},{-621,-2984,382},18,16,Log());
     // Pegged bargeboards and a tapered pendant beneath the king post.
     for(double S:{-1.,1.}){
         for(double Y:{16.,147.,160.})
             Oak.Rod({-621,-2984+S*Y,356-Y*.55},{-633,-2984+S*Y,356-Y*.55},2.8,2.5,Dye(0x90633c));
     }
-    Oak.Rod({-621,-2984,255},{-621,-2984,247},13,12,Dark,8);
-    Oak.Rod({-621,-2984,247},{-621,-2984,234},10,3,Dye(0x785032),8);
+    Oak.Rod({-621,-2984,Tip+21},{-621,-2984,Tip+13},13,12,Dark,8);
+    Oak.Rod({-621,-2984,Tip+13},{-621,-2984,Tip},10,3,Dye(0x785032),8);
     Oak.Box({-464,-2984,259},{37,207,19},Dark);
     // A working chimney above the tiled ridge.
     Masonry.Box({-25,-3385,683},{108,78,276},Surface(Dye(0x554640),.5f));

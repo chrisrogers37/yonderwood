@@ -475,7 +475,7 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("weight_contacts"),Day.Foley.Contacts);
     State->SetNumberField(TEXT("home_contact"),int(Day.Foley.LastContact));
     State->SetNumberField(TEXT("home_contact_at"),Day.Foley.ContactAt);
-    State->SetBoolField(TEXT("timber"),Day.Foley.Timber);
+    State->SetBoolField(TEXT("timber"),Day.Feet.Floor.Material==1);
     State->SetNumberField(TEXT("mouse_age"),Day.Road.MouseAge);
     State->SetBoolField(TEXT("mouse_out"),Parts.FindChecked(TEXT("RoadMouse"))->IsVisible());
     State->SetNumberField(TEXT("chime_age"),Day.Road.ChimeAge);
@@ -695,6 +695,19 @@ TSharedRef<FJsonObject> AWalker::Snapshot() const
     State->SetNumberField(TEXT("menu"),Menu);
     State->SetNumberField(TEXT("stance"),Day.Stance);
     State->SetNumberField(TEXT("jump"),Day.Jump);
+    State->SetBoolField(TEXT("grounded"),!Day.Feet.Airborne&&!Day.Loft.Active());
+    State->SetNumberField(TEXT("footing_z"),Day.Feet.Floor.Z);
+    State->SetNumberField(TEXT("foot_region"),Day.Feet.Floor.Region);
+    State->SetNumberField(TEXT("foot_material"),Day.Feet.Floor.Material);
+    State->SetNumberField(TEXT("foot_phase"),Day.Feet.Phase);
+    State->SetNumberField(TEXT("takeoffs"),Day.StepsTaken.Takeoffs);
+    State->SetNumberField(TEXT("landings"),Day.StepsTaken.Landings);
+    State->SetNumberField(TEXT("strides"),Day.StepsTaken.Strides);
+    State->SetNumberField(TEXT("foot_sounds"),Day.StepsTaken.Queued);
+    State->SetNumberField(TEXT("hit_material"),Day.StepsTaken.HitMaterial);
+    State->SetNumberField(TEXT("hit_x"),Day.StepsTaken.Hit.X);
+    State->SetNumberField(TEXT("hit_y"),Day.StepsTaken.Hit.Y);
+    State->SetNumberField(TEXT("hit_time"),Day.StepsTaken.HitTime);
     State->SetNumberField(TEXT("seed"),Map.Seed);
     State->SetNumberField(TEXT("blocked"),Blocked);
     State->SetNumberField(TEXT("audio_sources"),Sounds.Num());
@@ -797,6 +810,7 @@ void AWalker::Rehearse(AHands* Hands)
         if(Op==TEXT("fixture")){
             // Explicit, isolated test starts only. Route runs use the input driver below.
             Position=Farm::Valley::At({Num(1),Num(2)});
+            Day.SetFooting(Farm::XY(Position));
             Day.Inside=Farm::Valley::Indoors(Farm::XY(Position));return;
         }
         if(Op==TEXT("go")){
