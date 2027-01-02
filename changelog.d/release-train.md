@@ -1,0 +1,1 @@
+Contributors can run portable source checks locally or on a pull request. Release leads can group approved changes, compare recorded performance and plan native Mac and Windows packages. The verifier rechecks saved walks before reuse.

@@ -16,12 +16,12 @@ class ForecastWalk(unittest.TestCase):
         cached = Mock(side_effect=[{"seconds": 1}, None])
         with tempfile.TemporaryDirectory() as tmp, patch("playtest.test") as launch, patch.dict(
             verify.__globals__, CASES=("forecast_walk", "market_time"), previous=cached,
-            sp=Mock(), host=dict, harness_id=str, check_rules=lambda log: {},
+            sp=Mock(), host=dict, check_rules=lambda log: {},
             recovery_trial=dict, add_check=Mock(side_effect=[True, False])
         ):
             folder = Path(tmp)
-            verify(folder, folder, {"revision": "test", "seconds": 0}, {}, True)
-        launch.assert_called_once_with("market_time")
+            verify(folder, folder, {"revision": "test", "seconds": 0}, {"sha256": "package"}, True)
+        launch.assert_called_once_with("market_time", folder / "Yonderwood.app", package="package")
 
     def test_controller_and_restore(self):
         walk = forecast_walk()
