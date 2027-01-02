@@ -421,7 +421,8 @@ void AFarmHUD::DrawHUD()
         default:Verb=TEXT("Set this place");break;
     }
     Rect(439,Y,402,46,Ink);Rect(450,Y+8,97,29,Gold);
-    Text(W->Binding(TEXT("Use"))+TEXT(" / Click"),498,Y+13,Ink,.98,1);
+    const bool ClickOnly=D.Looking==Aim::LeaveLoft&&D.HatchClickOnly;
+    Text(ClickOnly?FString(TEXT("Click")):W->Binding(TEXT("Use"))+TEXT(" / Click"),498,Y+13,Ink,.98,1);
     Text(Verb,565,Y+13,Paper,1.1);
     if(D.Doing!=Aim::None)Rect(440,Y+43,400*D.Contact/D.TargetTime,3,Gold);
 }

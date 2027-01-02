@@ -218,6 +218,7 @@ struct Life
     }
     Stitch WomanState=Stitch::Mending;
     Aim Looking=Aim::None,Doing=Aim::None;
+    bool HatchClickOnly=false;
     FVector Target=FVector::ZeroVector;
     int Find(int Where)const{return Bowls[0]==Where?0:(Bowls[1]==Where?1:-1);}
     // A target can remain in view during a reach or cooldown. Both the input

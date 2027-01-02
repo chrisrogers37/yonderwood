@@ -146,6 +146,11 @@ def world_reacts_walk():
     upstairs = dict(z=344, target=Aim.NONE, **LANDED)
     w.key().mark('side_key', shutter_starts=2, **upstairs, **LOFT_SHUT)
     w.up('LeftMouseButton').wait(1.).mark('side_click', shutter_starts=3, **upstairs, **LOFT_OPEN)
+    # Pointer over the hatch, view still outside the keyboard cone.
+    w.look(135, -33).do('pointer', .88, .50).down('LeftMouseButton').wait(.15)
+    w.shot('hatch_pointer', target=Aim.LeaveLoft, z=344, **visible, **LANDED)
+    w.key().mark('hatch_key', z=344, **LANDED)
+    w.up('LeftMouseButton').wait(2.85).mark('hatch_click', **BOTTOM)
     w.reset().at(83, -4030).look(90, -12).key().mark('outside', inside=False, shutter_hint='',
                                                     shutter_starts=0, **LOFT_OPEN)
     w.at(114, -3744).look(-102, -12).option(21, 'Enter').key('F').close().wait(.3)

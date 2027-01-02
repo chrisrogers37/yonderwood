@@ -52,6 +52,8 @@ class WorldReacts(unittest.TestCase):
                 ('side_offer', 'hint', 'E / Click   Open shutters'), ('side_key', 'shutter_starts', 3),
                 ('side_key', 'climbing', True), ('side_key', 'target', Aim.LeaveLoft), ('side_key', 'ladder_phase', .98),
                 ('side_click', 'z', 22), ('side_click', 'climbing', True), ('side_click', 'shutter_starts', 2),
+                ('hatch_pointer', 'target', Aim.NONE), ('hatch_key', 'climbing', True),
+                ('hatch_key', 'z', 22), ('hatch_click', 'z', 344),
                 ('prompt', 'hud', False), ('outside', 'shutters_closed', 1), ('reverse', 'prompts', False),
                 ('reach', 'left_grip', 'free'), ('latch', 'loft_left', 83.),
                 ('held', 'clock_seconds', 39.9), ('held', 'home_sound_left', .2),

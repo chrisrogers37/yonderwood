@@ -679,9 +679,11 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     else if(P.Y < -3424){if(HandleWindow(5,6))return;}
     if(D.Inside && Position.Z>=340 && Valley::Indoors(P)){
         const FVector Hatch(-265,-2650,395);
-        const double Alignment=(Hatch-Head).GetSafeNormal()|(MouseAim?Pointer:View);
-        if(LoftMotion::AtHatch(P.Y,Alignment)){
+        const FVector Direction=(Hatch-Head).GetSafeNormal();
+        const bool CanUse=LoftMotion::AtHatch(P.Y,Direction|View);
+        if(MouseAim?LoftMotion::AtHatch(P.Y,Direction|Pointer):CanUse){
             D.Looking=Aim::LeaveLoft;
+            D.HatchClickOnly=!CanUse;
             D.Target=Hatch;
             if(Press||(H->Click&&MouseAim))BeginLadder(false);
         }
