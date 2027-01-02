@@ -206,17 +206,26 @@ def check_proof(proof):
                 f"Supply a short public description of {key}")
 
 
+def check_proofs(proofs):
+    require(isinstance(proofs, list) and 1 <= len(proofs) <= 2, "One proof per platform")
+    for proof in proofs:
+        check_proof(proof)
+    platforms = {proof["platform"] for proof in proofs}
+    require(len(platforms) == len(proofs), "Duplicate platform")
+    digests = {proof[key] for proof in proofs for key in ("sha256", "tree")}
+    require(len(digests) == 2 * len(proofs), "Each ZIP and extracted tree needs a distinct digest")
+    require(len({(p["revision"], p["build"], p["terms"]) for p in proofs}) == 1,
+            "Mixed source or terms")
+    return platforms
+
+
 def review(packet):
     require(set(packet) == {"draft", "proofs", "tag"} and type(packet["draft"]) is int
             and packet["draft"] > 0, "Expected a draft release ID, tag and proof list")
     proofs = packet["proofs"]
-    require(isinstance(proofs, list) and 1 <= len(proofs) <= 2, "One proof per platform")
-    for proof in proofs:
-        check_proof(proof)
+    platforms = check_proofs(proofs)
     first = proofs[0]
     revision, build_id = first["revision"], first["build"]
-    platforms = {proof["platform"] for proof in proofs}
-    require(len(platforms) == len(proofs), "Duplicate platform")
     canonical = f"playtest-{build_id}"
     extra = {canonical + "-" + target.lower() for target in platforms} if len(proofs) == 1 else set()
     require(packet["tag"] in {canonical, *extra}, "Wrong playtest tag")
@@ -225,13 +234,12 @@ def review(packet):
     farm = native.git("show", f"{revision}:Game/Yonderwood/Content/Tuning/farm.json")
     require(json.loads(farm)["build"] == build_id, "Build differs from the reviewed revision")
     terms = subprocess.check_output(["git", "show", f"{revision}:docs/{TERMS}"], cwd=native.ROOT)
+    require(first["terms"] == hashlib.sha256(terms).hexdigest(), "Wrong playtest terms")
     notes = [f"Free playtest **{build_id}** at [{revision}](https://github.com/{REPO}/commit/{revision}).",
              "Download your game ZIP under Assets. Extract it completely and read PLAYTEST-TERMS.txt. "
              "Open Yonderwood.app or the top-level Yonderwood.exe. Leave system protections in place.",
              "WASD to walk, drag to look, E to interact, Esc to pause. Quitting resets the outing."]
     for proof in proofs:
-        require((proof["revision"], proof["build"], proof["terms"]) ==
-                (revision, build_id, hashlib.sha256(terms).hexdigest()), "Mixed source or terms")
         notes.append(f"### {proof['zip']}\n\nSHA-256 `{proof['sha256']}`"
                      + f"\n\nTested on {proof['system']}. Prerequisites and signing · "
                      + f"{proof['prerequisites']}. {proof['signing']}.\n\nLimitations · {proof['limitations']}")
@@ -249,7 +257,23 @@ def api(endpoint, data=None):
     return json.loads(subprocess.check_output(command, input=json.dumps(data).encode() if data else None))
 
 
+def verify_original(tag, proof):
+    original = api("releases/tags/" + tag)
+    require(original["tag_name"] == tag and original["draft"] is False
+            and original["prerelease"] is True and original["target_commitish"] == proof["revision"],
+            "Expected the original published pre-release at the tested commit")
+    assets = original["assets"]
+    require(len(assets) == 1, "Expected exactly one original platform")
+    asset = assets[0]
+    other = "Win64" if proof["platform"] == "Mac" else "Mac"
+    require(asset["name"] == filename(other, proof["build"]) and asset["state"] == "uploaded"
+            and asset["size"] > 0 and re.fullmatch("sha256:[a-f0-9]{64}", asset["digest"] or "")
+            and asset["digest"] != "sha256:" + proof["sha256"],
+            "Expected the other platform with a distinct published ZIP")
+
+
 def verify_draft(packet, release, draft):
+    check_proofs(packet["proofs"])
     proof = packet["proofs"][0]
     require(release["id"] == packet["draft"] and release["draft"] is draft
             and release["prerelease"] is True and release["tag_name"] == packet["tag"]
@@ -259,7 +283,10 @@ def verify_draft(packet, release, draft):
             and sorted((a["name"], a["digest"], a["size"]) for a in assets)
             == sorted((p["zip"], "sha256:" + p["sha256"], p["bytes"]) for p in packet["proofs"]),
             "Staged ZIPs differ from approved proofs")
-    for tag in {packet["tag"], "playtest-" + proof["build"]}:
+    canonical = "playtest-" + proof["build"]
+    if packet["tag"] != canonical:
+        verify_original(canonical, proof)
+    for tag in {packet["tag"], canonical}:
         ref = api("git/ref/tags/" + tag)
         require(ref["ref"] == "refs/tags/" + tag and ref["object"]["type"] == "commit"
                 and ref["object"]["sha"] == proof["revision"], "Wrong lightweight tag")

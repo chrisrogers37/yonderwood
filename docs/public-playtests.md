@@ -120,7 +120,8 @@ python -B Tools/playtest_release.py attest <bundle> <extracted> --tested-sha256 
    at the tested commit. Stage **only** verified player ZIPs in a new
    unpublished pre-release draft with that tag and explicit full SHA target.
    For a later platform use a separate tag ending in `-win64` or `-mac`
-   at the very same commit. Keep the original release unchanged. For example,
+   at the very same commit. The original published pre-release must contain
+   only the other platform with a distinct ZIP hash. Keep it unchanged. For example,
    with the actual values substituted, use the GitHub CLI from the public repo.
 
 ```text

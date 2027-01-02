@@ -156,12 +156,12 @@ class PlaytestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ZIP changed"):
             release.attest(args)
 
-    def test_mac_stage_signs_copy_and_preserves_mode(self):
-        stage = self.output / "stage"
-        exe = stage / "Yonderwood.app/Contents/MacOS" / release.SHIPPING
+    def mac_stage(self, output):
+        stage = output / "stage"
         source = release.plan("Mac")
         self.simulate(source["commands"][1], None)
-        self.output.mkdir()
+        output.mkdir()
+
         def simulate(command, **kwargs):
             if command[0] == "/usr/bin/ditto":
                 shutil.copytree(command[1], command[2])
@@ -174,7 +174,12 @@ class PlaytestTests(unittest.TestCase):
         rights = dict(release.SANDBOX, **{"com.apple.security.get-task-allow": True})
         with patch.object(release, "entitlements", side_effect=[rights, release.SANDBOX]), \
              patch.object(subprocess, "run", side_effect=simulate):
-            receipt = release.stage(source, self.output)
+            return release.stage(source, output)
+
+    def test_mac_stage_signs_copy_and_preserves_mode(self):
+        receipt = self.mac_stage(self.output)
+        stage = self.output / "stage"
+        exe = stage / "Yonderwood.app/Contents/MacOS" / release.SHIPPING
         self.assertEqual(plistlib.loads((self.output / "sandbox.plist").read_bytes()), release.SANDBOX)
         with ZipFile(self.output / receipt["zip"]) as archive:
             self.assertTrue(archive.getinfo(exe.relative_to(stage).as_posix()).external_attr >> 16 & 0o100)
@@ -198,13 +203,33 @@ class PlaytestTests(unittest.TestCase):
     def test_reject_mixed_or_incomplete_proofs(self):
         packet, _, _ = self.draft()
         windows = packet["proofs"][0]
-        mac = dict(windows, platform="Mac", zip=release.filename("Mac", self.build))
-        self.assertIn(mac["zip"], release.review(dict(packet, proofs=[windows, mac]))["notes"])
+        mac = dict(self.mac_stage(self.base / "mac"), passed=release.CHECKS, **self.description)
         for proofs in ([], [windows, windows], [windows, dict(mac, revision="0" * 40)],
                        [windows, dict(mac, build="other")], [dict(windows, terms="0" * 64)],
                        [dict(mac, passed="launch")], [dict(mac, configuration="Development")]):
             with self.assertRaises(ValueError):
                 release.review(dict(packet, proofs=proofs))
+
+    def test_dual_release_requires_independent_artifacts(self):
+        packet, draft, ref = self.draft()
+        windows = packet["proofs"][0]
+        mac = dict(self.mac_stage(self.base / "mac"), passed=release.CHECKS, **self.description)
+        copied = dict(windows, platform="Mac", zip=mac["zip"])
+        for candidate in (mac, copied, dict(mac, sha256=windows["sha256"]),
+                          dict(mac, tree=windows["tree"]), dict(mac, tree=windows["sha256"])):
+            packet["proofs"] = [windows, candidate]
+            draft["assets"][1:] = [dict(state="uploaded", name=candidate["zip"],
+                                        digest="sha256:" + candidate["sha256"], size=candidate["bytes"])]
+            with self.subTest(proof=candidate), patch.object(release, "api", return_value=ref) as api:
+                if candidate is mac:
+                    self.assertIn(mac["zip"], release.review(packet)["notes"])
+                    release.verify_draft(packet, draft, True)
+                else:
+                    with self.assertRaisesRegex(ValueError, "distinct"):
+                        release.review(packet)
+                    with self.assertRaisesRegex(ValueError, "distinct"):
+                        release.verify_draft(packet, draft, True)
+                    api.assert_not_called()
 
     def test_publication_can_only_patch_the_exact_draft(self):
         packet, draft, ref = self.draft()
@@ -222,14 +247,30 @@ class PlaytestTests(unittest.TestCase):
         tag = self.tag + "-win64"
         packet["tag"] = draft["tag_name"] = tag
         release.review(packet)
-        def lookup(endpoint):
-            return dict(ref, ref=endpoint.removeprefix("git/").replace("ref/", "refs/"))
-        with patch.object(release, "api", side_effect=lookup) as api:
+        mac = self.mac_stage(self.base / "mac")
+        asset = dict(state="uploaded", name=mac["zip"], digest="sha256:" + mac["sha256"], size=mac["bytes"])
+        original = dict(draft, id=21, tag_name=self.tag, draft=False, assets=[asset])
+        endpoint = "releases/tags/" + self.tag
+        responses = {endpoint: original, "git/ref/tags/" + self.tag: ref,
+                     "git/ref/tags/" + tag: dict(ref, ref="refs/tags/" + tag)}
+        with patch.object(release, "api", side_effect=responses.__getitem__) as api:
             release.verify_draft(packet, draft, True)
-        self.assertEqual({call.args[0] for call in api.call_args_list},
-                         {"git/ref/tags/" + self.tag, "git/ref/tags/" + tag})
+        self.assertEqual({call.args[0] for call in api.call_args_list}, set(responses))
         with self.assertRaises(ValueError):
             release.review(dict(packet, tag=self.tag + "-mac"))
+
+        windows = draft["assets"][0]
+        for invalid in (dict(original, draft=True), dict(original, prerelease=False),
+                        dict(original, target_commitish="main"), dict(original, tag_name=tag),
+                        dict(original, assets=[]), dict(original, assets=[windows, asset]),
+                        dict(original, assets=[dict(asset, name=windows["name"])]),
+                        dict(original, assets=[dict(asset, state="new")]),
+                        dict(original, assets=[dict(asset, digest=None)]),
+                        dict(original, assets=[dict(asset, digest=windows["digest"])])):
+            responses[endpoint] = invalid
+            with self.subTest(invalid=invalid), patch.object(release, "api", side_effect=responses.__getitem__):
+                with self.assertRaises(ValueError):
+                    release.verify_draft(packet, draft, True)
 
     def test_unapproved_packet_and_wrong_dispatch_fail_before_api(self):
         packet, _, _ = self.draft()
