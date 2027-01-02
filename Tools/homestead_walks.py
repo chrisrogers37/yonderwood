@@ -44,7 +44,7 @@ def homestead_walk():
     w.go(-332, -2984).look(27, -10).wait(.5).shot('entry', hud=False, inside=True, timber=True, **OPEN)
     w.go(-338, -2765).look(95, -3).mark('ladder', target=Aim.ClimbLoft).key().wait(2.85)
     w.look(-97, -12).shot('loft', hud=False, **TOP)
-    w.go(-82, -3275).look(-90, -11).mark('loft_window', hint='E / Click   Close shutters')
+    w.go(-82, -2650).look(90, -16).mark('loft_window', hint='E / Click   Close shutters')
     w.key().wait(.3).shot('loft_reach', hud=False, shutters_open=5, shutters_shut=0, **REACH)
     w.wait(.6).go(-126, -2720).look(-100, -10)
     w.shot('loft_closed', hud=False, target=Aim.LeaveLoft, shutters_closed=1, shutters_shut=1, shutters_open=5)

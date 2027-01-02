@@ -30,8 +30,8 @@ int main()
     // Register either the loft or the bedroom as the local opening. Each
     // listener hears only the nearby one, even with both shutters wide.
     struct Point { double X,Y,Z; };
-    const Point Windows[]={{-82,-3424,485},{83,-3890,160}};
-    const Point Eyes[]={{-82,-3275,508},{114,-3744,186}};
+    const Point Windows[]={{-82,-2544,485},{83,-3890,160}};
+    const Point Eyes[]={{-82,-2650,508},{114,-3744,186}};
     const auto Range=[](Point A,Point B){
         return std::hypot(A.X-B.X,A.Y-B.Y,A.Z-B.Z);
     };
