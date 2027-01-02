@@ -123,6 +123,13 @@ class PlaytestTests(unittest.TestCase):
             self.assertEqual(os.environ["DEVELOPER_DIR"], str(self.base))
             self.assertEqual(build.ENV["DEVELOPER_DIR"], str(default))
 
+    def test_explicit_empty_mac_sdk_cannot_resolve_to_the_checkout(self):
+        with patch.dict(os.environ, DEVELOPER_DIR=""):
+            with self.assertRaisesRegex(ValueError, "DEVELOPER_DIR"):
+                with release.native_environment("Mac"):
+                    self.fail("Empty SDK reached the builder")
+            self.assertEqual(os.environ["DEVELOPER_DIR"], "")
+
     def test_wrong_source_or_dirty_output_blocks_native_tools(self):
         with self.assertRaises(ValueError):
             release.package("Win64", "0" * 40, self.build, self.output)

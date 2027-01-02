@@ -170,6 +170,7 @@ def native_environment(target):
     if target != "Mac":
         yield
         return
+    require(os.environ.get("DEVELOPER_DIR") != "", "Unset DEVELOPER_DIR or set it to Xcode's developer directory")
     default = build.ENV["DEVELOPER_DIR"]
     use_default = "DEVELOPER_DIR" not in os.environ and Path(default).is_dir()
     if use_default:
