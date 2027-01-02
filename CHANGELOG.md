@@ -1,6 +1,6 @@
 # Playtest notes
 
-## cottage-layout-01 · The Window Above the Kitchen
+## cottage-layout-02 · The Window Above the Kitchen
 
 1 January 2027 · Climb up from the kitchen and look across the writing desk. Light now reaches the quilt from the opposite gable. Follow the flue to the roof, find the small boots and try the shutters. Turn toward the open hatch to climb down.
 

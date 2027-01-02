@@ -6,7 +6,7 @@ You start on a cottage step, between a kitchen garden and a road through the woo
 
 ## The Window Above the Kitchen
 
-**`cottage-layout-01` · Unreal Engine 5.9 · tested on Apple silicon**
+**`cottage-layout-02` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 

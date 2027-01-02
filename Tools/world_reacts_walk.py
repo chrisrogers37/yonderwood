@@ -1,7 +1,7 @@
 """One walk from the garden to the loft and barn, then matched aperture trials."""
 from math import cos, sin
 
-from homestead_walks import BOTTOM, LANDED, OPEN, SHUT, REACH, approach_hatch, climb_to_window
+from homestead_walks import BOTTOM, LANDED, OPEN, SHUT, REACH, approach_hatch, approach_window, climb_to_window
 from interaction_ids import Aim
 from probe import check
 
@@ -109,8 +109,11 @@ def world_reacts_walk():
     w.go(-882, -2895).aim((-1038, -2693, 98)).shot('garden', hud=False, inside=False)
     w.wait(.92).shot('garden_later', hud=False, inside=False)
     w.go(-530, -2984).look(0, -6).go(-332, -2984).look(27, -10).wait(.5)
-    climb_to_window(w.go(-338, -2765)).mark('ready', hint=CLOSE, shutter_starts=0, foot_sounds=(1, 200),
-                                           weight_contacts=0, **LOFT_OPEN)
+    # The new window is less than a stride from the ladder. Walk across
+    # the rug and back so this trial still checks audible steps before use.
+    climb_to_window(w.go(-338, -2765)).go(-82, -3090)
+    approach_window(w).mark('ready', hint=CLOSE, shutter_starts=0, foot_sounds=(1, 200),
+                            weight_contacts=0, **LOFT_OPEN)
     w.key().mark('latch', shutter_starts=1, shutter_hint='', loft_left=90., loft_right=90., home_sound=4)
     w.wait(.28).shot('reach', hud=False, shutter_starts=1, **MOVING)
     w.key('Escape').mark('paused', menu=0, wind_paused=True, shutter_starts=1, **MOVING)

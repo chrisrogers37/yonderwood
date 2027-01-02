@@ -40,6 +40,7 @@ class WorldReacts(unittest.TestCase):
         self.assertNotIn('fixture ', main)
         self.assertNotIn('survey ', main)
         self.assertIn('shot garden', main)
+        self.assertLess(main.index('go -82 -3090 '), main.index('record ready'))
         self.assertLess(main.index('shot settled'), main.index('shot again'))
         self.assertLess(main.index('shot again'), main.index('shot water'))
         self.assertEqual(rest.count('fixture -338 -2765'), 5)
