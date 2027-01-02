@@ -15,8 +15,14 @@ from build import ROOT, ENV, version, inputs
 from install import fingerprint, Releases, recovery_trial
 from probe import CODES, check
 
-CASES = ('storm_walk','valley_weather_views','valley_weather_motion','climate_crossing','forecast_walk','climate_walk','bend_walk','place_sound_walk','place_sound_mix','place_sound_controls','village_kit','readable_river','canopy_walk','menu_walk','settlement_walk','settlement_reverse','portable_walk','distant_walk','nearby_walk','place_walk','world_reacts_walk','footing_walk','footing_jump_60','footing_jump_120','weight_walk','weight_walk_60','weight_walk_120','resident_walk','free_hand_walk','offer_walk','placement_walk','contact_walk','village_motion','village_views','homestead_motion','homestead_walk','homestead_details','homestead_views','weather_views','weather_motion','medieval_views','landscape_views','road_walk','travel_pace','pasture_stay','pasture_controls','hands_stress','spoon_angles','living_kitchen','kitchen_choices','living_garden','garden_return','garden_binding_walk','chamomile','herb_details','market_life','wild_banks','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','borrowed_jar','potter_visit','jar_choices','preserves','jam_clock','berry_trail','seeds','seeds_lunch','shared_supper','candlelight','arms','lunch','picnic','lunch_clock','care','woodland','supplies','pasture','garden_clock','garden','garden_field','supper','homefront','pointer','first','bridge','lake','west','sheep','mixed','reverse','interruptions',
-         'movement','outskirts','options','quiet','keys','navigation','market_time','performance','window')
+def load_checks():
+    # A missing test in a new checkout must not prevent rollback.
+    from check_catalog import catalog
+    global CATALOG, CASES, RULES
+    CATALOG = catalog()
+    CASES = tuple(CATALOG.cases)
+    RULES = CATALOG.rules
+
 ISSUES = [
     'The test yards and west road extension appear only in rehearsals. Distant definitions have no rendered town. Normal play has no extra settlement or save.',
     'The livestock yard is an exterior study. The cattle are scenery. No new residents, interiors or story.',
@@ -70,48 +76,12 @@ def candidate():
     return folder,evidence,info,stamp
 
 def harness_id():
-    return hashlib.sha256(b''.join((ROOT/'Tools'/f).read_bytes() for f in
-        ('climate_crossing_data.py','climate_crossing_profile.py','climate_crossing_proof.py',
-         'climate_crossing_walk.py','test_climate_boundary.cpp','test_climate_crossing.cpp',
-         'test_climate_crossing_continuity.cpp','test_climate_crossing_import.cpp',
-         'test_climate_crossing_data.py','test_climate_crossing_profile.py',
-         'test_climate_crossing_proof.py','test_climate_crossing_walk.py','forecast_walk.py','test_forecast_walk.py','weather_observations.py','test_weather_observations.py',
-         'test_weather_clock.cpp','test_weather_draw.cpp','test_weather_transition.cpp','test_weather_endpoint.cpp',
-         'test_weather_schedule.cpp','climate_walk.py','test_climate_walk.py','climate_proof.py','test_climate_proof.py',
-         'test_climate_catalog.cpp','test_climate_import.cpp',
-         'place_sound_walk.py','place_sound_levels.py','test_place_sound_walk.py',
-         'test_place_emitters.cpp','test_sound_screen.cpp','test_wheel_sound.cpp','test_place_voices.cpp',
-         'test_mill_sound_site.cpp','village_walk.py','test_village_walk.py','test_village_kit.cpp','test_village_plans.cpp',
-         'test_village_contacts.cpp','test_village_foundation.cpp',
-         'river_walk.py','test_river_walk.py','test_river_site.cpp','test_river_passage.cpp','test_river_landing.cpp','test_river_banks.cpp','test_river_routes.cpp',
-         'canopy_walk.py','test_canopy_walk.py','test_canopy_integration.py','test_canopy.cpp','test_canopy_species.cpp','test_canopy_placement.cpp','test_canopy_distance.cpp','test_canopy_crown.cpp',
-         'interaction_ids.py','test_interaction_ids.py','fixtures/interaction_ids.json',
-         'menu_walk.py','test_menu_walk.py','test_pause_menu.cpp',
-         'build_boundaries.py','test_build_boundaries.py',
-         'bend_report.py','bend_route.py','bend_walk.py','test_bend_approach.cpp','test_bend_detail.cpp','test_bend_meshes.cpp','test_bend_ownership.cpp','test_bend_report.py','test_bend_route.py','test_bend_walk.py','run_settlement_profile.py','settlement_history.py','settlement_profile.py','settlement_walk.py','test_run_settlement_profile.py','test_settlement_history.py','test_settlement_home.cpp','test_settlement_neighbor.cpp','test_settlement_profile.py','test_settlement_route.cpp','test_settlement_scale.cpp','test_settlement_trial.cpp','test_settlement_walk.py',
-         'portable_walk.py','test_portable_walk.py','test_portable_roundtrip.py','fixtures/portable-world-v1.txt','test_portable_world.cpp','test_portable_codec.cpp','test_portable_transfer.cpp','test_portable_recovery.cpp','test_portable_roundtrip.cpp','test_portable_fixture.cpp','distant_walk.py','test_distant_walk.py','test_distant_time.cpp','test_distant_time.py',
-         'test_outing_clock.cpp','test_dawn_schedule.cpp','test_garden_dawn.cpp','test_resident_work.cpp',
-         'nearby_walk.py','test_nearby_walk.py','nearby_fixtures.h','test_nearby_index.cpp','test_nearby_support.cpp','test_nearby_target.cpp','test_nearby_bells.cpp','test_nearby_scale.cpp','test_nearby_queries.cpp','place_walk.py','test_place_walk.py','test_place_routes.py','test_place_definition.cpp','test_place_frame.cpp','test_place_registry.cpp','test_place_behavior.cpp','test_place_examples.cpp','world_reacts_walk.py','test_world_reacts_walk.py','window_mix.py','test_window_mix.py','test_breeze_response.cpp','test_shutter_contact.cpp','test_shutter_linen.cpp','test_trough_breeze.cpp','test_window_wind.cpp',
-         'footing_walk.py','test_footing_walk.py','test_footing.cpp','test_footing_bridge.cpp','test_footing_slopes.cpp','test_ground_surface.cpp','test_footing_path.cpp','test_footfall.cpp',
-         'weight_walks.py','test_weight_walks.py','test_carry_response.cpp','test_soft_carry.cpp','test_rigid_carry.cpp',
-         'resident_walks.py','test_resident_walks.py','test_resident_sight.cpp','test_resident_visit.cpp',
-         'test_potter_sight.cpp','test_resident_routines.cpp','free_hand_walk.py','test_free_hand_walk.py','test_pail_weight.cpp','test_support_transfer.cpp','test_pail_offer.cpp','offer_walk.py','test_object_offer.cpp','touch_checks.py','test_touch_checks.py','test_handle_grip.cpp','test_handle_fingers.cpp','test_pail_placement.cpp','placement_walks.py','test_placement_walks.py','scenarios.py','contact_walks.py','test_contact_walks.py','contact_film.py','test_contact_film.py','test_crank_grip.cpp','test_blanket_fold.cpp','village_walks.py','test_village.py','test_village_sound.cpp','homestead_walks.py','homestead_motion.py','test_homestead.py','test_homestead_sound.cpp','test_bucket.cpp','test_loft.cpp','valley_weather_walk.py','test_valley_weather_walk.py','test_valley_weather.cpp',
-         'test_valley_sky_light.cpp','test_valley_mist.cpp','test_valley_rain.cpp','test_rain_shelter.cpp',
-         'storm_walk.py','storm_recording.py','test_storm_walk.py','test_storm_wiring.py',
-         'test_storm_response.cpp','test_storm_cloth.cpp','test_storm_motion.cpp','test_storm_sound.cpp',
-         'test_storm_water.cpp','weather_walk.py','test_valley_air.cpp','landscape_walk.py','medieval_walk.py','road_walks.py','pasture_walks.py','test_sheep_follow.cpp','test_sheep_stroke.cpp','test_sheep_press.cpp','hand_walks.py','spoon_walk.py','test_hand_action.cpp','living_kitchen_walks.py','kitchen_choice_walk.py','test_kitchen_response.cpp','test_cooking_action.cpp','living_garden_walks.py','garden_binding_walk.py','test_garden_binding_walk.py','test_garden_selection.cpp','chamomile_walks.py','test_satchel.cpp','probe.py','playtest.py','game','install.py','test_probe.py','test_care.cpp','test_garden.cpp','test_lunch.cpp','test_supper.cpp','test_family_memory.cpp','test_preserves.cpp','test_errand.cpp','test_visit_dialogue.cpp','test_mill_visit.cpp','test_cottage_objects.cpp','test_farm_objects.cpp','test_road_objects.cpp','test_passing_visit.cpp','test_baker_behavior.cpp','test_character_boundaries.py'))).hexdigest()
+    return CATALOG.harness_id()
 
 def check_rules(log):
     rules={}
     with tempfile.TemporaryDirectory(prefix='yw-rules-') as tmp:
-        for name in ('climate_boundary','climate_crossing','climate_crossing_continuity','weather_clock','weather_draw','weather_transition','weather_endpoint','weather_schedule','climate_catalog','climate_import','place_emitters','sound_screen','wheel_sound','place_voices','mill_sound_site',
-                     'village_kit','village_plans','village_contacts','village_foundation',
-                     'river_site','river_passage','river_landing','river_banks','river_routes',
-                     'canopy','canopy_species','canopy_placement','canopy_distance','canopy_crown',
-                     'pause_menu','bend_ownership','bend_approach','bend_meshes','bend_detail','settlement_home','settlement_neighbor','settlement_route','settlement_scale','settlement_trial',
-                     'portable_world','portable_codec','portable_transfer','portable_recovery','portable_roundtrip','portable_fixture','outing_clock','dawn_schedule','garden_dawn','resident_work','distant_time',
-                     'nearby_index','nearby_support','nearby_target','nearby_bells','nearby_scale','nearby_queries','place_definition','place_frame','place_registry','place_behavior','place_examples','breeze_response','shutter_contact','shutter_linen','trough_breeze','window_wind','footing','footing_bridge','footing_slopes','ground_surface','footing_path','footfall','carry_response','soft_carry','rigid_carry','pail_weight','support_transfer','pail_offer','object_offer','handle_grip','handle_fingers','pail_placement','crank_grip','blanket_fold','village_sound','homestead_sound','loft','bucket','valley_weather','valley_sky_light','valley_rain','rain_shelter','valley_mist','storm_response','storm_motion','storm_cloth','storm_water','storm_sound','valley_air','sheep_follow','sheep_stroke','sheep_press','hand_action','kitchen_response','cooking_action','satchel','care','garden','garden_selection','lunch','supper','family_memory','preserves','errand','visit_dialogue','mill_visit','cottage_objects','farm_objects','road_objects','passing_visit',
-                     'resident_sight','resident_visit','potter_sight','resident_routines','baker_behavior'):
+        for name in RULES:
             source=ROOT/'Tools'/('test_'+name+'.cpp')
             exe=Path(tmp)/name
             print('Checking',source.name,file=log,flush=True)
@@ -135,41 +105,82 @@ def check_rules(log):
 def state(result, label):
     return read(Path(result['script']).parent/(label+'.json'))
 
-def previous(evidence, app, name):
-    """Accept old evidence only for an identical script, app and version."""
-    import scenarios
-    walk=getattr(scenarios,name)()
-    for run in sorted(evidence.glob(name+'-*'),reverse=True):
+def previous(evidence, app, name, package):
+    """Only the newest completed, matching run can supply this check."""
+    from playtest import receipt
+    if harness_id() != CATALOG.loaded_id:
+        return None
+    walk = CATALOG.walk(name)
+    for run in sorted(evidence.glob(name+'-*'), reverse=True):
         if not (run/'result.json').exists():
             continue
-        report=read(run/'result.json')
-        if (report['result']!='pass' or report['app']!=str(app) or report['build_id']!=version()
-            or (hasattr(walk,'fps') and report.get('fixed_fps')!=walk.fps)
-            or (run/'walk.txt').read_text()!=walk.text().strip()+'\nwait 0.2\nexit\n'):
+        try:
+            if run.is_symlink() or any((run/f).is_symlink() for f in ('.verified.json', 'walk.txt', 'game.log')):
+                return None
+            if read(run/'.verified.json') != receipt(run, name, walk, package):
+                return None
+            report = read(run/'result.json')
+            if (report['result'] != 'pass' or report['case'] != run.name or report['app'] != str(app)
+                    or report['build_id'] != version() or report['script'] != str(run/'walk.txt')
+                    or (hasattr(walk, 'fps') and report.get('fixed_fps') != walk.fps)
+                    or not (run/'game.log').is_file()
+                    or (run/'walk.txt').read_text() != walk.text().strip()+'\nwait 0.2\nexit\n'):
+                return None
+            shots = [line.split()[1]+'.png' for line in walk.steps if line.startswith('shot ')]
+            if shots != [f['file'] for f in report['frames']]:
+                return None
+            for frame in report['frames']:
+                path = run/frame['file']
+                if path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest() != frame['digest']:
+                    return None
+            states = {key:read(run/(key+'.json')) for key in walk.expected}
+            for state in states.values():
+                check(state['build'] == version() and 'Evening' in state['map'], 'Unexpected map or version')
+            replay = dict(checks=[], script=str(run/'walk.txt'), frames=report['frames'])
+            walk.validate(states, replay)
+            if replay['checks'] != report['checks']:
+                return None
+            if name in ('valley_weather_views', 'valley_weather_motion'):
+                report['valley'] = replay['valley']
+            if name in ('place_sound_mix', 'place_sound_controls'):
+                check(replay['place_mix'] == report.get('place_mix'), 'Master recording changed')
+            return report
+        except (AssertionError, KeyError, OSError, TypeError, ValueError):
             return None
-        if not (run/'game.log').is_file():
-            return None
-        states={k:read(run/(k+'.json')) for k in walk.expected}
-        for s in states.values():
-            check(s['build']==version() and 'Evening' in s['map'],'Unexpected map or version')
-        shots={line.split()[1] for line in walk.steps if line.startswith('shot ')}
-        check(shots=={Path(f['file']).stem for f in report['frames']},'Missing screenshot')
-        for f in report['frames']:
-            check(hashlib.sha256((run/f['file']).read_bytes()).hexdigest()==f['digest'],'Frame changed')
-        replay={'checks':[], 'script':str(run/'walk.txt')}
-        replay['frames']=report['frames']
-        walk.validate(states,replay)
-        if name in ('valley_weather_views','valley_weather_motion'):
-            report['valley']=replay['valley']
-        if name in ('place_sound_mix','place_sound_controls'):
-            check(replay['place_mix']==report.get('place_mix'),'Master recording changed')
-        return report
     return None
+
+def current_pass(report, stamp, *, installed=False):
+    """The install and play shortcuts must enforce the same inventory as verify."""
+    if (not isinstance(report, dict) or report.get('result') != 'pass' or report.get('build_id') != version()
+            or report.get('harness') != CATALOG.loaded_id or harness_id() != CATALOG.loaded_id
+            or report.get('skipped') != [] or report.get('rollback_fixture') is not True
+            or report.get('rules') != dict.fromkeys(RULES, 'pass')
+            or report.get('coverage') != dict.fromkeys(CATALOG.coverage, 'pass')):
+        return False
+    artifact = report.get('artifact', {})
+    if not isinstance(artifact, dict) or any(artifact.get(key) != stamp[key] for key in ('sha256', 'inputs')):
+        return False
+    checks = report.get('checks', [])
+    if not isinstance(checks, list) or any(not isinstance(c, dict) or c.get('result') != 'pass'
+                                           or c.get('required') is not True for c in checks):
+        return False
+    ids = tuple(c.get('id') for c in checks)
+    checked = report.get('rollback_checked')
+    if type(checked) is not bool:
+        return False
+    if checked:
+        recovery = report.get('recovery_run')
+        if not isinstance(recovery, dict) or recovery.get('result') != 'pass':
+            return False
+    if ids == CASES:
+        return not installed
+    return (ids == CASES + ('installed',) and checked
+            and artifact.get('installed_build_id') == version())
+
 
 def add_check(report,name,result):
     run=Path(result['script']).parent
-    import scenarios
-    walk=getattr(scenarios,name)()
+    walk=CATALOG.walk(name)
     if name in ('place_sound_mix','place_sound_controls') and result['result']=='pass':
         mixes=report.setdefault('place_mix',{})
         mixes[name]=result['place_mix']
@@ -326,11 +337,13 @@ def measurements(report,runs):
         for label in labels for s in [state(runs[name],label)]}
     report['place_walk']=runs['place_walk']['place_walk']
     report['river_crossings']=runs['readable_river']['river_crossings']
-    report['coverage']={k:'pass' for k in ('place_sound_walk','place_sound_mix','place_sound_controls','village_kit','readable_river','menu_walk','settlement_walk','settlement_reverse','portable_walk','distant_walk','nearby_walk','place_walk','world_reacts_walk','footing_walk','footing_jump_60','footing_jump_120','weight_walk','weight_walk_60','weight_walk_120','resident_walk','free_hand_walk','offer_walk','placement_walk','contact_walk','village_motion','village_views','homestead_motion','homestead_walk','homestead_details','homestead_views','weather_views','weather_motion','medieval_views','landscape_views','road_walk','travel_pace','pasture_stay','pasture_controls','hands_stress','spoon_angles','living_kitchen','kitchen_choices','garden_binding_walk','market_life','wild_banks','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','outdoor_only','supper_only','mixed','reset','two_harvests','dry_recovery','natural_morning','optional_care','return_visit','woodland_light','field_lunch','lunch_next_day','grips','shared_supper','candlelight','seeds','seeds_lunch','preserves','jam_clock','berry_trail','borrowed_jar','potter_visit','jar_choices')}
+    report['coverage']=dict.fromkeys(CATALOG.coverage, 'pass')
 
 def verify(folder,evidence,info,stamp,resume):
     from playtest import test
     import scenarios
+    CATALOG.validate()
+    check(harness_id()==CATALOG.loaded_id,'Harness changed. Restart verification.')
     report=dict(milestone='Two Climates, One World, One Storm, Many Surfaces, Weather Over the Valley, A Forecast That Holds, A Climate for Each Region, Beyond the Bend, The Sound of a Place, The Village Builder’s Kit, A River You Can Read, The Living Canopy, Stable Interaction IDs, Garden Component Lifetimes, One Clock for Cooking, One Menu, One Definition, Unreal Build Boundaries, The Second Settlement, A World That Remembers, While You’re Away, What’s Nearby, A Place of Its Own, People Who Notice, A World That Reacts, The Ground Beneath Us, A World With Weight, A Free Hand, A Prompt You Can Trust, A Human Touch, Setting Down, The Living Village, The Living Homestead, The Joined Homestead, Light, Water & Weather, A Medieval World, The Living Landscape, The road to Claera’s farm, The Living Pasture, A Farmer’s Hands, The Living Kitchen, The Living Garden, chamomile and the satchel, a living Glenoran, discoveries on the road and farm, cottage discoveries, market to the river, Fergus at the mill, the borrowed jar, woodland preserves, a second morning at home, shared supper, first-person arms, packed lunch, sheep care, woodland walk, working garden and cottage supper',build_id=version(),scenario='farm',
         revision=info['revision'],harness=harness_id(),host=host(),seed=scenarios.DATA['seed'],
         settings=scenarios.DATA,artifact=dict(package_path=str(folder),**stamp),
@@ -395,14 +408,17 @@ def verify(folder,evidence,info,stamp,resume):
         sp.run([sys.executable,'-B','-m','unittest','discover','-s','Tools','-p','test_canopy*.py'],
                cwd=ROOT,stdout=log,stderr=sp.STDOUT,check=True,timeout=45)
         sp.run([sys.executable,'-B',ROOT/'Tools/test_probe.py'],stdout=log,stderr=sp.STDOUT,check=True,timeout=45)
+        for filename in CATALOG.tests:
+            sp.run([sys.executable,'-B','-m','unittest','discover','-s','Tools','-p',filename],
+                   cwd=ROOT,stdout=log,stderr=sp.STDOUT,check=True,timeout=45)
     report['failure_modes']=['fail','crash','missing_prerequisite','timeout']
     report['rollback_fixture']=recovery_trial()
     runs={}
     for name in CASES:
-        old=previous(evidence,folder/'Yonderwood.app',name) if resume else None
+        old=previous(evidence,folder/'Yonderwood.app',name,stamp['sha256']) if resume else None
         if old:
             print('Validated recorded state and frames',name,flush=True)
-        result=runs[name]=old or test(name)
+        result=runs[name]=old or test(name,folder/'Yonderwood.app',package=stamp['sha256'])
         if not add_check(report,name,result):
             report['skipped']=list(CASES[len(runs):])
             save(path,report)
@@ -413,6 +429,7 @@ def verify(folder,evidence,info,stamp,resume):
         return {key:state(runs[case],key) for key in getattr(scenarios,case)().expected}
     report['settlement_history']=compare_histories(road_states('settlement_walk'),road_states('settlement_reverse'))
     measurements(report,runs)
+    check(harness_id()==report['harness'],'Harness changed during verification')
     check(fingerprint(folder)==stamp['sha256'] and inputs()==stamp['inputs'],'Package or inputs changed during test')
     report['timings_seconds']['verify']=round(sum(r['seconds'] for r in runs.values()),3)
     report.update(result='pass',next_action='Review rendered frames and install this artifact')
@@ -440,8 +457,7 @@ def install(folder,evidence,stamp,report):
     from playtest import test
     path=evidence/'report.json'
     manager=Releases()
-    check(report['result']=='pass' and report['artifact']['sha256']==stamp['sha256'],'Candidate has not passed')
-    check({c['id'] for c in report['checks'] if c['result']=='pass'}>=set(CASES),'Incomplete candidate')
+    check(current_pass(report,stamp),'Candidate has not passed all current checks')
     if not report.get('rollback_checked'):
         trial=recovery(folder,evidence,stamp['sha256'])
         report['recovery_run']=trial
@@ -469,6 +485,7 @@ def install(folder,evidence,stamp,report):
         check(fingerprint(link.resolve().parent)==stamp['sha256'],'Installed artifact differs')
         fresh=state(exercise,'fresh')
         report['artifact']['installed_build_id']=fresh['build']
+        check(current_pass(report,stamp,installed=True),'Installed verification is stale or incomplete')
         report['timings_seconds']['launch_to_first_sample']=state(exercise,'doorstep')['startup_s']
         report['next_action']='Set two places and join Granny from the empty chair, or explore outside.'
         save(path,report)
@@ -487,16 +504,17 @@ def main():
     if args.action=='rollback':
         print(Releases().rollback())
         return 0
+    load_checks()
+    CATALOG.validate()
     folder,evidence,info,stamp=candidate()
     path=evidence/'report.json'
     report=read(path) if path.exists() else {}
-    if (args.action=='verify' or report.get('result')!='pass' or report.get('harness')!=harness_id()
-        or report.get('artifact',{}).get('sha256')!=stamp['sha256']):
+    if args.action=='verify' or not current_pass(report,stamp):
         report=verify(folder,evidence,info,stamp,args.resume)
     if args.action!='verify' and report['result']=='pass':
         manager=Releases()
         if (manager.read()['current']!=version() or not manager.shortcut.exists()
-            or report['artifact'].get('installed_build_id')!=version()
+            or not current_pass(report,stamp,installed=True)
             or fingerprint(manager.shortcut.resolve().parent)!=stamp['sha256']):
             report=install(folder,evidence,stamp,report)
         if args.action=='play' and report['result']=='pass':
@@ -515,3 +533,5 @@ if __name__=='__main__':
         print(result,err,file=sys.stderr)
         code=CODES[result]
     sys.exit(code)
+elif sys.argv[1:] != ['rollback']:
+    load_checks()

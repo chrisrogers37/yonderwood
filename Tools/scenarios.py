@@ -28,6 +28,7 @@ from settlement_walk import settlement_walk, settlement_reverse
 from river_walk import readable_river
 from nearby_walk import nearby_walk
 from place_walk import place_walk
+from check_catalog import catalog
 from free_hand_walk import free_hand_walk, installed_pail
 from portable_walk import portable_walk
 from distant_walk import distant_walk, installed_distant
@@ -1405,7 +1406,8 @@ def installed():
     installed_pasture(w)
     installed_road(w.reset())
     installed_footing(w.reset())
-    installed_pail(w.reset())
+    for step in catalog().installed:
+        step(w.reset())
     installed_residents(w.reset())
     installed_distant(w.reset())
     installed_reacts(w.reset())

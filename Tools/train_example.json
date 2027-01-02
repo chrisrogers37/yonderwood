@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "pond-walk",
+  "kind": "playable",
+  "lead": "sam",
+  "base": "c3499c2729730a7f807efb8676a92dcb6f8a3f8f",
+  "build": "pond-01",
+  "outcome": {
+    "page": "10000000-0000-4000-8000-000000000001",
+    "pin": "7e87d79dba04e0edb0e17cb3b8876fa1046f6ed595b5ba8f39d1dd824dd2e393"
+  },
+  "combined": [
+    "pond-walk-test"
+  ],
+  "members": [
+    {
+      "id": "pond",
+      "owner": "ada",
+      "paths": [
+        "Game/Yonderwood/Source/Yonderwood/Pond.cpp",
+        "Game/Yonderwood/Content/Tuning/farm.json"
+      ],
+      "after": [],
+      "needs_first": [],
+      "checks": [
+        "pond-test"
+      ]
+    },
+    {
+      "id": "reeds",
+      "owner": "jo",
+      "paths": [
+        "Game/Yonderwood/Source/Yonderwood/Reeds.cpp"
+      ],
+      "after": [
+        "pond"
+      ],
+      "needs_first": [],
+      "checks": [
+        "reeds-test"
+      ]
+    }
+  ]
+}
