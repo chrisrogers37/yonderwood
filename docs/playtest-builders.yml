@@ -1,0 +1,60 @@
+# Install ONLY in a separate, private builder repository with trusted writers.
+# Each runner must have Python 3.10+ as python, Git, UE_ROOT and PLAYTEST_OUT.
+name: Native playtest package
+
+'on':
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Native platform
+        type: choice
+        options: [Win64, Mac]
+        required: true
+      revision:
+        description: Approved full public commit on main
+        type: string
+        required: true
+      build:
+        description: Reviewed farm.json build ID
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: >-
+      github.event.repository.private == true && github.ref == 'refs/heads/main' &&
+      inputs.revision != '' && inputs.revision == vars.PLAYTEST_REVISION &&
+      inputs.build != '' && inputs.build == vars.PLAYTEST_BUILD
+    runs-on: ${{ inputs.target == 'Mac' && fromJSON('["self-hosted","macOS","ARM64","ue-5-9"]') || fromJSON('["self-hosted","Windows","X64","ue-5-9"]') }}
+    timeout-minutes: 180
+    concurrency: playtest-${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: chrisrogers37/yonderwood
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify approved source before executing project code
+        shell: python -I -B {0}
+        env:
+          REVISION: ${{ inputs.revision }}
+          BUILD: ${{ inputs.build }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          import os, pathlib, re, subprocess, sys
+          sha = os.environ["REVISION"]
+          if not re.fullmatch("[0-9a-f]{40}", sha):
+              sys.exit("Expected the full commit SHA")
+          subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"], check=True)
+          subprocess.run(["git", "checkout", "--detach", sha], check=True)
+          target = os.environ["TARGET"]
+          base = pathlib.Path(os.environ["PLAYTEST_OUT"])
+          if not base.is_absolute() or not base.is_dir():
+              sys.exit("Set PLAYTEST_OUT to a dedicated absolute output directory")
+          name = "-".join([os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"], target])
+          subprocess.run([sys.executable, "-B", "Tools/playtest_release.py", "package",
+                          target, sha, os.environ["BUILD"], base / name], check=True)
