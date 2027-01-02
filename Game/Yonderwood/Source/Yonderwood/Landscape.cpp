@@ -105,11 +105,6 @@ static void Clouds(const Clay& Dome,TArray<Color>& Field,double Seconds)
 }
 }
 
-Climate::Environment AWalker::WeatherChannels() const
-{
-    return ValleyWeather::Channels(Forecast());
-}
-
 void AWalker::InvalidateWeather()
 {
     SkyCache.Invalidate();
@@ -169,7 +164,7 @@ void AWalker::Horizon(float Light,const ValleySkyLight::Lighting& Illumination)
 void AWalker::Weather()
 {
     const double SkyStart=TestDir.IsEmpty()?0.:FPlatformTime::Seconds();
-    double H=Prefs.Preview<0?FMath::Fmod(Day.Hour,24.):Prefs.Preview;
+    double H=Prefs.Preview<0?FMath::Fmod(ForecastHour(),24.):Prefs.Preview;
     float Light=Ease(4.4,7.5,H)*(1-Ease(17.,20.3,H));
     Pool->SetScalarParameterValue(TEXT("Daylight"),Light);
     Flutter(Light);
@@ -188,7 +183,7 @@ void AWalker::Weather()
     // Let passing shade take the direct light, leaving the ambient bounce
     // on faces and the firelit interior alone. Ease off towards sunset.
     const auto& Catalog=Climate::PackagedCatalog();
-    const auto& Region=OutingWeather.Area();
+    const auto& Region=ForecastRegion();
     const auto Channels=ValleyWeather::Sky(ValleyConditions);
     const auto Illumination=ValleySkyLight::Illuminate(Channels,Light,Warm,Air.Cover);
     const auto Redraw=SkyCache.Update({Region.Id,Region.ProfileId,Catalog.Revision,Forecast().Period},

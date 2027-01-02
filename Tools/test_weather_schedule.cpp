@@ -1,4 +1,5 @@
 #include "../Game/Yonderwood/Source/Yonderwood/WeatherForecast.h"
+#include "../Game/Yonderwood/Source/Yonderwood/ClimateImport.h"
 
 #include <algorithm>
 #include <array>
@@ -134,15 +135,15 @@ static void Frequencies(std::string_view region, std::string_view place, std::ar
 }
 
 // weather_observations.py supplies the observed absolute hours, never the observed event.
-static int Observe(std::string_view place, const char* hours)
+static int Observe(const Catalog& data, std::string_view place, const char* hours)
 {
     char* end = nullptr;
     const double hour = std::strtod(hours, &end);
     if (end == hours || *end) return 2;
-    const auto s = ForPlace(Ordinary, Seed, place, WorldSeconds(hour));
+    const auto s = ForPlace(data, Seed, place, WorldSeconds(hour));
     if (!s) return 2;
-    const auto* region = Ordinary.ForPlace(place);
-    std::cout << Seed << ' ' << Ordinary.Revision << ' ' << region->Id << ' ' << region->ProfileId
+    const auto* region = data.ForPlace(place);
+    std::cout << Seed << ' ' << data.Revision << ' ' << region->Id << ' ' << region->ProfileId
               << ' ' << s->Period << ' ' << int(s->Previous) << ' ' << int(s->Current) << ' '
               << int(s->Next) << std::setprecision(17) << ' ' << s->Blend << ' ' << s->Cloud
               << ' ' << s->Precipitation << ' ' << s->Mist << ' ' << s->Wind << '\n';
@@ -151,7 +152,15 @@ static int Observe(std::string_view place, const char* hours)
 
 int main(int argc, char** argv)
 {
-    if (argc == 4 && std::string_view(argv[1]) == "--sample") return Observe(argv[2], argv[3]);
+    if (argc == 4 && std::string_view(argv[1]) == "--sample") return Observe(Ordinary, argv[2], argv[3]);
+    if (argc == 4 && std::string_view(argv[1]) == "--catalog")
+    {
+        const std::string json{std::istreambuf_iterator<char>(std::cin), {}};
+        Catalog data;
+        std::string error;
+        if (!Farm::Climate::Import(json, data, error)) return 2;
+        return Observe(data, argv[2], argv[3]);
+    }
     if (argc != 1) return 2;
     Examples();
     CheckCatalogChanges();

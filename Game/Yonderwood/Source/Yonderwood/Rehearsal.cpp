@@ -930,6 +930,21 @@ void ObserveGarden(const AWalker& Walker,FJsonObject& State)
 // the player's normal InputKey path. Never poll or modify a personal save.
 void AWalker::Rehearse(AHands* Hands)
 {
+    const auto writeState=[this](const FString& label)
+    {
+        FString text;
+        auto state=Snapshot();
+        if(label.StartsWith(TEXT("gb_")))ObserveGarden(*this,*state);
+        FJsonSerializer::Serialize(state,TJsonWriterFactory<>::Create(&text));
+        FFileHelper::SaveStringToFile(text,*(TestDir/(label+TEXT(".json"))),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+    };
+    // Rehearse runs before Play. The restore-tick screenshot has just gone
+    // through the first full presentation. Read it before any more input.
+    if(!RestoredShot.IsEmpty())
+    {
+        writeState(RestoredShot);
+        RestoredShot.Reset();
+    }
     const double Now=FPlatformTime::Seconds();
     if(LastFrame>0 && !WaitingForFrame && Elapsed>.35){
         const double Ms=1000.*(Now-LastFrame);
@@ -942,6 +957,7 @@ void AWalker::Rehearse(AHands* Hands)
     if(RoadTrial)SettlementInput(ERoadEvent::Frame,Now);
     if(Wait>0 || FScreenshotRequest::IsScreenshotRequested())return;
     WaitingForFrame=false;
+    bool trialRestore=false;
     while(NextCommand<Commands.Num())
     {
         TArray<FString> Words;
@@ -984,7 +1000,11 @@ void AWalker::Rehearse(AHands* Hands)
             return;
         }
         if(Op==TEXT("settlement") || Op==TEXT("phase") || Op==TEXT("trial")){
-            if(!PortableTrial)SettlementCommand(Words,Now);
+            if(!PortableTrial)
+            {
+                SettlementCommand(Words,Now);
+                trialRestore=RoadTrial && Op==TEXT("trial") && Arg==TEXT("restore");
+            }
             continue;
         }
         if(Op==TEXT("portable") && !RoadTrial && Words.Num()==2 && !TestDir.IsEmpty() && !PlaceTrial && !NearScene &&
@@ -1042,11 +1062,8 @@ void AWalker::Rehearse(AHands* Hands)
         if(Op==TEXT("wait")){Wait=FCString::Atod(*Arg);return;}
         if(Op==TEXT("shot")||Op==TEXT("record"))
         {
-            FString Text;
-            auto State=Snapshot();
-            if(Arg.StartsWith(TEXT("gb_")))ObserveGarden(*this,*State);
-            FJsonSerializer::Serialize(State,TJsonWriterFactory<>::Create(&Text));
-            FFileHelper::SaveStringToFile(Text,*(TestDir/(Arg+TEXT(".json"))),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+            if(trialRestore && Op==TEXT("shot"))RestoredShot=Arg;
+            else writeState(Arg);
             FrameMs.Reset();
             if(Op==TEXT("shot")){
                 if(RoadTrial)SettlementInput(ERoadEvent::Shot,Now);

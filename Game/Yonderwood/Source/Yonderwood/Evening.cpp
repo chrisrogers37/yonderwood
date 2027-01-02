@@ -2,6 +2,8 @@
 #include "ClimateFile.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
+#include "Engine/Engine.h"
+#include "Misc/App.h"
 #include "Engine/GameViewportClient.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Materials/MaterialInterface.h"
@@ -21,6 +23,17 @@ void AHands::BeginPlay()
 {
     Super::BeginPlay();
     if(!IsLocalController())return;
+#if PLATFORM_MAC && !WITH_EDITOR
+    // The display can stop pacing the renderer. Bound live frames without
+    // changing the simulation clock, fixed-step walks or saved settings.
+    if(GEngine && !FApp::UseFixedTimeStep())
+    {
+        constexpr float CeilingHz=120.f;
+        const float Limit=GEngine->GetMaxFPS();
+        if(Limit<=0.f || Limit>CeilingHz)GEngine->SetMaxFPS(CeilingHz);
+        UE_LOG(LogTemp,Display,TEXT("Mac live frame limit %.2f Hz (startup %.2f)"),GEngine->GetMaxFPS(),Limit);
+    }
+#endif
     PointerMode(false);
     if(FSlateApplication::IsInitialized() && !FParse::Param(FCommandLine::Get(),TEXT("Rehearsal")))
     {

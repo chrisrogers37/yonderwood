@@ -65,6 +65,20 @@ class WeatherObservations(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 self.check(dict(state, settlement={**state["settlement"], key: bad}))
 
+    def test_restore_at_inner_edge(self):
+        from bend_route import SEAM
+        dry = (.15, 0, 0, .85)
+        wet = (1, .85, .16, 1.35)
+        # A quarter of the width from the wet side gives smoothstep(.75).
+        w = 27 / 32
+        channels = [a + w * (b - a) for a, b in zip(dry, wet)]
+        state = dict(x=SEAM[0] - 130, crossing=dict(weight=w, channels=channels))
+        self.assertAlmostEqual(weather._local_rain("restored", state, dry, wet), w * .85)
+        for bad in (dict(weight=1, channels=channels), dict(weight=w, channels=list(wet)),
+                    dict(weight=w, channels=[]), dict(weight=w, channels=[None] * 4), None):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                weather._local_rain("restored", dict(state, crossing=bad), dry, wet)
+
     def test_required_observations(self):
         with self.assertRaises(ValueError):
             weather.verify_forecasts({})
@@ -84,6 +98,33 @@ class WeatherObservations(unittest.TestCase):
                 self.check(state)
         with self.assertRaises(ValueError):
             self.check(dict(reading(), seed=61227))
+
+    def test_imported_neighbor_does_not_replace_the_valley_reference(self):
+        import hashlib
+        import json
+
+        raw = (Path(__file__).resolve().parents[1] / "Game/Yonderwood/Content/Tuning/climates.json").read_bytes()
+        data = json.loads(raw)
+        profile = next(row for row in data["profiles"] if row["id"] == "climate.rain")
+        rows = [profile["events"][key] for key in ("clear", "overcast", "rain", "mist")]
+        state = dict(seed=61226, clock=16.7, settlement=dict(second=60120, ok=True, place="fixture.neighbor"),
+                     climate=dict(place="fixture.neighbor", region="weather.neighbor",
+                                  revision=data["revision"], file_sha1=hashlib.sha1(raw).hexdigest(),
+                                  profile=profile["id"], bins=[0, 0, 10000, 0],
+                                  period_seconds=14400, transition_seconds=1200,
+                                  conditions=[[row[key] for key in ("cloud", "precipitation", "mist", "wind")]
+                                              for row in rows]),
+                     forecast=dict(period=4, previous=2, current=2, next=2, blend=1,
+                                   cloud=1, precipitation=.85, mist=.16, wind=1.35))
+        from bend_route import SEAM
+        state.update(x=SEAM[0] - 130, crossing=dict(
+            weight=27/32, channels=[.96875, .7171875, .1475, 1.2953125]))
+        self.assertAlmostEqual(weather._verify("rain", state, self.sampler, raw), .7171875)
+        with self.assertRaisesRegex(ValueError, "inconsistent local weather"):
+            weather._verify("stale", dict(state, x=SEAM[0] - 320), self.sampler, raw)
+        state["forecast"]["previous"] = 0
+        with self.assertRaises(ValueError):
+            weather._verify("stale", state, self.sampler, raw)
 
     def test_bad_clock(self):
         for clock in (-1, "16", True, float("nan"), float("inf"), 876001):

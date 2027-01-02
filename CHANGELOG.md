@@ -1,5 +1,13 @@
 # Playtest notes
 
+## climate-crossing-04 · Two Climates, One World
+
+1 January 2027 · In the road rehearsal, walk from an overcast yard to the striped fruit stall. Look for the rain beside the awning. Turn back and listen as the shower fades. Come home a day later or restore the earlier outing. Both places keep their own weather history.
+
+The two yards can also share a weather region. Use [the current package comparison](README.md#compare-two-climate-packages-on-mac) to try a third profile. It replaces the example in the frozen tuning notes. The regular valley keeps its four-hour chances. The extra yard and restore remain test-only.
+
+On Mac, real-time play starts with a 120 fps ceiling. A lower limit stays in effect. This bounds the frame rate during repeated trips without writing to your saved settings.
+
 ## weather-response-03 · One Storm, Many Surfaces
 
 1 January 2027 · Listen to rain on the road, then climb to the loft. As you draw the shutters together, the hiss from outside fades and the lower patter on the roof carries on. Open them again and watch the curtain lift.

@@ -1,4 +1,6 @@
 #include "SettlementTrial.h"
+#include "ClimateCrossing.h"
+#include "Components/AudioComponent.h"
 #include "ClimateFile.h"
 #include "BendTrial.h"
 #include "FixtureBell.h"
@@ -29,6 +31,7 @@ const FName PailTag(TEXT("SettlementPail"));
 struct Counts
 {
     int All=0,Trial=0,Objects=0,Pails=0,Fine=0;
+    int Fields=0,Impacts=0,Beds=0,Voices=0,Playing=0;
     explicit Counts(UWorld* world)
     {
         for(TActorIterator<AActor> it(world);it;++it)
@@ -36,6 +39,18 @@ struct Counts
             {
                 if(!component || !component->IsRegistered())continue;
                 ++All;
+                if(component->ComponentHasTag(TEXT("RainField")))++Fields;
+                if(component->ComponentHasTag(TEXT("RainImpacts")))++Impacts;
+                if(component->ComponentHasTag(TEXT("RainBed")))
+                {
+                    ++Beds;
+                    auto* bed=CastChecked<UAudioComponent>(component);
+                    if(bed->Sound)
+                    {
+                        ++Voices;
+                        if(bed->IsPlaying() && bed->GetPlayState()!=EAudioComponentPlayState::Paused)++Playing;
+                    }
+                }
                 if(component->ComponentHasTag(TEXT("BendDetail")))++Fine;
                 if(!component->ComponentHasTag(TrialTag))continue;
                 ++Trial;
@@ -117,6 +132,32 @@ void Flowers(AWalker& w,Frame pose,int detail)
 struct FSettlementTrial
 {
     Farm::Settlement::Trial Walk;
+    std::optional<Farm::Climate::Catalog> Scaled;
+    std::optional<Farm::Climate::CrossingWeather> Pair;
+    int Extra=0,RejectedRestores=0;
+    bool Last=false;
+    struct Leg
+    {
+        std::string Name,Region;
+        int Effects,Voices,Playing;
+    };
+    struct Trace
+    {
+        std::vector<Leg> Legs;
+        int Reads=0,Samples=0,Presentations=0,Voices=0,Duplicates=0;
+        void Measure(int samples,int presentations,int voices)
+        {
+            Samples=FMath::Max(Samples,samples);
+            Presentations=FMath::Max(Presentations,presentations);
+            Voices=FMath::Max(Voices,voices);
+            if(presentations>1 || voices>1)++Duplicates;
+        }
+    } WeatherTrace;
+
+    const Farm::Climate::Catalog& ClimateData()const
+    {
+        return Scaled ? *Scaled : Farm::Climate::PackagedCatalog();
+    }
     TUniquePtr<Farm::Bend::Window> Stream;
     Farm::Settlement::Timing Timer;
     Farm::Nearby::Hit Focus;
@@ -177,6 +218,7 @@ void AWalker::EndPlay(const EEndPlayReason::Type reason)
 void AWalker::RefreshForecast()
 {
     if(RoadTrial && !RoadTrial->Ok)return;
+    if(HasCrossingWeather())return;
     if(!OutingWeather.Update(Farm::Climate::PackagedCatalog(),Map.Seed,ClimatePlace(),ForecastHour()))
         UE_LOG(LogTemp,Fatal,TEXT("Invalid weather binding or clock at %.12g hours"),ForecastHour());
 }
@@ -193,10 +235,42 @@ std::string_view AWalker::ClimatePlace() const
     return Farm::Valley::PlaceId(Farm::XY(Position));
 }
 
+bool AWalker::HasCrossingWeather() const
+{
+    return RoadTrial && RoadTrial->Pair.has_value();
+}
+
+const Farm::Weather::Sample& AWalker::Forecast() const
+{
+    if(!HasCrossingWeather())return OutingWeather.Read();
+    const auto* sample=RoadTrial->Pair->ForPlace(ClimatePlace());
+    check(sample);
+    return *sample;
+}
+
+const Farm::Climate::Region& AWalker::ForecastRegion() const
+{
+    if(!HasCrossingWeather())return OutingWeather.Area();
+    const auto* region=RoadTrial->Pair->RegionFor(ClimatePlace());
+    check(region);
+    return *region;
+}
+
+Farm::Climate::Environment AWalker::WeatherChannels() const
+{
+    if(!HasCrossingWeather())return Farm::ValleyWeather::Channels(Forecast());
+    if(RoadTrial->Extra && RoadTrial->Timer.Running)++RoadTrial->WeatherTrace.Reads;
+    return RoadTrial->Pair->At(RoadView::Read(Position));
+}
+
 void AWalker::ResetSettlement()
 {
     using namespace RoadView;
     auto& s=*RoadTrial;
+    s.Pair.reset();
+    s.Scaled.reset();
+    s.WeatherTrace={};
+    s.RejectedRestores=0;
     s.Walk={};
     s.Focus={};
     s.Timer={};
@@ -205,6 +279,19 @@ void AWalker::ResetSettlement()
         return Map.CanStand(at) && FMath::Abs(Valley::Height(at)-foot.Z)<1.;
     });
     if(!s.Ok)return;
+    if(s.Count)
+    {
+        const auto& link=s.Walk.Street.Visible.Crossings.front();
+        if(s.Extra)
+        {
+            s.Scaled=Climate::ScaleTrial(Climate::PackagedCatalog(),link.B.PlaceId,s.Extra,s.Last);
+            if(!s.Scaled){s.Ok=false;return;}
+            s.WeatherTrace.Legs.reserve(40);
+        }
+        s.Pair=Climate::CrossingWeather::Open(s.Walk.Street.Registry,link.Id,s.ClimateData(),Map.Seed,ForecastHour());
+        if(!s.Pair){s.Ok=false;return;}
+        InvalidateWeather();
+    }
     if(s.Displays.IsEmpty())s.Mount(*this);
     if(s.Stream)s.Ok=s.Stream->Reset(s.Walk);
     for(auto& display:s.Displays)
@@ -236,7 +323,10 @@ void AWalker::SettlementCommand(const TArray<FString>& words,double now)
     const auto& arg=words[1];
     if(words[0]==TEXT("settlement"))
     {
-        const bool bend=words.Num()==5 && words[4]==TEXT("bend");
+        const bool scale=words.Num()==7;
+        const bool bend=(words.Num()==5 || scale) && words[4]==TEXT("bend");
+        if(scale && ((words[5]!=TEXT("1") && words[5]!=TEXT("10") && words[5]!=TEXT("100")) ||
+            (words[6]!=TEXT("first") && words[6]!=TEXT("last"))))return;
         if(RoadTrial || PlaceTrial || NearScene || (words.Num()!=4 && !bend))return;
         const int count=FCString::Atoi(*words[2]);
         const int detail=FCString::Atoi(*words[3]);
@@ -247,6 +337,11 @@ void AWalker::SettlementCommand(const TArray<FString>& words,double now)
         RoadTrial=MakeShared<FSettlementTrial>();
         if(bend)RoadTrial->Stream=MakeUnique<Farm::Bend::Window>();
         RoadTrial->Order=arg;
+        if(scale)
+        {
+            RoadTrial->Extra=FCString::Atoi(*words[5]);
+            RoadTrial->Last=words[6]==TEXT("last");
+        }
         RoadTrial->Count=count;
         RoadTrial->Detail=detail;
         ResetSettlement();
@@ -255,16 +350,32 @@ void AWalker::SettlementCommand(const TArray<FString>& words,double now)
     }
     if(!RoadTrial || !RoadTrial->Ok)return;
     auto& s=*RoadTrial;
+    if(s.Pair && !s.Pair->Matches(s.ClimateData(),Map.Seed))
+    {
+        if(arg==TEXT("restore"))++s.RejectedRestores;
+        return;
+    }
     if(words[0]==TEXT("phase"))
     {
         const Counts counts(GetWorld());
         s.Ok &= counts.Objects==s.Walk.Street.Instances && counts.Pails==1 &&
                 counts.Trial==s.ExpectedComponents;
+        if(s.Extra && s.Timer.Running)
+        {
+            const auto& name=s.Timer.Phases.back().Name;
+            auto& trace=s.WeatherTrace;
+            trace.Measure(s.Pair->SampleCount(),counts.Fields,counts.Voices);
+            if(counts.Beds!=1 || counts.Impacts>1 || counts.Fields!=1 ||
+               counts.Voices!=RainStarts-RainStops)++trace.Duplicates;
+            trace.Legs.push_back({name,ForecastRegion().Id,counts.Fields+counts.Impacts,counts.Voices,counts.Playing});
+        }
         if(s.Stream && s.Timer.Running)
             s.Stream->Record(s.Walk,s.Displays,counts.Pails,counts.Fine,s.Timer.Phases.back().Name);
         s.Timer.Boundary(TCHAR_TO_UTF8(*arg),now,FPlatformMemory::GetStats().UsedPhysical,
                          counts.All,counts.Trial+counts.Fine,counts.Objects,s.Walk.Crossings(),GFrameCounter);
     }
+    else if(arg==TEXT("tomorrow") || arg==TEXT("later"))
+        s.Ok=s.Walk.AdvanceTo(s.Walk.State().Second+(arg==TEXT("later")?4:24)*3600);
     else if(arg==TEXT("dawn"))
     {
         const auto current=s.Walk.State().Second;
@@ -273,9 +384,22 @@ void AWalker::SettlementCommand(const TArray<FString>& words,double now)
     }
     else if(arg==TEXT("save"))s.Ok=s.Walk.Save(Day.Moving);
     else if(arg==TEXT("restore"))
-        s.Ok=s.Walk.Restore(Day.Moving) && s.Walk.AdvanceTo(s.Walk.State().Second);
+    {
+        // A refused in-place load is not a broken rehearsal. Keep the
+        // committed world, its cache and the original checkpoint playable.
+        if(!s.Walk.Restore(Day.Moving)){++s.RejectedRestores;return;}
+        s.Ok=s.Walk.AdvanceTo(s.Walk.State().Second);
+    }
     else s.Ok=false;
-    if(s.Ok && (arg==TEXT("dawn") || arg==TEXT("restore")))project();
+    if(s.Ok && (arg==TEXT("dawn") || arg==TEXT("tomorrow") || arg==TEXT("later") || arg==TEXT("restore")))
+    {
+        if(s.Pair)s.Ok=s.Pair->Update(s.ClimateData(),Map.Seed,ForecastHour());
+        if(s.Ok)
+        {
+            InvalidateWeather();
+            project();
+        }
+    }
 }
 
 bool AWalker::ClearSettlement(Farm::Point from,Farm::Point to)const
@@ -296,7 +420,12 @@ void AWalker::SettlementInput(ERoadEvent event,double now)
     auto& s=*RoadTrial;
     switch(event)
     {
-        case ERoadEvent::Frame:s.Timer.Frame(now);break;
+        case ERoadEvent::Frame:
+            s.Timer.Frame(now);
+            if(s.Extra && s.Timer.Running)
+                s.WeatherTrace.Measure(s.Pair->SampleCount(),RainMesh && RainMesh->IsRegistered(),
+                                       RainStarts-RainStops);
+            break;
         case ERoadEvent::Moved:
             s.Timer.Moved(now,Walked);
             if(s.Count)Day.Notice=false;
@@ -396,6 +525,35 @@ void Samples(FJsonObject& parent,const TCHAR* key,const std::vector<double>& val
     parent.SetArrayField(key,result);
 }
 
+void ClimateTimings(FJsonObject& trial,const FSettlementTrial& s,int fields)
+{
+    auto data=MakeShared<FJsonObject>();
+    const auto& trace=s.WeatherTrace;
+    data->SetNumberField(TEXT("extra"),s.Extra);
+    data->SetStringField(TEXT("order"),s.Last?TEXT("last"):TEXT("first"));
+    data->SetStringField(TEXT("revision"),Text(s.ClimateData().Revision));
+    data->SetNumberField(TEXT("reads"),trace.Reads);
+    data->SetNumberField(TEXT("samples"),s.Pair->SampleCount());
+    data->SetNumberField(TEXT("presentations"),fields);
+    data->SetNumberField(TEXT("peak_samples"),trace.Samples);
+    data->SetNumberField(TEXT("peak_presentations"),trace.Presentations);
+    data->SetNumberField(TEXT("peak_voices"),trace.Voices);
+    data->SetNumberField(TEXT("duplicates"),trace.Duplicates);
+    TArray<TSharedPtr<FJsonValue>> legs;
+    for(const auto& leg:trace.Legs)
+    {
+        auto entry=MakeShared<FJsonObject>();
+        entry->SetStringField(TEXT("name"),Text(leg.Name));
+        entry->SetStringField(TEXT("region"),Text(leg.Region));
+        entry->SetNumberField(TEXT("effects"),leg.Effects);
+        entry->SetNumberField(TEXT("voices"),leg.Voices);
+        entry->SetNumberField(TEXT("playing"),leg.Playing);
+        legs.Add(MakeShared<FJsonValueObject>(entry));
+    }
+    data->SetArrayField(TEXT("legs"),legs);
+    trial.SetObjectField(TEXT("climate"),data);
+}
+
 void Timings(FJsonObject& state,const FSettlementTrial& s)
 {
     state.SetNumberField(TEXT("count"),s.Count);
@@ -448,6 +606,21 @@ void AWalker::RecordSettlement(FJsonObject& state)const
     const auto& world=s.Walk.State();
     auto trial=MakeShared<FJsonObject>();
     state.SetObjectField(TEXT("settlement"),trial);
+    if(s.Pair)
+    {
+        auto crossing=MakeShared<FJsonObject>();
+        static const TCHAR* const names[]={TEXT("clear"),TEXT("overcast"),TEXT("rain"),TEXT("mist")};
+        crossing->SetStringField(TEXT("a"),names[int(s.Pair->A().Current)]);
+        crossing->SetStringField(TEXT("b"),names[int(s.Pair->B().Current)]);
+        crossing->SetNumberField(TEXT("weight"),s.Pair->Weight(Read(Position)));
+        crossing->SetNumberField(TEXT("samples"),s.Pair->SampleCount());
+        const auto& air=ValleyConditions;
+        RoadView::Samples(*crossing,TEXT("channels"),{air.Cloud,air.Precipitation,air.Mist,air.Wind});
+        state.SetObjectField(TEXT("crossing"),crossing);
+        // Keep the settlement history record identical across rehearsal modes.
+        state.SetNumberField(TEXT("restore_refusals"),s.RejectedRestores);
+        if(s.Extra)ClimateTimings(*trial,s,counts.Fields);
+    }
     trial->SetStringField(TEXT("order"),s.Order);
     trial->SetBoolField(TEXT("ok"),s.Ok && s.Timer.Ok && !s.Timer.Running &&
         counts.Trial==s.ExpectedComponents && counts.Objects==s.Walk.Street.Instances);

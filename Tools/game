@@ -15,7 +15,7 @@ from build import ROOT, ENV, version, inputs
 from install import fingerprint, Releases, recovery_trial
 from probe import CODES, check
 
-CASES = ('storm_walk','valley_weather_views','valley_weather_motion','forecast_walk','climate_walk','bend_walk','place_sound_walk','place_sound_mix','place_sound_controls','village_kit','readable_river','canopy_walk','menu_walk','settlement_walk','settlement_reverse','portable_walk','distant_walk','nearby_walk','place_walk','world_reacts_walk','footing_walk','footing_jump_60','footing_jump_120','weight_walk','weight_walk_60','weight_walk_120','resident_walk','free_hand_walk','offer_walk','placement_walk','contact_walk','village_motion','village_views','homestead_motion','homestead_walk','homestead_details','homestead_views','weather_views','weather_motion','medieval_views','landscape_views','road_walk','travel_pace','pasture_stay','pasture_controls','hands_stress','spoon_angles','living_kitchen','kitchen_choices','living_garden','garden_return','garden_binding_walk','chamomile','herb_details','market_life','wild_banks','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','borrowed_jar','potter_visit','jar_choices','preserves','jam_clock','berry_trail','seeds','seeds_lunch','shared_supper','candlelight','arms','lunch','picnic','lunch_clock','care','woodland','supplies','pasture','garden_clock','garden','garden_field','supper','homefront','pointer','first','bridge','lake','west','sheep','mixed','reverse','interruptions',
+CASES = ('storm_walk','valley_weather_views','valley_weather_motion','climate_crossing','forecast_walk','climate_walk','bend_walk','place_sound_walk','place_sound_mix','place_sound_controls','village_kit','readable_river','canopy_walk','menu_walk','settlement_walk','settlement_reverse','portable_walk','distant_walk','nearby_walk','place_walk','world_reacts_walk','footing_walk','footing_jump_60','footing_jump_120','weight_walk','weight_walk_60','weight_walk_120','resident_walk','free_hand_walk','offer_walk','placement_walk','contact_walk','village_motion','village_views','homestead_motion','homestead_walk','homestead_details','homestead_views','weather_views','weather_motion','medieval_views','landscape_views','road_walk','travel_pace','pasture_stay','pasture_controls','hands_stress','spoon_angles','living_kitchen','kitchen_choices','living_garden','garden_return','garden_binding_walk','chamomile','herb_details','market_life','wild_banks','lane_walk','lane_details','farm_walk','farm_details','home_objects','home_details','river_walk','river_turn','river_light','village','mill_walk','mill_visit','mill_light','borrowed_jar','potter_visit','jar_choices','preserves','jam_clock','berry_trail','seeds','seeds_lunch','shared_supper','candlelight','arms','lunch','picnic','lunch_clock','care','woodland','supplies','pasture','garden_clock','garden','garden_field','supper','homefront','pointer','first','bridge','lake','west','sheep','mixed','reverse','interruptions',
          'movement','outskirts','options','quiet','keys','navigation','market_time','performance','window')
 ISSUES = [
     'The test yards and west road extension appear only in rehearsals. Distant definitions have no rendered town. Normal play has no extra settlement or save.',
@@ -71,7 +71,11 @@ def candidate():
 
 def harness_id():
     return hashlib.sha256(b''.join((ROOT/'Tools'/f).read_bytes() for f in
-        ('forecast_walk.py','test_forecast_walk.py','weather_observations.py','test_weather_observations.py',
+        ('climate_crossing_data.py','climate_crossing_profile.py','climate_crossing_proof.py',
+         'climate_crossing_walk.py','test_climate_boundary.cpp','test_climate_crossing.cpp',
+         'test_climate_crossing_continuity.cpp','test_climate_crossing_import.cpp',
+         'test_climate_crossing_data.py','test_climate_crossing_profile.py',
+         'test_climate_crossing_proof.py','test_climate_crossing_walk.py','forecast_walk.py','test_forecast_walk.py','weather_observations.py','test_weather_observations.py',
          'test_weather_clock.cpp','test_weather_draw.cpp','test_weather_transition.cpp','test_weather_endpoint.cpp',
          'test_weather_schedule.cpp','climate_walk.py','test_climate_walk.py','climate_proof.py','test_climate_proof.py',
          'test_climate_catalog.cpp','test_climate_import.cpp',
@@ -100,7 +104,7 @@ def harness_id():
 def check_rules(log):
     rules={}
     with tempfile.TemporaryDirectory(prefix='yw-rules-') as tmp:
-        for name in ('weather_clock','weather_draw','weather_transition','weather_endpoint','weather_schedule','climate_catalog','climate_import','place_emitters','sound_screen','wheel_sound','place_voices','mill_sound_site',
+        for name in ('climate_boundary','climate_crossing','climate_crossing_continuity','weather_clock','weather_draw','weather_transition','weather_endpoint','weather_schedule','climate_catalog','climate_import','place_emitters','sound_screen','wheel_sound','place_voices','mill_sound_site',
                      'village_kit','village_plans','village_contacts','village_foundation',
                      'river_site','river_passage','river_landing','river_banks','river_routes',
                      'canopy','canopy_species','canopy_placement','canopy_distance','canopy_crown',
@@ -111,10 +115,19 @@ def check_rules(log):
             source=ROOT/'Tools'/('test_'+name+'.cpp')
             exe=Path(tmp)/name
             print('Checking',source.name,file=log,flush=True)
-            extra = [build.PROJECT/'Source/Yonderwood/ClimateImport.cpp'] if name in ('climate_import','valley_weather','storm_response') else []
+            extra = [build.PROJECT/'Source/Yonderwood/ClimateImport.cpp'] if name in (
+                'climate_import','valley_weather','storm_response','weather_schedule','climate_crossing_continuity') else []
+            if name=='climate_crossing_continuity':
+                extra.extend(['-I',build.PROJECT/'Source/Yonderwood'])
             sp.run(['xcrun','clang++','-std=c++20','-Wall','-Wextra','-Werror',source,*extra,'-o',exe],
                    cwd=ROOT,env=ENV,stdout=log,stderr=sp.STDOUT,check=True,timeout=60)
-            data = [build.PROJECT/'Content/Tuning/climates.json'] if name=='climate_import' else []
+            catalog=build.PROJECT/'Content/Tuning/climates.json'
+            data = [catalog] if name=='climate_import' else []
+            if name=='climate_crossing_continuity':
+                from climate_crossing_data import variant
+                shared=Path(tmp)/'shared.json'
+                save(shared,variant(read(catalog),'shared'))
+                data=[catalog,shared]
             sp.run([exe,*data],cwd=tmp,env=ENV,stdout=log,stderr=sp.STDOUT,check=True,timeout=15)
             rules[name]='pass'
     return rules
@@ -194,18 +207,16 @@ def measurements(report,runs):
     verify_rates(report['weight'])
     from climate_walk import PLACES
     from forecast_walk import forecast_walk
-    from weather_observations import verify_forecasts
+    from weather_observations import verify_packaged as verify_forecasts
     # Compare both valley places, the crossing and its return. A trial can
     # advance or restore and immediately record before the next play tick.
     samples={label:state(runs['climate_walk'],label) for label in PLACES}
-    samples.update({name+'_'+label:state(runs[name],label)
-                    for name in ('settlement_walk','settlement_reverse')
-                    for label in ('saved','changed','restored')})
-    verify_forecasts(samples)
+    checkpoints={name+'_'+label:state(runs[name],label)
+                 for name in ('settlement_walk','settlement_reverse','bend_walk')
+                 for label in ('saved','changed','restored')}
+    local_rain=verify_forecasts({**samples,**checkpoints})
     from storm_walk import verify_storm_audio
-    verify_storm_audio({name+'_'+label:state(runs[name],label)
-                        for name in ('settlement_walk','settlement_reverse','bend_walk')
-                        for label in ('saved','changed','restored')})
+    verify_storm_audio(checkpoints,local_rain)
     report['forecast']={label:state(runs['forecast_walk'],label)['forecast']
                         for label in forecast_walk().expected}
     report['climate']={label:state(runs['climate_walk'],label)['climate'] for label in PLACES}
@@ -320,7 +331,7 @@ def measurements(report,runs):
 def verify(folder,evidence,info,stamp,resume):
     from playtest import test
     import scenarios
-    report=dict(milestone='One Storm, Many Surfaces, Weather Over the Valley, A Forecast That Holds, A Climate for Each Region, Beyond the Bend, The Sound of a Place, The Village Builder’s Kit, A River You Can Read, The Living Canopy, Stable Interaction IDs, Garden Component Lifetimes, One Clock for Cooking, One Menu, One Definition, Unreal Build Boundaries, The Second Settlement, A World That Remembers, While You’re Away, What’s Nearby, A Place of Its Own, People Who Notice, A World That Reacts, The Ground Beneath Us, A World With Weight, A Free Hand, A Prompt You Can Trust, A Human Touch, Setting Down, The Living Village, The Living Homestead, The Joined Homestead, Light, Water & Weather, A Medieval World, The Living Landscape, The road to Claera’s farm, The Living Pasture, A Farmer’s Hands, The Living Kitchen, The Living Garden, chamomile and the satchel, a living Glenoran, discoveries on the road and farm, cottage discoveries, market to the river, Fergus at the mill, the borrowed jar, woodland preserves, a second morning at home, shared supper, first-person arms, packed lunch, sheep care, woodland walk, working garden and cottage supper',build_id=version(),scenario='farm',
+    report=dict(milestone='Two Climates, One World, One Storm, Many Surfaces, Weather Over the Valley, A Forecast That Holds, A Climate for Each Region, Beyond the Bend, The Sound of a Place, The Village Builder’s Kit, A River You Can Read, The Living Canopy, Stable Interaction IDs, Garden Component Lifetimes, One Clock for Cooking, One Menu, One Definition, Unreal Build Boundaries, The Second Settlement, A World That Remembers, While You’re Away, What’s Nearby, A Place of Its Own, People Who Notice, A World That Reacts, The Ground Beneath Us, A World With Weight, A Free Hand, A Prompt You Can Trust, A Human Touch, Setting Down, The Living Village, The Living Homestead, The Joined Homestead, Light, Water & Weather, A Medieval World, The Living Landscape, The road to Claera’s farm, The Living Pasture, A Farmer’s Hands, The Living Kitchen, The Living Garden, chamomile and the satchel, a living Glenoran, discoveries on the road and farm, cottage discoveries, market to the river, Fergus at the mill, the borrowed jar, woodland preserves, a second morning at home, shared supper, first-person arms, packed lunch, sheep care, woodland walk, working garden and cottage supper',build_id=version(),scenario='farm',
         revision=info['revision'],harness=harness_id(),host=host(),seed=scenarios.DATA['seed'],
         settings=scenarios.DATA,artifact=dict(package_path=str(folder),**stamp),
         timings_seconds=dict(build=info['seconds']),checks=[],result='not_run',rollback_checked=False,

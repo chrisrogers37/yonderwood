@@ -18,7 +18,7 @@ def point(x, y=0):
     return SEAM[0]+x, SEAM[1]+y
 
 
-def profile_script(order, streaming=False):
+def profile_script(order, streaming=False, climate=None, *, matched=False):
     """Run via probe.run(..., fixed=False, seconds=240) in a fresh process."""
     from scenarios import Walk
 
@@ -26,13 +26,21 @@ def profile_script(order, streaming=False):
         raise ValueError("unknown registration order")
     w = Walk().at(*point(START)).key("H").look(180, -10)
     mode = ("bend",) if streaming else ()
+    if climate is not None:
+        extra, position = climate
+        if not streaming or extra not in (1, 10, 100) or position not in ("first", "last"):
+            raise ValueError("invalid climate scale")
+        mode += (extra, position)
     w.do("settlement", order, 1, 4, *mode).wait(.5)
     # No strikes on either timing path. A drained procedural voice can
     # otherwise keep running on the resident build. Exercise both in bend_walk.
     for name, targets in LEGS:
         w.do("phase", name)
         for target in targets:
-            w.go(*point(target))
+            # At 328 cm/s one capped 80 ms frame can span 26.24 cm.
+            # Accept the existing 16 cm endpoint tolerance on both climate
+            # profiles so a slow frame cannot turn the observer around.
+            w.go(*point(target), 16 if matched or climate else 10)
     return w.do("phase", "end").mark("measurement").text()
 
 
@@ -100,7 +108,7 @@ def check_route(state, order):
     return trial
 
 
-def record(order, streaming):
+def record(order, streaming, climate=None, *, matched=False):
     """Profile one already verified local Mac archive. Run alone, one case per process."""
     import json
     import time
@@ -130,8 +138,11 @@ def record(order, streaming):
 
     unchanged()
     machine = hardware()
-    script = profile_script(order, streaming)
+    script = (profile_script(order, streaming, climate, matched=True) if matched or climate
+              else profile_script(order, streaming))
     mode = "streaming" if streaming else "resident"
+    if climate:
+        mode += f"-{climate[0]}-{climate[1]}"
     out = evidence / f"bend-{order}-{mode}-{time.time_ns()}"
     result = run(folder / "Yonderwood.app", out, script, validate, seconds=300, fixed=False)
     unchanged()
