@@ -27,6 +27,8 @@ def comparisons(w):
         view('loft', -97, -12, z=344, climbing=False)
         view('desk', -18, -30, z=344)
         view('boots', -143, -42, z=344)
+        w.go(-198, -2640)
+        view('sword', -113, -25, x=(-208, -188), y=(-2650, -2630), z=344)
         w.go(-88, -2900)
         view('quilt', -130, -24, z=344)
         view('flue', -80, -1, z=344)

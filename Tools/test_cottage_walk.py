@@ -25,8 +25,8 @@ class CottageWalk(unittest.TestCase):
         positions = [journey.index(stop) for stop in stops]
         self.assertEqual(positions, sorted(positions))
         self.assertIn('fixture ', comparisons)
-        for name in ('room', 'rear', 'bedroom', 'gable', 'ridge', 'loft',
-                     'desk', 'boots', 'quilt', 'flue', 'ceiling', 'window'):
+        for name in ('room', 'rear', 'bedroom', 'gable', 'ridge', 'herbs', 'loft',
+                     'desk', 'boots', 'sword', 'quilt', 'flue', 'ceiling', 'window'):
             for time, hour in (('day', 12), ('dusk', 19)):
                 key = time + '_' + name
                 self.assertIn('shot ' + key, comparisons)
