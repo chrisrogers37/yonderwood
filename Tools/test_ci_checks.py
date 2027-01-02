@@ -137,7 +137,7 @@ class ProjectInventory(unittest.TestCase):
         python = """bend_report bend_route bend_walk build_boundaries build_scope canopy_integration
                     canopy_walk character_boundaries check_catalog ci_checks climate_crossing_data
                     climate_crossing_profile climate_crossing_proof climate_crossing_walk climate_proof
-                    climate_walk contact_film contact_walks distant_time distant_walk footing_walk
+                    climate_walk contact_film contact_walks cottage_walk distant_time distant_walk footing_walk
                     forecast_walk free_hand_walk garden_binding_walk homestead interaction_ids landscape
                     medieval menu_walk nearby_walk overlap performance_report place_routes
                     place_sound_walk place_walk placement_walks platform_package portable_roundtrip

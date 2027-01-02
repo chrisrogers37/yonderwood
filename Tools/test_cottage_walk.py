@@ -6,6 +6,17 @@ from test_homestead import samples
 
 
 class CottageWalk(unittest.TestCase):
+    def test_release_checks_run_both_routes(self):
+        from check_catalog import catalog
+        checks = catalog()
+        self.assertIn('cottage_walk', checks.coverage)
+        self.assertTrue(checks.case('cottage_walk').detail)
+        self.assertIn('test_cottage_walk.py', checks.tests)
+        installed = checks.walk('installed')
+        self.assertIn('shot cottage_open', installed.steps)
+        self.assertIn('shot cottage_shut', installed.steps)
+        self.assertEqual(installed.expected['cottage_down']['z'], 22)
+
     def test_shortcut(self):
         from scenarios import Walk
         w = installed_cottage(Walk())
