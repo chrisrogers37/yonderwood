@@ -10,12 +10,17 @@ import json
 import math
 from pathlib import Path
 
+from homestead_walks import approach_hatch, climb_to_window
 from probe import check
+from world_reacts_walk import LOFT_OPEN, LOFT_SHUT, MOVING
 
 WET, DRY = 320400, 234000
 BRIDGE = (-5344, -1016)
 MILL = (-3970, 900)
 YARD = (152, -1210)
+# The input driver releases W within 10 cm. Standing eyes are 171 cm above the loft.
+LOFT_VIEW = dict(inside=True, climbing=False, eye_x=(-92, -72), eye_y=(-2660, -2640),
+                 eye_z=(514, 516), bearing=90., pitch=-16.)
 SYNC = ('onset', 'middle', 'rain', 'late')
 OFF = dict(place_voices=0, place_queued_bytes=0, wheel_gain=0, bend_gain=0)
 LIVE = dict(storm_voices=1, storm_playing=1, storm_rain=.85)
@@ -85,15 +90,24 @@ def _freeze(w, wet=True):
     return w.option(3, 'Left', 12).close()
 
 
-def _loft(w):
-    # The loft window is W0. Bedroom shutters have no effect here.
-    w.go(-338, -2765).look(95, -3).key().wait(2.85).look(-97, -12)
-    return w.go(-82, -3275).look(-90, -11)
-
-
 def _return(w):
-    w.go(-126, -2720).look(-100, -10).key().wait(2.85)
+    approach_hatch(w).key().wait(2.85)
     return w.go(-316, -2984).go(-530, -2984).go(-650, -2984).look(179, -4)
+
+
+def _loft_response(name, s):
+    # At W0 (yaw 180), local across and inward oppose world X and Y.
+    # Check both rendered hems and direct rain against the measured hinge.
+    travel = s['loft_left']/90
+    opening = travel**2 * (3 - 2*travel)
+    lift = opening * (.12 + .88*s['gust'])
+    mean = 12 - .15*s['storm_bend_y']
+    offset = .05*s['storm_bend_x']
+    expected = dict(loft_right=s['loft_left'], linen_rod=0.,
+                    linen_left=lift*(mean + offset), linen_right=lift*(mean - offset),
+                    storm_roof=s['storm_rain'], storm_outside=.68*s['storm_rain']*opening)
+    for key, value in expected.items():
+        check(abs(s[key] - value) < .003, f'{name}.{key} expected {value}, got {s[key]}')
 
 
 def _motion(states, labels):
@@ -106,7 +120,10 @@ def _motion(states, labels):
 
 def _route(states, report):
     _motion(states, ('before', 'middle', 'trees'))
-    for key in ('clock_seconds', 'loft_left', 'linen_left', 'storm_travel', 'storm_trail',
+    for name in ('open', 'half', 'closed'):
+        _loft_response(name, states[name])
+    for key in ('clock_seconds', 'loft_left', 'loft_right', 'linen_left', 'linen_right',
+                'storm_outside', 'storm_roof', 'storm_travel', 'storm_trail',
                 'storm_bend_x', 'storm_bend_y', 'storm_starts', 'storm_impacts', 'storm_writes'):
         check(states['paused'][key] == states['held'][key], key + ' moved in pause')
     check(states['paused']['storm_playing'] == states['held']['storm_playing'] == 0,
@@ -150,11 +167,12 @@ def storm_walk():
     path(w, MILL_PATH[:-1]).look(67, 5).wait(1).shot('mill', wheel_gain=(1e-7, 1), **LIVE)
     path(w, MILL_PATH[2::-1]).go(-4800, -1016).go(-3594, -766).route('home').go(*STEP)
     w.enter().look(27, -10).wait(.6).shot('cottage', inside=True, storm_roof=.85, **LIVE)
-    _loft(w).wait(.8).shot('open', loft_left=90., storm_roof=.85, **LIVE)
-    w.key().wait(.28).shot('half', loft_left=(15, 75), shutter_reach=True, **LIVE)
+    climb_to_window(w.go(-338, -2765)).wait(.8)
+    w.shot('open', shutter_starts=0, storm_roof=.85, **LOFT_VIEW, **LOFT_OPEN, **LIVE)
+    w.key().wait(.28).shot('half', shutter_starts=1, **LOFT_VIEW, **MOVING, **LIVE)
     w.key('Escape').mark('paused', menu=0, storm_playing=0, storm_voices=1)
     w.wait(1.4).mark('held', menu=0, storm_playing=0, storm_voices=1)
-    w.key('Escape').wait(1).shot('closed', loft_left=0., storm_roof=.85, **LIVE)
+    w.key('Escape').wait(1).shot('closed', shutter_starts=1, storm_roof=.85, **LOFT_VIEW, **LOFT_SHUT, **LIVE)
     _return(w).wait(1).shot('outside', inside=False, storm_outside=.85, **LIVE, **OFF)
     for i in range(3):
         w.at(*YARD).wait(.1).mark(f'away_{i}', storm_impacts=0, **LIVE, **OFF)
@@ -245,6 +263,8 @@ def storm_mix(wet=True):
     from storm_recording import bind_recording
 
     def bind(states, report):
+        for name in ('open', 'open_end', 'closed', 'closed_end'):
+            _loft_response(name, states[name])
         bind_recording(Path(report['script']).parent, states, report, wet)
 
     w = _freeze(_walk(bind).wait(.5), wet).option(17, 'Left', 6).close().wait(.5)
@@ -254,12 +274,15 @@ def storm_mix(wet=True):
     w.do('mix', 'begin').mark('sync', **expected)
     for name in ('yard', 'open', 'closed', 'return'):
         if name == 'open':
-            _loft(w.at(-338, -2765))
+            # Keep the same approach tick as the continuous walk after the fixture.
+            climb_to_window(w.at(-338, -2765).go(-338, -2765))
         elif name == 'closed':
             w.key()
         elif name == 'return':
             _return(w).at(*YARD).look(179, -4)
-        aperture = dict(loft_left=90. if name == 'open' else 0.) if name in ('open', 'closed') else {}
+        aperture = {}
+        if name in ('open', 'closed'):
+            aperture = dict(LOFT_VIEW, **(LOFT_OPEN if name == 'open' else LOFT_SHUT))
         w.wait(1.2).mark(name, **aperture, **expected)
         w.wait(3).mark(name + '_end', **aperture, **expected)
     return w.wait(.35).do('mix', 'end').wait(1)

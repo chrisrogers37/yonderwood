@@ -4,13 +4,21 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## Two Climates, One World
+## The Window Above the Kitchen
 
-**`climate-crossing-04` · Unreal Engine 5.9 · tested on Apple silicon**
+**`cottage-layout-02` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
 Walk from Etta’s gate to the bridge. Watch the curve of the road and listen for the change from grass to planks. Turn around and head home. You can also go straight inside for supper.
+
+### Find the window above the kitchen
+
+Pass the supper table on the pantry side. A wooden door stands open to the patio. Back inside, walk up to the bedroom window and turn toward the wardrobe.
+
+Climb the kitchen ladder. Find the drawing, the small boots and the wooden sword, then follow the stone chimney up to the roof. The shutters are at the other end of the loft. Face them and press **E** or click to close them. Open them again and watch the linen lift. To climb down, aim at the open hatch. The key follows the centre of your view and a click follows the pointer.
+
+Run `python3 -B Tools/playtest.py cottage_walk` on a matching Mac package to walk both floors, return to supper and compare the rooms in daylight and at dusk.
 
 ### Walk between two skies
 

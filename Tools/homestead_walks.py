@@ -11,8 +11,22 @@ GRIP = dict(bucket_visible=True, right_grip='handle', bucket_grip_error=(0, .01)
 WATERED = 'Fresh water. I’ll leave the bucket here.'
 REACH = dict(shutter_reach=True, visible_arms=2, left_grip='reach', right_grip='reach')
 LANDED = dict(climbing=False, ladder_phase=-1, inside=True)
-TOP = dict(x=-104, y=-2748, z=344, target=Aim.LeaveLoft, **LANDED)
+HATCH = (-265, -2650, 395)
+TOP = dict(x=-104, y=-2748, z=344, target=Aim.NONE, **LANDED)
 BOTTOM = dict(x=-338, y=-2765, z=22, **LANDED)
+
+
+def approach_window(w):
+    return w.go(-82, -2650).look(90, -16)
+
+
+def climb_to_window(w):
+    w.look(95, -3).key().wait(2.85).look(-97, -12)
+    return approach_window(w)
+
+
+def approach_hatch(w):
+    return w.go(-126, -2720).aim(HATCH)
 
 
 def tipping(home):
@@ -44,9 +58,9 @@ def homestead_walk():
     w.go(-332, -2984).look(27, -10).wait(.5).shot('entry', hud=False, inside=True, timber=True, **OPEN)
     w.go(-338, -2765).look(95, -3).mark('ladder', target=Aim.ClimbLoft).key().wait(2.85)
     w.look(-97, -12).shot('loft', hud=False, **TOP)
-    w.go(-82, -3275).look(-90, -11).mark('loft_window', hint='E / Click   Close shutters')
+    approach_window(w).mark('loft_window', hint='E / Click   Close shutters')
     w.key().wait(.3).shot('loft_reach', hud=False, shutters_open=5, shutters_shut=0, **REACH)
-    w.wait(.6).go(-126, -2720).look(-100, -10)
+    approach_hatch(w.wait(.6))
     w.shot('loft_closed', hud=False, target=Aim.LeaveLoft, shutters_closed=1, shutters_shut=1, shutters_open=5)
     w.key().wait(2.85).mark('down', **BOTTOM).go(-316, -2984).go(-530, -2984)
     w.go(-557, -1920).go(145, -1880).go(152, -1210).look(0, -2).shot('barn', hud=False, inside=False, timber=False)

@@ -1,7 +1,8 @@
 """One walk from the garden to the loft and barn, then matched aperture trials."""
 from math import cos, sin
 
-from homestead_walks import OPEN, SHUT, REACH
+from homestead_walks import BOTTOM, LANDED, OPEN, SHUT, REACH, approach_hatch, approach_window, climb_to_window
+from interaction_ids import Aim
 from probe import check
 
 CLOSE = 'E / Click   Close shutters'
@@ -51,8 +52,8 @@ def _motion(name, state, loft, rose):
         birds += .81*travel
         lift = travel**2 * (3 - 2*travel) * (.12 + .88*gust)
         near('linen_rod', 0.)
-        near('linen_left', lift * (12 + .15*y - .05*x))
-        near('linen_right', lift * (12 + .15*y + .05*x))
+        near('linen_left', lift * (12 - .15*y + .05*x))
+        near('linen_right', lift * (12 - .15*y - .05*x))
     near('wind_gain', gain * state['volume'])
     near('day_birds_gain', birds * state['volume'])
 
@@ -82,13 +83,8 @@ def _validate(states):
         _motion(name, states[name], loft, not name.startswith('water'))
 
 
-def _loft(w):
-    w.look(95, -3).key().wait(2.85).look(-97, -12)
-    return w.go(-82, -3275).look(-90, -11)
-
-
 def _pair(w, name, count):
-    _loft(w.reset().at(-338, -2765))
+    climb_to_window(w.reset().at(-338, -2765))
     for n in range(3):
         if n < count:
             w.key()
@@ -113,19 +109,23 @@ def world_reacts_walk():
     w.go(-882, -2895).aim((-1038, -2693, 98)).shot('garden', hud=False, inside=False)
     w.wait(.92).shot('garden_later', hud=False, inside=False)
     w.go(-530, -2984).look(0, -6).go(-332, -2984).look(27, -10).wait(.5)
-    _loft(w.go(-338, -2765)).mark('ready', hint=CLOSE, shutter_starts=0, foot_sounds=(1, 200),
-                                      weight_contacts=0, **LOFT_OPEN)
+    # The new window is less than a stride from the ladder. Walk across
+    # the rug and back so this trial still checks audible steps before use.
+    climb_to_window(w.go(-338, -2765)).go(-82, -3090)
+    approach_window(w).mark('ready', hint=CLOSE, shutter_starts=0, foot_sounds=(1, 200),
+                            weight_contacts=0, **LOFT_OPEN)
     w.key().mark('latch', shutter_starts=1, shutter_hint='', loft_left=90., loft_right=90., home_sound=4)
     w.wait(.28).shot('reach', hud=False, shutter_starts=1, **MOVING)
     w.key('Escape').mark('paused', menu=0, wind_paused=True, shutter_starts=1, **MOVING)
     w.wait(1.4).mark('held', menu=0, wind_paused=True, shutter_starts=1, **MOVING).key('Escape')
     w.key().mark('too_soon', shutter_hint='', shutter_starts=1, shutters_closed=1)
     w.wait(.8).shot('settled', hint=OPEN_AGAIN, shutter_starts=1, home_sound=0, **LOFT_SHUT)
-    w.look(90).mark('away', shutter_hint='').look(-90, -11)
+    w.look(-90).mark('away', shutter_hint='').look(90, -16)
     w.do('pointer', .5, .5).key('LeftMouseButton').wait(.28)
     w.shot('unlatch', home_sound=3, shutter_starts=2, shutter_hint='', **REACH)
     w.wait(.9).shot('again', hint=CLOSE, shutter_starts=2, home_sound=0, **LOFT_OPEN)
-    w.go(-126, -2720).look(-100, -10).key().wait(2.85).go(-316, -2984).go(-530, -2984)
+    approach_hatch(w).mark('hatch', target=Aim.LeaveLoft)
+    w.key().wait(2.85).mark('descended', **BOTTOM).go(-316, -2984).go(-530, -2984)
     w.go(-557, -1920).go(145, -1880).go(152, -1210).go(835, -1210).go(835, -1280).look(-90, -39)
     w.shot('water', hud=False, inside=False).wait(.78).shot('water_later', hud=False, inside=False)
     for name, count in PAIRS.items():
@@ -144,10 +144,16 @@ def world_reacts_walk():
     w.wait(.24).shot('locked', shutter_starts=2, **MOVING, **visible)
     w.wait(.78).shot('reverse', hint=OPEN_AGAIN, shutter_starts=2, **visible, **LOFT_SHUT)
     # The shutter is on the left of the screen. The key still aims ahead.
-    w.look(-60, -11).do('pointer', .20, .50).down('LeftMouseButton').wait(.15)
+    w.look(120, -16).do('pointer', .20, .50).down('LeftMouseButton').wait(.15)
     w.shot('side_offer', hint='Click   Open shutters', shutter_starts=2, **visible, **LOFT_SHUT)
-    w.key().mark('side_key', shutter_starts=2, **LOFT_SHUT)
-    w.up('LeftMouseButton').wait(1.).mark('side_click', shutter_starts=3, **LOFT_OPEN)
+    upstairs = dict(z=344, target=Aim.NONE, **LANDED)
+    w.key().mark('side_key', shutter_starts=2, **upstairs, **LOFT_SHUT)
+    w.up('LeftMouseButton').wait(1.).mark('side_click', shutter_starts=3, **upstairs, **LOFT_OPEN)
+    # Pointer over the hatch, view still outside the keyboard cone.
+    w.look(135, -33).do('pointer', .88, .50).down('LeftMouseButton').wait(.15)
+    w.shot('hatch_pointer', target=Aim.LeaveLoft, z=344, **visible, **LANDED)
+    w.key().mark('hatch_key', z=344, **LANDED)
+    w.up('LeftMouseButton').wait(2.85).mark('hatch_click', **BOTTOM)
     w.reset().at(83, -4030).look(90, -12).key().mark('outside', inside=False, shutter_hint='',
                                                     shutter_starts=0, **LOFT_OPEN)
     w.at(114, -3744).look(-102, -12).option(21, 'Enter').key('F').close().wait(.3)
@@ -159,7 +165,7 @@ def world_reacts_walk():
 
 
 def installed_reacts(w):
-    _loft(w.at(-338, -2765)).mark('loft_offer', hint=CLOSE, **LOFT_OPEN)
+    climb_to_window(w.at(-338, -2765)).mark('loft_offer', hint=CLOSE, **LOFT_OPEN)
     w.key().wait(.27).mark('loft_hands', shutter_starts=1, **MOVING)
     w.wait(.9).mark('loft_still', shutter_starts=1, hint=OPEN_AGAIN, **LOFT_SHUT)
     return w.key().wait(1.).mark('loft_breeze', shutter_starts=2, linen_left=(.5, 15.), **LOFT_OPEN)

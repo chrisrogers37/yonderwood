@@ -61,7 +61,9 @@ inline constexpr Roof Barn[]={
 // Cottage.cpp main tiles, attic gable, sleeping wing and Porch.cpp eyebrow.
 inline constexpr Roof Cottage[]={
     {{0,0,645},Shape::RidgeY,510,429,14.15/21},
-    {{-180,-234,652},Shape::RidgeX,143,118,1},
+    // Eight 22 cm tiles from x=-394, plus the staggered half tile.
+    // The first course is 6 cm down the 1:1 slope from the ridge.
+    {{-229.5,-234,658},Shape::RidgeX,93.5,118,1},
     {{164,-446,351},Shape::LeanTo,215,506,3./22},
     {{-451,0,361},Shape::RidgeX,90,194,12.6/23}
 };

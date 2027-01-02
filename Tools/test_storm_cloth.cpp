@@ -78,12 +78,17 @@ int main()
         assert(Near(Tip.Z,-.055*Bend));
         assert(Half.X==Tip.X*.5 && Half.Y==Tip.Y*.5 && Half.Z==Tip.Z*.5);
         assert(Root.X==0. && Root.Y==0. && Root.Z==0.);
-        const auto Open=BreezeResponse::Curtain(Wind,1.,0.);
-        const auto Mid=BreezeResponse::Curtain(Wind,.5,0.);
-        const auto Shut=BreezeResponse::Curtain(Wind,0.,0.);
+        const auto Open=BreezeResponse::Curtain(Wind,1.,180.);
+        const auto Mid=BreezeResponse::Curtain(Wind,.5,180.);
+        const auto Shut=BreezeResponse::Curtain(Wind,0.,180.);
+        const auto Opposite=BreezeResponse::Curtain(Wind,.5,0.);
         const auto Side=BreezeResponse::Curtain(Wind,.5,-90.);
-        assert((Mid.RightCm-Mid.LeftCm)*Tip.X>0.);
+        assert((Mid.RightCm-Mid.LeftCm)*Tip.X<0.);
+        assert((Opposite.RightCm-Opposite.LeftCm)*Tip.X>0.);
         assert((Side.RightCm-Side.LeftCm)*Tip.Y<0.);
+        const double Lift=.12+.88*Wind.Gust;
+        assert(Near(Open.LeftCm,Lift*(12.-.15*Tip.Y+.05*Tip.X)));
+        assert(Near(Open.RightCm,Lift*(12.-.15*Tip.Y-.05*Tip.X)));
         for(double S:{-1.,1.}){
             assert(Open.Drift(S,0.)==0. && Mid.Drift(S,0.)==0.);
             assert(Shut.Drift(S,1.)==0.);

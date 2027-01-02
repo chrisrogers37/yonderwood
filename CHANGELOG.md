@@ -1,5 +1,11 @@
 # Playtest notes
 
+## cottage-layout-02 · The Window Above the Kitchen
+
+1 January 2027 · Climb up from the kitchen and look across the writing desk. Light now reaches the quilt from the opposite gable. Follow the flue to the roof, find the small boots and try the shutters. Turn toward the open hatch to climb down.
+
+The bedroom window is clear all the way to the wardrobe. Slip past the pantry to find the back door propped open to the patio.
+
 ## climate-crossing-04 · Two Climates, One World
 
 1 January 2027 · In the road rehearsal, walk from an overcast yard to the striped fruit stall. Look for the rain beside the awning. Turn back and listen as the shower fades. Come home a day later or restore the earlier outing. Both places keep their own weather history.

@@ -2,7 +2,7 @@
 from math import dist
 
 from interaction_ids import Aim
-from homestead_walks import BOTTOM, HOME, OPEN, REACH, SHUT, TOP, WATERED, carrying, setting_down, tipping
+from homestead_walks import BOTTOM, HATCH, HOME, OPEN, REACH, SHUT, TOP, WATERED, carrying, setting_down, tipping
 from probe import check
 from touch_checks import held
 
@@ -99,7 +99,7 @@ def homestead_motion():
     w = Motion().wait(.8).key('H').at(-338, -2765).look(95, -3)
     w.shot('up_start', hud=False, timber=True, target=Aim.ClimbLoft, **BOTTOM)
     _ladder(w, 'up')
-    w.mark('down_start', **TOP)
+    w.aim(HATCH).mark('down_start', **dict(TOP, target=Aim.LeaveLoft))
     _ladder(w, 'down')
     _pour(w)
 
@@ -110,7 +110,9 @@ def homestead_motion():
     # A click begun on the rungs must not send the player straight down.
     w.at(-338, -2765).look(95, -3).key().wait(.53).down('LeftMouseButton')
     w.wait(2.4).up('LeftMouseButton').wait(.2).mark('released_above', **TOP)
-    w.go(-199, -2795).look(-100, -10).key('LeftMouseButton').wait(.24)
+    w.go(-199, -2795).aim(HATCH).mark('hatch_offer', target=Aim.LeaveLoft, climbing=False)
+    w.do('pointer', -1, -1).key('LeftMouseButton').mark('hatch_miss', climbing=False, z=344)
+    w.do('pointer', .5, .5).key('LeftMouseButton').wait(.24)
     w.mark('under_beam', climbing=True, eye_z=(420, 497))
     w.wait(2.7).mark('clicked_down', **BOTTOM)
 

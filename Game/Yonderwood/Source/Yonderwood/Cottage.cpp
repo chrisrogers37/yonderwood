@@ -355,12 +355,28 @@ void AWalker::Cottage()
     Solid({267,-3248,183},{27,352,392},Pale);
     Solid({267,-2925,183},{27,301,392},Pale);
     Solid({267,-2565,183},{27,69,392},Pale);
-    // Former rear window becomes an open kitchen door with a open timber transom.
+    // Rear kitchen doorway with a propped-open oak leaf and timber transom.
     Frame.Box({267,-2683,315},{27,185,120},Pale);
     for(double Jamb:{-2767.,-2600.})Solid({267,Jamb,138},{35,16,242},Oak);
     Frame.Box({267,-2683,254},{37,182,19},Oak);
     for(int Pane=-2;Pane<=2;++Pane)Frame.Box({267,-2683+Pane*31.,233},{14,4,26},Oak);
     Frame.Box({267,-2683,220},{23,174,8},Oak);
+    // The rear leaf rests open along the patio side, clear of the passage.
+    // Keep its own joinery independent of the existing room random stream.
+    FRandomStream RearDoor(Map.Seed+4421);
+    const V RearHinge(280,-2758,22);
+    for(int J=0;J<8;++J){
+        const double X=9.25+18.5*J;
+        Frame.Box(RearHinge+V(X,0,96),{18.25,7,192},Dye(0x765236,RearDoor.FRandRange(.83,1.14)));
+    }
+    for(double H:{22.,163.}){
+        Hew(Frame,RearDoor,RearHinge+V(5,5,H),RearHinge+V(143,5,H),12,6,Oak);
+        Frame.Box(RearHinge+V(12,-4,H),{24,3,8},Iron);
+        Frame.Egg(RearHinge+V(14,-6,H),V(2),Iron,8,4);
+    }
+    Frame.Rod(RearHinge+V(6,5,26),RearHinge+V(141,5,159),5,5,Oak,6);
+    Frame.Rod(RearHinge+V(132,-5,94),RearHinge+V(132,-5,105),2.8,2.8,Iron,9);
+    Map.Block(XY(RearHinge+V(74,0,0)),148,9);
     for(double Y:{-3424.,-2544.})
     {
         Solid({-345,Y,180},{170,27,392},Pale);
@@ -374,20 +390,21 @@ void AWalker::Cottage()
         }else Solid({93,Y,180},{351,27,392},Pale);
         Window({-171,Y,0},true);
         Map.Block({-171,Y},182,25);
-        if(Y>-3000)Frame.Tri({-430,Y,368},{267,Y,368},{-82,Y,624},Pale);
+        if(Y<-3000)Frame.Tri({-430,Y,368},{267,Y,368},{-82,Y,624},Pale);
         else{
             Frame.Quad({-430,Y,368},{-132,Y,368},{-132,Y,536},{-202,Y,536},Pale);
             Frame.Quad({-32,Y,368},{267,Y,368},{38,Y,536},{-32,Y,536},Pale);
             Frame.Box({-82,Y,402},{102,9,68},Pale);
             Frame.Tri({-202,Y,536},{38,Y,536},{-82,Y,624},Pale);
             for(double H:{435.,535.})Frame.Box({-82,Y,H},{119,32,10},Oak);
-            Frame.Rod({-150,Y+21,547},{-14,Y+21,547},2,2,Oak);
+            Frame.Rod({-150,Y-21,547},{-14,Y-21,547},2,2,Oak);
             for(int S:{-1,1}){
                 Frame.Box({-82.+50*S,Y,485},{8,24,96},Oak);
 
             }
             auto* Drapes=LoftWindow::LinenPanels(0,1).Mount(Root,Grain,Land);
-            Drapes->SetRelativeLocation({-82,Y+21,547});
+            Drapes->SetRelativeLocation({-82,Y-21,547});
+            Drapes->SetRelativeRotation(FRotator(0,180,0));
             Parts.Add(TEXT("LoftLinen"),Drapes);
         }
         for(int I=0;I<6;++I)if(Y>-3000||I!=4)Frame.Box({-421.+I*136,Y,184},{19,48,387},Wood());
@@ -409,12 +426,20 @@ void AWalker::Cottage()
     // The small, offset attic gable breaks up the long run of weathered roof.
     constexpr double Loft=-3218;
     const Color Soot=Dye(0x382b22),Plaster=Surface(Dye(0xcfb993),.4f);
-    Frame.Box({-363,Loft,505},{10,164,122},Plaster);
-    Frame.Tri({-369,Loft-83,558},{-369,Loft+83,558},{-369,Loft,640},Plaster);
+    // Close both ends just below the tiles. The rear wall seats in the
+    // sloping roof without extending through its lining into the loft.
+    Frame.Box({-363,Loft,505},{10,164,130},Plaster);
+    Frame.Box({-235,Loft,549},{6,164,42},Plaster);
+    for(double X:{-367.,-233.})
+        Frame.Tri({X,Loft-82,570},{X,Loft+82,570},{X,Loft,652},Plaster);
     Frame.Box({-370,Loft,506},{12,103,94},Soot);
     for(double Side:{-1.,1.}){
-        Frame.Tri({-362,Loft+Side*82,440},{-362,Loft+Side*82,565},{-187,Loft+Side*82,565},Plaster);
-        Tiling(Frame,G,{-394,Loft+Side*6,652},{1,0,0},{0,Side*16,-16},13,7,22.);
+        const double Cheek=Loft+Side*82,Eave=Loft+Side*112;
+        Frame.Quad({-358,Cheek,440},{-358,Cheek,570},{-238,Cheek,570},{-238,Cheek,528},Plaster);
+        Frame.Quad({-394,Loft,652},{-229,Loft,652},{-229,Eave,540},{-394,Eave,540},Oak);
+        Tiling(Frame,G,{-394,Loft+Side*6,652},{1,0,0},{0,Side*16,-16},8,7,22.);
+        // Tiling takes four draws per tile. Skip five omitted tiles per course.
+        for(int Draw=0;Draw<5*7*4;++Draw)(void)G.FRand();
         Hew(Frame,G,{-409,Loft+Side*112,534},{-409,Loft-Side*9,658},13,16,Oak);
         Hew(Frame,G,{-373,Loft+Side*72,438},{-373,Loft+Side*72,575},15,14,Oak);
         for(int I=0;I<5;++I)
@@ -436,18 +461,15 @@ void AWalker::Cottage()
     const V Up(0,0,1), East(1,0,0), Out(0,1,0);
     const Color Charcoal=Surface(Dye(0x312723),.5f);
     const Color CastIron=Surface(Dye(0x292624),.84f);
-    // The wide hearth ends below the loft sill. Step the flue toward the
-    // east cheek, leaving the window and both shutter leaves clear.
+    // The hearth's stone flue continues through the south gable loft and
+    // stands above the roof. The usable loft window is on the opposite gable.
     Solid({-12,-3392,188},{171,77,376},Charcoal);
-    FRandomStream Flue(Map.Seed+1977);
     for(int Course=0;Course<4;++Course){
-        const double Width=145.-Course*20.;
-        Frame.Box({69.-Width*.5,-3392,382.+Course*12.},{Width,77,12.2},
+        // Ease across to the foot of the single stack in Porch.cpp at z=424.
+        const double T=Course/3.;
+        Frame.Box({-12.-13*T,-3392.+7*T,382.+Course*12.},{171.-63*T,77.+T,12.2},
                   Surface(Dye(Course%2?0x615046:0x746150),.5f));
     }
-    Frame.Box({24,-3392,493},{84,77,140},Charcoal);
-    Rubble(Frame,Flue,{-18,-3354,424},East,Up,Out,84,138,9);
-    Rubble(Frame,Flue,{-18,-3430,424},Out,Up,-East,76,138,9);
     Rubble(Frame,Hearth,{-104,-3354,195},East,Up,Out,184,182,9);
     for(int Side:{-1,1}){
         double X=-6+Side*82.;
@@ -571,7 +593,7 @@ void AWalker::Cottage()
         uint32 Shades[]={0x7d3533,0x324d58,0xa95140,0xcb8656,0x8f5641,0x415761};
         Frame.Box({-371.+J*6,-2988,22.7},{6.1,136,1},Dye(J%9==0?0xe9c590:Shades[(J/3)%6]));
     }
-    // Pantry, jars, the boy's height marks and a loft railing.
+    // Pantry, jars and the boy's height marks.
     Light({112,-3006,157},119,Dye(0xffe4c2),153);
     PantryLinen(Cloth);
     FRandomStream Pantry(1365);
@@ -619,8 +641,9 @@ void AWalker::Cottage()
     Frame.Box({163,-3070,148},{18,19,252},Wood());
     for(int I=0;I<13;++I)Frame.Box({153,-3070,134.+I*5.4},{2,8.+(I%3)*3,1.2},Iron);
     Frame.Box({166,-2984,288},{195,865,18},Wood());
-    for(int I=0;I<14;++I)Frame.Box({74,-3392.+I*60,331},{6,7,78},Oak);
-    Frame.Box({74,-2984,366},{9,865,11},Wood());
+    // No freestanding barricade above the pantry. Keep the support below the
+    // floor and spend the old rail's tint draw so later objects stay stable.
+    (void)Wood();
     // Pantry crockery shelf and hanging herbs.
     Solid({-211,-2575,63},{192,61,90},Wood());
     Frame.Box({-211,-2574,Map.ShelfZ-4},{182,64,8},Oak);
@@ -862,8 +885,10 @@ void AWalker::Cottage()
     };
     Dresser({-17,-3466,22},180);
     Map.Block({-17,-3466},108,51);
-    Dresser({76,-3040,344},90);
-    ChestAt({94,-3840,22});Map.Block({94,-3840},95,51);
+    Dresser({69,-3062,344},90); // Keep the top shelf between the sloping rafters.
+    // Keep the wardrobe approach open. Preserve the random draws used by
+    // later bedroom furnishings even though the obstructing chest is gone.
+    for(int J=0;J<4;++J)(void)BoardHue();
     // An open keepsake box tucked beside the herbals.
     Frame.Box({-50,-3458,142},{30,18,2},Oak);
     for(double S:{-1.,1.}){
@@ -989,26 +1014,69 @@ void AWalker::Cottage()
     }
     Map.Block({-355,-2598},69,65);
     QuiltBed({-234,-3076,344},Blue);
-    // Cade's map, ink, shelf of journals and shaving bowl.
+    // Keep even the pulls outside the walking lane. The lids stop short of
+    // the dresser (-3116 to -3008) and the writing table (from -2895).
+    auto EaveChest=[&](double Y,double Length){
+        Frame.Box({95,Y,367},{91,Length,46},Oak);
+        Frame.Box({95,Y,393},{96,Length+3,6},Cedar);
+        for(double End:{-1.,1.}){
+            Frame.Box({95,Y+End*(Length*.5-5),371},{92,7,49},Cedar);
+            Frame.Box({48.25,Y+End*(Length*.5-12),371},{3,11,23},Iron);
+        }
+        Frame.Box({48,Y,384},{4,11,12},Iron);
+        Frame.Egg({45,Y,380},{2.4,3.5,3.5},Iron,9,5);
+    };
+    EaveChest(-3255,83);
+    EaveChest(-3165,83);
+    EaveChest(-2951,98);
+    // A plain writing table: one closed journal, three books and a quill.
     for(double DX:{18.,66.})for(double DY:{-2886.,-2710.})Frame.Box({DX,DY,381},{7,7,74},Oak);
     Plank({42,-2798,420},{65,194,7});
-    Frame.Box({37,-2822,424},{43,75,1},Linen);
-    for(int J=0;J<11;++J){
-        Frame.Rod({35+10*FMath::Sin(J*.7),-2855.+6*J,425},
-                  {35+10*FMath::Sin((J+1)*.7),-2849.+6*J,425},.85,.85,Blue);
+    const V Journal(34,-2820,426.9);
+    Frame.Box(Journal,{35,50,4},Dye(0xd8c39a),FRotator(0,-8,0));
+    for(double H:{-2.5,2.5})Frame.Box(Journal+V(0,0,H),{37,52,1.8},Dye(0x684832),FRotator(0,-8,0));
+    Frame.Box(Journal+V(-16,2,0),{4,48,6},Dye(0x503b2c),FRotator(0,-8,0));
+    for(int J=0;J<3;++J){
+        V Book(44+J*1.6,-2743+J*2.3,427.05+7.1*J);
+        const auto R=FRotator(0,J*6.-7,0);
+        Frame.Box(Book,{32,37,4.2},Dye(0xd9c299),R);
+        for(double S:{-1.,1.})Frame.Box(Book+Up*S*2.8,{33,38,1.5},J==1?Rose:Sage,R);
     }
-    for(int J=0;J<3;++J)Frame.Box({44,-2743,427.+6*J},{32,37,6},J==1?Rose:Sage);
-    Frame.Rod({35,-2881,424},{35,-2881,435},6,6,Iron);
-    Frame.Rod({35,-2881,435},{46,-2884,460},1,1,Linen);
-    Frame.Rod({37,-2777,425},{37,-2777,433},6,12,Blue,16);
+    Frame.Rod({35,-2881,423.5},{35,-2881,435},5,5,Iron,12);
+    const V QuillStart(35,-2881,432),QuillEnd(47,-2878,466);
+    Frame.Rod(QuillStart,QuillEnd,.7,.35,Linen,9);
+    for(int J=1;J<10;++J){
+        double T=J/10.; V Mid=FMath::Lerp(QuillStart,QuillEnd,T);
+        double W=5.*FMath::Sin(UE_PI*T);
+        for(double S:{-1.,1.})Frame.Tri(Mid,Mid+V(0,S*W,3),Mid+V(1,0,5),Linen);
+    }
     ChestAt({-232,-2866,344});
+    // Soft, dark leather boots with shaped shafts, insteps, soles and cuffs.
+    const Color Leather=Dye(0x4b3429),Sole=Dye(0x2e261f);
     for(double DY:{-2822.,-2798.}){
-        Frame.Rod({-224,DY,346},{-224,DY,379},8,10,Oak);
-        Frame.Egg({-214,DY,352},{17,9,7},Cedar);
+        V Foot(-224,DY,344);
+        Frame.Egg(Foot+V(12,0,3),{22,10,3},Sole,18,9);
+        Frame.Egg(Foot+V(9,0,10),{20,10,8},Leather,18,12);
+        Frame.Egg(Foot+V(-3,0,14),{10,9,12},Leather,16,10);
+        Frame.Rod(Foot+V(-5,0,10),Foot+V(-5,0,37),10,10,Leather,18);
+        Frame.Rod(Foot+V(-5,0,35),Foot+V(-5,0,39),11,11,Dye(0x624634),18);
+        Frame.Rod(Foot+V(-5,0,39),Foot+V(-5,0,39.5),8,8,Sole,18);
+        for(int J=0;J<3;++J)Frame.Rod(Foot+V(4,-5,20+J*3),Foot+V(4,5,20+J*3),.85,.85,Cedar,7);
     }
-    // Old wooden sword propped behind the trunk, a drawing above the pillow.
-    Frame.Box({-283,-2865,394},{6,7,96},Cedar);
-    Frame.Box({-283,-2865,423},{7,32,6},Oak);
+    // The practice sword rests on its pommel and leans against the trunk.
+    // Build the guard, blade and closed taper along the same axis.
+    const V SwordBase(-292.9,-2865,348),BladeTop(-273.9,-2865,435);
+    const V BladeUp=(BladeTop-SwordBase).GetSafeNormal(),BladeSide=Out^BladeUp;
+    const V Guard=SwordBase+BladeUp*21,Shoulder=BladeTop-BladeUp*20;
+    const V Left=Shoulder-BladeSide*3.5,Right=Shoulder+BladeSide*3.5,Face=Out*1.5;
+    Frame.Egg(SwordBase,{5,4,4},Dye(0x7d5132),12,8);
+    Frame.Rod(SwordBase,Guard,2.8,2.8,Oak,8);
+    Frame.Box(Guard,{20,5,5},Oak,BladeSide.Rotation());
+    Frame.Box((Guard+Shoulder)*.5,{7,3,(Shoulder-Guard).Size()},Dye(0xb78c58),BladeSide.Rotation());
+    Frame.Tri(Left-Face,Right-Face,BladeTop-Face,Cedar);
+    Frame.Tri(Right+Face,Left+Face,BladeTop+Face,Cedar);
+    Frame.Quad(Right-Face,Right+Face,BladeTop+Face,BladeTop-Face,Cedar);
+    Frame.Quad(BladeTop-Face,BladeTop+Face,Left+Face,Left-Face,Cedar);
     Frame.Box({-240,-3191,413},{55,5,137},Cedar);
     Frame.Box({-240,-3187,439},{36,2,32},Linen);
     Frame.Rod({-255,-3185,436},{-240,-3185,449},1,1,Rose);

@@ -5,6 +5,21 @@ using Farm::LoftMotion;
 
 int main()
 {
+    // The shutter is on the left at yaw 120. A missed Use from the new
+    // window must not select the hatch, even inside the old exit area.
+    const auto FacingHatch=[](double X,double Y,double Yaw,double Pitch){
+        const double dx=-265.-X,dy=-2650.-Y,dz=395.-515.;
+        const double a=Yaw*std::acos(-1.)/180.,b=Pitch*std::acos(-1.)/180.;
+        const double dot=(dx*std::cos(a)+dy*std::sin(a))*std::cos(b)+dz*std::sin(b);
+        return LoftMotion::AtHatch(Y,dot/std::hypot(dx,dy,dz));
+    };
+    assert(!FacingHatch(-82,-2650,120,-16));
+    assert(!FacingHatch(-82,-2650,90,-16));
+    assert(!FacingHatch(-104,-2748,-88,-19));
+    assert(FacingHatch(-126,-2720,153,-38));
+    assert(FacingHatch(-199,-2795,114,-37));
+    assert(!LoftMotion::AtHatch(-2860.,1.));
+    assert(LoftMotion::AtHatch(-2859.,1.));
     LoftMotion M;
     assert(!M.Active());
     for(bool Up : {true,false}){

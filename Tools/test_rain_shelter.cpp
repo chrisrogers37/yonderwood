@@ -28,6 +28,18 @@ static void FarmRoofs()
     assert(Exposure(-220,-3670,185)==1);
     assert(Exposure(-350,-3218,600)==0); // dormer
     assert(Exposure(-350,-3020,600)==1);
+    // The eight tiles reach x=-229, or -218 at the staggered courses.
+    // Probe above the main roof, which still shelters the loft below.
+    assert(Exposure(-405,-3218,600)==0);
+    assert(Exposure(-406,-3218,600)==1);
+    assert(Exposure(-219,-3196,600)==0);
+    assert(Exposure(-217,-3196,600)==1);
+    assert(Covered(-214,-3196,600,4));
+    assert(!Covered(-214,-3196,600,3));
+    assert(Exposure(-170,-3218,630)==1);
+    assert(Exposure(-170,-3218,560)==0);
+    assert(Exposure(-350,-3300,575)==0);
+    assert(Exposure(-350,-3300,577)==1);
     assert(Exposure(-412,-2984,185)==0);
     assert(Exposure(-578,-2984,185)==0); // porch
     assert(Exposure(-640,-2984,185)==1);

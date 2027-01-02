@@ -40,7 +40,7 @@ inline void LinenQuads(double Seconds,double Open,double Yaw,Emit Quad)
 #ifndef YONDERWOOD_LINEN_ONLY
 struct Opening { FVector Center; double Yaw,Width,Height; };
 inline const Opening Windows[]={
-    {{-82,-3424,485},0,46,90},
+    {{-82,-2544,485},180,46,90},
     {{-430,-3243,181},-90,86,110},{{-430,-2725,181},-90,86,110},
     {{-171,-3424,181},0,86,110},{{-171,-2544,181},180,86,110},
     {{83,-3890,160},0,75,92}

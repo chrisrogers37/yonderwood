@@ -1,5 +1,6 @@
 """Replay known air vectors and make sure a broken consumer fails the walk."""
 import unittest
+from interaction_ids import Aim
 from test_homestead import samples
 from world_reacts_walk import world_reacts_walk, _motion
 
@@ -9,7 +10,7 @@ def _states(walk):
     # Reference frame from the standalone rule at 39.8 seconds.
     for name, s in states.items():
         s.update(clock_seconds=39.8, gust=.800907845, linen_rod=0., rose_pitch=-3.640714,
-                 rose_roll=.873379, eye_x=-82., eye_y=-3275., eye_z=515., home_sound_left=0.)
+                 rose_roll=.873379, eye_x=-82., eye_y=-2650., eye_z=515., home_sound_left=0.)
         for n in range(2):
             for key, value in dict(x=5.796433, y=1.491041, width=.864617, z=1.22, attached=True).items():
                 s[f'ripple_{n}_{key}'] = value
@@ -21,8 +22,8 @@ def _states(walk):
         s.setdefault('loft_right', s['loft_left'])
         travel = s['loft_left']/90.
         exposure = {0.: 0., .5: .5, 1.: 1.}[travel]
-        s.setdefault('linen_left', exposure * 9.991004)
-        s.setdefault('linen_right', exposure * 10.726526)
+        s.setdefault('linen_left', exposure * 9.804169)
+        s.setdefault('linen_right', exposure * 9.068648)
         if name in ('neighbor', 'other_closed'):
             travel = 0.
         wind = .069091 + .835345*travel if s['inside'] else .328886
@@ -39,6 +40,7 @@ class WorldReacts(unittest.TestCase):
         self.assertNotIn('fixture ', main)
         self.assertNotIn('survey ', main)
         self.assertIn('shot garden', main)
+        self.assertLess(main.index('go -82 -3090 '), main.index('record ready'))
         self.assertLess(main.index('shot settled'), main.index('shot again'))
         self.assertLess(main.index('shot again'), main.index('shot water'))
         self.assertEqual(rest.count('fixture -338 -2765'), 5)
@@ -49,7 +51,11 @@ class WorldReacts(unittest.TestCase):
                 ('ready', 'foot_sounds', 0), ('latch', 'foot_sounds', 10),
                 ('settled', 'weight_contacts', 1), ('again', 'home_starts', 4),
                 ('side_offer', 'hint', 'E / Click   Open shutters'), ('side_key', 'shutter_starts', 3),
-                ('side_click', 'shutter_starts', 2), ('prompt', 'hud', False), ('outside', 'shutters_closed', 1), ('reverse', 'prompts', False),
+                ('side_key', 'climbing', True), ('side_key', 'target', Aim.LeaveLoft), ('side_key', 'ladder_phase', .98),
+                ('side_click', 'z', 22), ('side_click', 'climbing', True), ('side_click', 'shutter_starts', 2),
+                ('hatch_pointer', 'target', Aim.NONE), ('hatch_key', 'climbing', True),
+                ('hatch_key', 'z', 22), ('hatch_click', 'z', 344),
+                ('prompt', 'hud', False), ('outside', 'shutters_closed', 1), ('reverse', 'prompts', False),
                 ('reach', 'left_grip', 'free'), ('latch', 'loft_left', 83.),
                 ('held', 'clock_seconds', 39.9), ('held', 'home_sound_left', .2),
                 ('paused', 'wind_paused', False), ('too_soon', 'shutter_hint', 'Open'),
@@ -69,7 +75,7 @@ class WorldReacts(unittest.TestCase):
 
     def test_second_direction(self):
         s = _states(world_reacts_walk())['open']
-        s.update(clock_seconds=46.7, gust=.990930, linen_left=11.659412, linen_right=11.484012,
+        s.update(clock_seconds=46.7, gust=.990930, linen_left=12.149027, linen_right=12.324427,
                  rose_roll=-.288535, rose_pitch=.291259, wind_gain=.995646*.76)
         for n in range(2):
             s.update({f'ripple_{n}_x': -1.149275, f'ripple_{n}_y': -.893820,

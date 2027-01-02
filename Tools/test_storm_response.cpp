@@ -8,6 +8,7 @@
 #include "../Game/Yonderwood/Source/Yonderwood/StormCloth.h"
 #include "../Game/Yonderwood/Source/Yonderwood/StormWater.h"
 #include "../Game/Yonderwood/Source/Yonderwood/PlaceSound.h"
+#include "../Game/Yonderwood/Source/Yonderwood/ShutterContact.h"
 #include <cassert>
 #include <cstdio>
 #include <filesystem>
@@ -41,7 +42,16 @@ static Record Walk(const Climate::Catalog& catalog,int hz)
     Weather::Endpoint weather;
     Storm::Response storm;
     const double yard=RainShelter::Exposure(152,-1210,165);
-    const double loft=RainShelter::Exposure(-82,-3275,515);
+    constexpr Places::Vec eye{-82,-2650,515}, window{-82,-2544,485};
+    const double loft=RainShelter::Exposure(eye.X,eye.Y,eye.Z);
+    const double dy=window.Y-eye.Y,dz=window.Z-eye.Z;
+    const double distance=std::hypot(window.X-eye.X,dy,dz);
+    // Face +Y at pitch -16. The yaw-180 window's inward axis is -Y.
+    const double pitch=-16.*std::acos(-1.)/180.;
+    const double facing=(dy*std::cos(pitch)+dz*std::sin(pitch))/distance;
+    assert(ShutterContact::Aligned(distance,facing,-dy));
+    assert(!ShutterContact::Aligned(distance,-facing,-dy));
+    assert(!ShutterContact::Aligned(distance,facing,dy));
     assert(yard==1. && loft==0.);
     assert(RainShelter::Exposure(835,-1430,28)==0.);
     assert(RainShelter::Exposure(223,-637,28)==1.);
@@ -64,16 +74,18 @@ static Record Walk(const Climate::Catalog& catalog,int hz)
     }
     assert(storm.Rain>0. && mid==storm.Rain*.5);
     const auto air=storm.Air;
-    const auto curtain=BreezeResponse::Curtain(storm.Breeze,.5,0.);
+    const auto curtain=BreezeResponse::Curtain(storm.Breeze,.5,180.);
     const auto tip=Storm::TipOffset(storm.Breeze,1.);
     assert(curtain.Drift(1.,0.)==0. && curtain.RightCm>0.);
-    assert((curtain.RightCm-curtain.LeftCm)*tip.X>=0.);
+    assert((curtain.RightCm-curtain.LeftCm)*tip.X<0.);
     const auto mix=[&](double open){
-        return Storm::RainMix(storm.Rain,loft,open,150.,true,1.,false,false);
+        return Storm::RainMix(storm.Rain,loft,open,distance,true,1.,false,false);
     };
     const auto half=mix(.5);
     assert(mix(0.).Outside<half.Outside && half.Outside<mix(1.).Outside);
     assert(mix(0.).Roof==storm.Rain && half.Outside<storm.Rain);
+    assert(mix(0.).Outside==0. && mix(1.).Outside==.68*storm.Rain);
+    assert(half.Outside==.5*mix(1.).Outside && half.Roof==storm.Rain);
     int visible=0;
     double tilt=0.;
     ValleyRain::Visit(152,-1210,165,120.,air,storm.History.At(120.-ValleyRain::TrailSeconds).Travel,
@@ -89,6 +101,7 @@ static Record Walk(const Climate::Catalog& catalog,int hz)
     assert(weather.Update(catalog,61226,"valley.farm",17.));
     storm.Advance(120.,ValleyWeather::Channels(weather.Read()));
     assert(storm.Rain==0. && storm.Air.Travel==air.Travel && storm.History.At(113.6).Travel==trail);
+    assert(!mix(0.).Live() && !mix(1.).Live());
     storm.History.Reset();
     storm.Advance(0.,ValleyWeather::Channels(weather.Read()));
     assert(storm.Air.Travel==0. && storm.History.At(-6.4).Travel<0.);
