@@ -426,16 +426,20 @@ void AWalker::Cottage()
     // The small, offset attic gable breaks up the long run of weathered roof.
     constexpr double Loft=-3218;
     const Color Soot=Dye(0x382b22),Plaster=Surface(Dye(0xcfb993),.4f);
-    Frame.Box({-363,Loft,505},{10,164,122},Plaster);
-    Frame.Tri({-369,Loft-83,558},{-369,Loft+83,558},{-369,Loft,640},Plaster);
+    // Close both ends just below the tiles. The rear wall seats in the
+    // sloping roof without extending through its lining into the loft.
+    Frame.Box({-363,Loft,505},{10,164,130},Plaster);
+    Frame.Box({-235,Loft,549},{6,164,42},Plaster);
+    for(double X:{-367.,-233.})
+        Frame.Tri({X,Loft-82,570},{X,Loft+82,570},{X,Loft,652},Plaster);
     Frame.Box({-370,Loft,506},{12,103,94},Soot);
     for(double Side:{-1.,1.}){
-        Frame.Tri({-362,Loft+Side*82,440},{-362,Loft+Side*82,565},{-187,Loft+Side*82,565},Plaster);
-        // Stop the little dormer roof at the junction with the main roof.
-        // Its original inner courses extended under the loft's roof lining.
+        const double Cheek=Loft+Side*82,Eave=Loft+Side*112;
+        Frame.Quad({-358,Cheek,440},{-358,Cheek,570},{-238,Cheek,570},{-238,Cheek,528},Plaster);
+        Frame.Quad({-394,Loft,652},{-229,Loft,652},{-229,Eave,540},{-394,Eave,540},Oak);
         Tiling(Frame,G,{-394,Loft+Side*6,652},{1,0,0},{0,Side*16,-16},8,7,22.);
-        // Retain the random draws for discarded courses to preserve the room tint sequence.
-        for(int Tile=0;Tile<35;++Tile){(void)G.FRandRange(-1.2,1.3);(void)G.FRandRange(.56,.67);(void)G.RandRange(0,6);(void)G.FRandRange(.74,1.24);}
+        // Tiling takes four draws per tile. Skip five omitted tiles per course.
+        for(int Draw=0;Draw<5*7*4;++Draw)(void)G.FRand();
         Hew(Frame,G,{-409,Loft+Side*112,534},{-409,Loft-Side*9,658},13,16,Oak);
         Hew(Frame,G,{-373,Loft+Side*72,438},{-373,Loft+Side*72,575},15,14,Oak);
         for(int I=0;I<5;++I)
@@ -460,22 +464,11 @@ void AWalker::Cottage()
     // The hearth's stone flue continues through the south gable loft and
     // stands above the roof. The usable loft window is on the opposite gable.
     Solid({-12,-3392,188},{171,77,376},Charcoal);
-    FRandomStream Flue(Map.Seed+1977);
     for(int Course=0;Course<4;++Course){
-        const double Width=171.-Course*24.;
-        Frame.Box({-12,-3392,382.+Course*12.},{Width,77,12.2},
+        // Ease across to the foot of the single stack in Porch.cpp at z=424.
+        const double T=Course/3.;
+        Frame.Box({-12.-13*T,-3392.+7*T,382.+Course*12.},{171.-63*T,77.+T,12.2},
                   Surface(Dye(Course%2?0x615046:0x746150),.5f));
-    }
-    Frame.Box({-12,-3392,554},{96,77,255},Charcoal);
-    Rubble(Frame,Flue,{-60,-3353,425},East,Up,Out,96,250,14);
-    Rubble(Frame,Flue,{36,-3431,425},-East,Up,-Out,96,250,14);
-    Rubble(Frame,Flue,{-61,-3430,425},Out,Up,-East,76,250,14);
-    Rubble(Frame,Flue,{37,-3354,425},-Out,Up,East,76,250,14);
-    Frame.Box({-12,-3392,686},{116,96,12},Surface(Dye(0x857666),.5f));
-    const Color FlueRim=Surface(Dye(0x62574e),.5f);
-    for(double S:{-1.,1.}){
-        Frame.Box({-12,-3392+39*S,705},{116,18,26},FlueRim);
-        Frame.Box({-12+49*S,-3392,705},{18,62,26},FlueRim);
     }
     Rubble(Frame,Hearth,{-104,-3354,195},East,Up,Out,184,182,9);
     for(int Side:{-1,1}){
@@ -600,7 +593,7 @@ void AWalker::Cottage()
         uint32 Shades[]={0x7d3533,0x324d58,0xa95140,0xcb8656,0x8f5641,0x415761};
         Frame.Box({-371.+J*6,-2988,22.7},{6.1,136,1},Dye(J%9==0?0xe9c590:Shades[(J/3)%6]));
     }
-    // Pantry, jars, the boy's height marks and a loft railing.
+    // Pantry, jars and the boy's height marks.
     Light({112,-3006,157},119,Dye(0xffe4c2),153);
     PantryLinen(Cloth);
     FRandomStream Pantry(1365);
@@ -892,7 +885,7 @@ void AWalker::Cottage()
     };
     Dresser({-17,-3466,22},180);
     Map.Block({-17,-3466},108,51);
-    Dresser({76,-3040,344},90);
+    Dresser({69,-3062,344},90); // Keep the top shelf between the sloping rafters.
     // Keep the wardrobe approach open. Preserve the random draws used by
     // later bedroom furnishings even though the obstructing chest is gone.
     for(int J=0;J<4;++J)(void)BoardHue();
@@ -1021,35 +1014,35 @@ void AWalker::Cottage()
     }
     Map.Block({-355,-2598},69,65);
     QuiltBed({-234,-3076,344},Blue);
-    // Low fitted storage below the eaves explains the edge of the walkable
-    // loft. Its face follows the existing movement boundary; no new fence.
+    // Keep even the pulls outside the walking lane. The lids stop short of
+    // the dresser (-3116 to -3008) and the writing table (from -2895).
     auto EaveChest=[&](double Y,double Length){
-        Frame.Box({83,Y,367},{91,Length,46},Oak);
-        Frame.Box({83,Y,393},{96,Length+3,6},Cedar);
+        Frame.Box({95,Y,367},{91,Length,46},Oak);
+        Frame.Box({95,Y,393},{96,Length+3,6},Cedar);
         for(double End:{-1.,1.}){
-            Frame.Box({83,Y+End*(Length*.5-5),371},{92,7,49},Cedar);
-            Frame.Box({35,Y+End*(Length*.5-12),371},{3,11,23},Iron);
+            Frame.Box({95,Y+End*(Length*.5-5),371},{92,7,49},Cedar);
+            Frame.Box({48.25,Y+End*(Length*.5-12),371},{3,11,23},Iron);
         }
-        Frame.Box({33,Y,384},{4,11,12},Iron);
-        Frame.Egg({30,Y,380},{2.4,3.5,3.5},Iron,9,5);
+        Frame.Box({48,Y,384},{4,11,12},Iron);
+        Frame.Egg({45,Y,380},{2.4,3.5,3.5},Iron,9,5);
     };
-    EaveChest(-3225,142);
-    EaveChest(-3108,83);
-    EaveChest(-2929,80);
+    EaveChest(-3255,83);
+    EaveChest(-3165,83);
+    EaveChest(-2951,98);
     // A plain writing table: one closed journal, three books and a quill.
     for(double DX:{18.,66.})for(double DY:{-2886.,-2710.})Frame.Box({DX,DY,381},{7,7,74},Oak);
     Plank({42,-2798,420},{65,194,7});
-    const V Journal(34,-2820,425);
+    const V Journal(34,-2820,426.9);
     Frame.Box(Journal,{35,50,4},Dye(0xd8c39a),FRotator(0,-8,0));
     for(double H:{-2.5,2.5})Frame.Box(Journal+V(0,0,H),{37,52,1.8},Dye(0x684832),FRotator(0,-8,0));
     Frame.Box(Journal+V(-16,2,0),{4,48,6},Dye(0x503b2c),FRotator(0,-8,0));
     for(int J=0;J<3;++J){
-        V Book(44+J*1.6,-2743+J*2.3,427.+6*J);
+        V Book(44+J*1.6,-2743+J*2.3,427.05+7.1*J);
         const auto R=FRotator(0,J*6.-7,0);
         Frame.Box(Book,{32,37,4.2},Dye(0xd9c299),R);
         for(double S:{-1.,1.})Frame.Box(Book+Up*S*2.8,{33,38,1.5},J==1?Rose:Sage,R);
     }
-    Frame.Rod({35,-2881,424},{35,-2881,435},5,5,Iron,12);
+    Frame.Rod({35,-2881,423.5},{35,-2881,435},5,5,Iron,12);
     const V QuillStart(35,-2881,432),QuillEnd(47,-2878,466);
     Frame.Rod(QuillStart,QuillEnd,.7,.35,Linen,9);
     for(int J=1;J<10;++J){
@@ -1070,15 +1063,20 @@ void AWalker::Cottage()
         Frame.Rod(Foot+V(-5,0,39),Foot+V(-5,0,39.5),8,8,Sole,18);
         for(int J=0;J<3;++J)Frame.Rod(Foot+V(4,-5,20+J*3),Foot+V(4,5,20+J*3),.85,.85,Cedar,7);
     }
-    // Childhood practice sword: long tapered blade, short guard and pommel.
-    const V SwordBase(-283,-2865,347),BladeTop(-279,-2865,435);
-    const V BladeMid=FMath::Lerp(SwordBase,BladeTop,.77);
-    Frame.Box(SwordBase+V(0,0,35),{7,3,61},Dye(0xb78c58),FRotator(3,0,0));
-    Frame.Tri(BladeMid+V(-3.4,-1.5,0),BladeMid+V(3.4,-1.5,0),BladeTop+V(0,-1.5,0),Cedar);
-    Frame.Tri(BladeTop+V(0,1.5,0),BladeMid+V(3.4,1.5,0),BladeMid+V(-3.4,1.5,0),Cedar);
-    Frame.Box(SwordBase+V(0,0,10),{6,5,19},Oak);
-    Frame.Box(SwordBase+V(0,0,21),{20,5,5},Oak);
-    Frame.Egg(SwordBase+V(0,0,1),{5,4,4},Dye(0x7d5132),12,8);
+    // The practice sword rests on its pommel and leans against the trunk.
+    // Build the guard, blade and closed taper along the same axis.
+    const V SwordBase(-292.9,-2865,348),BladeTop(-273.9,-2865,435);
+    const V BladeUp=(BladeTop-SwordBase).GetSafeNormal(),BladeSide=Out^BladeUp;
+    const V Guard=SwordBase+BladeUp*21,Shoulder=BladeTop-BladeUp*20;
+    const V Left=Shoulder-BladeSide*3.5,Right=Shoulder+BladeSide*3.5,Face=Out*1.5;
+    Frame.Egg(SwordBase,{5,4,4},Dye(0x7d5132),12,8);
+    Frame.Rod(SwordBase,Guard,2.8,2.8,Oak,8);
+    Frame.Box(Guard,{20,5,5},Oak,BladeSide.Rotation());
+    Frame.Box((Guard+Shoulder)*.5,{7,3,(Shoulder-Guard).Size()},Dye(0xb78c58),BladeSide.Rotation());
+    Frame.Tri(Left-Face,Right-Face,BladeTop-Face,Cedar);
+    Frame.Tri(Right+Face,Left+Face,BladeTop+Face,Cedar);
+    Frame.Quad(Right-Face,Right+Face,BladeTop+Face,BladeTop-Face,Cedar);
+    Frame.Quad(BladeTop-Face,BladeTop+Face,Left+Face,Left-Face,Cedar);
     Frame.Box({-240,-3191,413},{55,5,137},Cedar);
     Frame.Box({-240,-3187,439},{36,2,32},Linen);
     Frame.Rod({-255,-3185,436},{-240,-3185,449},1,1,Rose);

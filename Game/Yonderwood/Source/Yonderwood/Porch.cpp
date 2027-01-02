@@ -400,16 +400,19 @@ void AWalker::HomeDetails()
             Parts.Add(TEXT("StepLight"),Light(Valley::At({-628,-2978},89),178,StonePower));
             ShowLantern();
         }
-        // Stepped gable timbers, carved finials and a loft shutter.
+        // Stop the north post at the lintel and the short braces at the sill,
+        // outside the swing of both leaves. The south rafters meet the flue.
         double Side=-2984+S*458;
-        Oak.Rod({-82,Side,610},{-82,Side,345},12,13,Log(),6);
+        const auto PostTint=Log();
+        if(S>0)Oak.Rod({-82,Side,610},{-82,Side,540},12,13,PostTint,6);
         for(int J:{-1,1}){
-            Oak.Rod({-82.+J*356,Side,353},{-82,Side,614},15,15,Log(),6);
-            Oak.Rod({-82.+J*146,Side,357},{-82,Side,506},10,10,Log(),6);
+            const V High=S>0?V(-82,Side,614):(J<0?V(-74,-3414,620):V(24,-3414,536));
+            Oak.Rod({-82.+J*356,Side,353},High,15,15,Log(),6);
+            const auto BraceTint=Log();
+            if(S>0)Oak.Rod({-82.+J*146,Side,357},{-82.+J*56,Side-8,430},10,10,BraceTint,6);
         }
-        Oak.Box({-82,Side,429},{107,12,105},Dark);
-        for(int J=-3;J<=3;++J)Oak.Box({-82.+J*14,Side+S*8,429},{13.5,9,97},Log());
-        for(double Z:{401.,462.})Oak.Box({-82,Side+S*17,Z},{107,8,7},Dark);
+        // Skip the old fixed shutter boards without changing the garden seed.
+        for(int J=0;J<7;++J)(void)Log();
         for(int I=0;I<12;++I){
             auto P=V(-411.+I*57,Side+S*52,40);
             if(S<0 && P.X> -150)P.Y-=540;
@@ -431,12 +434,21 @@ void AWalker::HomeDetails()
     Oak.Rod({-621,-2984,Tip+21},{-621,-2984,Tip+13},13,12,Dark,8);
     Oak.Rod({-621,-2984,Tip+13},{-621,-2984,Tip},10,3,Dye(0x785032),8);
     Oak.Box({-464,-2984,259},{37,207,19},Dark);
-    // A working chimney above the tiled ridge.
-    Masonry.Box({-25,-3385,683},{108,78,276},Surface(Dye(0x554640),.5f));
+    // One continuous flue from the stepped hearth in Cottage.cpp (z=424)
+    // to the original crown. Leave the outdoor stone courses on their seed.
+    Masonry.Box({-25,-3385,622.5},{108,78,397},Surface(Dye(0x554640),.5f));
     Rubble(Masonry,G,{-79,-3425,545},{0,1,0},{0,0,1},{-1,0,0},84,278,14);
     for(double S:{-1.,1.})Rubble(Masonry,G,{-79,-3385+S*40,545},{1,0,0},{0,0,1},{0,S,0},108,278,14);
+    FRandomStream Flue(Map.Seed+1977);
+    Rubble(Masonry,Flue,{-79,-3425,424},{0,1,0},{0,0,1},{-1,0,0},84,121,6);
+    for(double S:{-1.,1.})Rubble(Masonry,Flue,{-79,-3385+S*40,424},{1,0,0},{0,0,1},{0,S,0},108,121,6);
+    Rubble(Masonry,Flue,{29,-3425,424},{0,1,0},{0,0,1},{1,0,0},84,399,20);
     Masonry.Box({-25,-3385,812},{124,98,14},Surface(Dye(0x67594c),.5f));
-    Masonry.Box({-25,-3385,827},{138,110,16},Surface(Dye(0x625548),.5f));
+    const Color FlueRim=Surface(Dye(0x62574e),.5f);
+    for(double S:{-1.,1.}){
+        Masonry.Box({-25,-3385+46*S,827},{138,18,16},FlueRim);
+        Masonry.Box({-25+60*S,-3385,827},{18,74,16},FlueRim);
+    }
     for(int I=0;I<6;++I){
         V B=Valley::At({-628.-I*77,-2978.+I*11},1);
         Masonry.Egg(B,{G.FRandRange(32,44),G.FRandRange(36,59),5},Stone(),10,4,FRotator(0,G.FRandRange(-24,24),0));
