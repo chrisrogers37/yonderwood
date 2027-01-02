@@ -36,7 +36,12 @@ and a check. Only the lead edits shared files. Keep dependent work in sequence.
    Fetch the upstream branches. Start a short-lived branch from current upstream
    `main` in a clean checkout. If another task is open, use a separate worktree.
    Never reset a teammate's checkout, save over their edits or force push.
-2. In the shared Notion workspace, open **Sandbox → Collaboration → Active work**.
+2. Start at the current **Yonderwood** home using the creator’s private link
+   or verified private guidance. Without a link, confirm a single home in the
+   authorized Notion connection by matching **Current Build** to a known
+   release and checking for **Human feedback**. If access fails or the home
+   is uncertain, hold writes and follow step 4. From the verified home open
+   **Sandbox → Collaboration → Active work**.
    Read the original design and its sandbox scope. For a new experience, work
    only on a specifically requested, creator-Ready step. Keep a direct fix or
    refactor within the request. Creative WIP, inclusion in the sandbox and a

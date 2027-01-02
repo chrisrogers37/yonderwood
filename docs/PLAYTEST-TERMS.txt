@@ -1,0 +1,27 @@
+Yonderwood | Free public playtest terms
+
+Please read these terms before running the game. By running this build, you
+agree to these terms. If you do not agree, do not use the build.
+
+You may install and play this prerelease for personal use at no charge.
+This is a work in progress. It may change, stop working or lose progress.
+
+The game includes Unreal Engine and other third-party technology. You may
+use the Unreal Engine technology only as integrated into this game, in
+object code, as needed to play it. You may not extract that technology for
+use in other products or incorporate it into your own projects.
+
+To the fullest extent permitted by applicable law, the game is provided
+as is. The game creators, Epic Games, Inc., its affiliates and their
+licensors disclaim all representations, warranties and conditions of any
+kind concerning the Unreal Engine technology, whether express, implied or
+statutory. To that same extent they disclaim all liability arising from
+or related to that technology, including its use or inability to use it.
+Nothing here limits rights or remedies that applicable law makes mandatory.
+
+These terms apply to this playtest build. Third-party components retain
+their respective notices and licenses.
+
+Yonderwood uses Unreal® Engine. Unreal® is a trademark or registered
+trademark of Epic Games, Inc. in the United States of America and elsewhere.
+Unreal® Engine, Copyright 1998 – 2027, Epic Games, Inc. All rights reserved.
