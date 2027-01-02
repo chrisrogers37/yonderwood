@@ -54,6 +54,10 @@ editor for cooking and package the game in **Shipping**.
 ### Windows x64 · PowerShell
 
 Use the [Windows C++ toolchain](../README.md#windows-editor-setup).
+For Unreal 5.9, one option is Visual Studio 2022 17.14 with Game development
+with C++, MSVC v143 x64/x86 (14.44.35211 or later in the 14.44 series)
+and Windows SDK 10.0.26100.0. Check the installed engine's
+`Engine/Config/Windows/Windows_SDK.json` for compiler exclusions.
 This recipe still needs a native Windows playtest.
 
 ```powershell
@@ -73,6 +77,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
 Use [Xcode with Metal](../README.md#run-from-source-on-a-mac).
 
 ```sh
+export DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
 batch="${UE_ROOT:?}/Engine/Build/BatchFiles"
 project="$PWD/Game/Yonderwood/Yonderwood.uproject"
 out="$(dirname "$PWD")/out"
@@ -89,10 +94,12 @@ out="$(dirname "$PWD")/out"
    runtime files, third-party notices, permissions and symlinks. Inspect the
    archive, including binaries and metadata, for personal paths, credentials,
    logs, saves, debug symbols and unrelated files. Resolve any leaks first.
-2. Extract the final ZIP on a clean native system without the editor. Verify
+2. Extract the final ZIP into a fresh folder on the target OS. Verify
    prerequisites, launch normally, walk outside, open the cottage door,
    set out two bowls and sit for supper. Pause, resume, quit and relaunch.
    Record the OS, hardware, result and limitations separately for each ZIP.
+   If you tested on a development machine, disclose that and keep testing
+   on a computer without Unreal or developer tools as a separate open check.
 3. Only list a platform after it passes. For a later Windows addition, verify
    the commit and build ID against the tested Mac package. Keep the Mac ZIP
    unchanged. Include the full commit, prerequisites, signing status, known
