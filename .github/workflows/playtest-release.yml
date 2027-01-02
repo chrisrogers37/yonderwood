@@ -1,0 +1,54 @@
+name: Public playtest
+
+'on':
+  workflow_dispatch:
+    inputs:
+      packet:
+        description: Reviewed JSON from playtest_release.py review (leave empty for command plans)
+        type: string
+        required: false
+      publish:
+        description: Publish this approved draft as a pre-release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: github.repository == 'chrisrogers37/yonderwood' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -s Tools -p test_playtest_release.py
+      - run: python3 -B Tools/playtest_release.py plan
+      - if: inputs.packet != '' || inputs.publish
+        env:
+          PLAYTEST_PACKET: ${{ inputs.packet }}
+        run: python3 -B Tools/playtest_release.py validate
+
+  publish:
+    needs: validate
+    if: inputs.publish && github.repository == 'chrisrogers37/yonderwood' && github.ref == 'refs/heads/main'
+    environment: public-playtest
+    concurrency: public-playtest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify tags and draft assets, publish and read back
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAYTEST_PACKET: ${{ inputs.packet }}
+          PLAYTEST_APPROVED_SHA256: ${{ secrets.PLAYTEST_APPROVED_SHA256 }}
+        run: python3 -B Tools/playtest_release.py publish

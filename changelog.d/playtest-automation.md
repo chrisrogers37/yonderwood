@@ -1,0 +1,1 @@
+Maintainers can build Windows and Mac playtest ZIPs on private hosts, check each extracted copy and publish a reviewed pre-release from a matching draft. See the [playtest guide](../docs/public-playtests.md).
