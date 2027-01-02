@@ -71,7 +71,7 @@ class Train(unittest.TestCase):
         tools = self.repo / 'Tools'
         tools.mkdir(parents=True)
         for module in ('build', 'build_scope', 'install', 'release_summary', 'story_queue',
-                       'release_train'):
+                       'release_train', 'platform_package'):
             shutil.copyfile(TOOLS / (module + '.py'), tools / (module + '.py'))
         (tools / 'game').write_text(FIXTURE_RUNNER)
         (self.repo / '.gitignore').write_text('/Builds/\n/Evidence/\n')
@@ -319,6 +319,46 @@ class Train(unittest.TestCase):
         self.queue('release', self.page, self.run_id)
         self.run_id = None
         self.gate('plan', reject=True)
+
+        # A fresh lead read cannot make an explicitly withdrawn release valid.
+        previous = self.page
+        self.data = self.data.parent / 'next'
+        _, outcome = self.snapshot('outcome')
+        self.members[0].pop('page')
+        self.members[0].pop('pin')
+        self.members[0]['needs_first'] = [previous]
+        self.prerequisites[previous] = dict(stage='Done', verified=True, release='release-02')
+        self.approved = {'outcome': True}
+        self.train.update(id='next', build='sample-03', base=self.git('rev-parse', 'HEAD'),
+                          members=self.members[:1], outcome=outcome)
+        write(self.data / 'train.json', self.train)
+        self.gate('plan', reject=True)
+        self.prerequisites[previous]['release'] = 'replacement'
+        self.gate('plan')
+
+    def test_release_cannot_reuse_a_prerequisite(self):
+        prior = str(uuid4())
+        self.prepare(needs=prior)
+        self.prerequisites[prior] = dict(stage='Done', verified=True, release='release-02')
+        self.begin()
+        self.verify()
+        self.gate('before-install')
+        self.switch(NEW, OLD)
+        self.link()
+        self.gate('close', reject=True)
+        self.assertEqual(self.action('status')['phase'], 'before-install')
+        write(self.data / 'release.json', dict(id='release-03', revision=self.proof['revision'],
+                                              build=NEW, members=self.ids))
+        self.gate('close')
+
+    def test_build_ids_must_work_for_packaging_and_closure(self):
+        self.prepare(count=1)
+        for bad in ('route_01', 'route.01', 'a' * 65, 'con', 'win64-local'):
+            with self.subTest(build=bad):
+                write(self.data / 'train.json', dict(self.train, build=bad))
+                self.gate('plan', reject=True)
+        write(self.data / 'train.json', self.train)
+        self.gate('plan')
 
     def test_single_ready_step_one_claim(self):
         self.prepare(count=1)

@@ -62,6 +62,17 @@ class Inventory(unittest.TestCase):
         self.assertTrue(checks.case('installed').detail)
         self.assertTrue(checks.case('free_hand_walk').detail)
 
+    def test_village_cost_is_a_standalone_wall_clock_probe(self):
+        import scenarios
+        self.assertNotIn('village_cost', GAME['CASES'])
+        self.assertNotIn('village_cost', catalog().coverage)
+        with patch.object(playtest, 'run', return_value={'result': 'fail'}) as probe, redirect_stdout(io.StringIO()):
+            playtest.test('village_cost', TOOLS / 'Fixture.app', TOOLS / 'unused')
+        args, flags = probe.call_args
+        self.assertEqual(args[2], scenarios.village_cost().text())
+        for key in ('fixed', 'detail', 'native_window', 'shortcut'):
+            self.assertIs(flags[key], False)
+
     def passing_report(self):
         stamp = dict(inputs='inputs', sha256='digest')
         checks = [dict(id=k, result='pass', required=True) for k in GAME['CASES']]
@@ -351,7 +362,7 @@ with patch('install.Releases') as releases:
     def test_candidate_walks_cannot_share_the_runner_evidence_directories(self):
         path = self.tools / 'pond_walk.py'
         original = path.read_text()
-        for name in ('installed', 'recovery', 'proof', 'recovery_walk'):
+        for name in ('installed', 'recovery', 'proof', 'village_cost', 'recovery_walk'):
             with self.subTest(name=name):
                 path.write_text(original + f'pond.__name__ = {name!r}\n')
                 self.load(valid=name == 'recovery_walk')

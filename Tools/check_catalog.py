@@ -69,7 +69,9 @@ class Catalog:
     def __init__(self):
         import scenarios
 
-        self._installed = Case(scenarios.installed, detail=True)
+        # Neither the shortcut check nor the optional timing probe belongs in the candidate suite.
+        self._separate = {'installed': Case(scenarios.installed, detail=True),
+                          'village_cost': Case(scenarios.village_cost, fixed=False)}
         self.cases = {}
         self.installed = []
         self._files = {'game', 'build.py', 'probe.py', 'playtest.py', 'scenarios.py',
@@ -97,7 +99,7 @@ class Catalog:
                     raise ValueError(f'Invalid case at order {order}')
                 self._files.add(function_file(case.factory))
                 name = case.factory.__name__
-                if name in self.cases or name in ('installed', 'recovery', 'proof'):
+                if name in self.cases or name in self._separate or name in ('recovery', 'proof'):
                     raise ValueError(f'Reserved or duplicate case: {name}')
                 if any(type(v) is not bool for v in (case.fixed, case.detail, case.native_window)):
                     raise ValueError(f'Invalid dispatch flags: {name}')
@@ -161,7 +163,7 @@ class Catalog:
         return digest.hexdigest()
 
     def case(self, name):
-        return self._installed if name == 'installed' else self.cases[name]
+        return self._separate[name] if name in self._separate else self.cases[name]
 
     def walk(self, name):
         case = self.case(name)
@@ -175,7 +177,7 @@ class Catalog:
         return walk
 
     def validate(self):
-        for name in (*self.cases, 'installed'):
+        for name in (*self.cases, *self._separate):
             self.walk(name)
         for filename in self.tests:
             module = importlib.import_module(Path(filename).stem)

@@ -255,7 +255,7 @@ class PlatformPackageTests(unittest.TestCase):
         with self.assertRaises((ValueError, FileExistsError)):
             self.cli("package", "Win64")
         self.assertEqual(marker.read_text(), "fixture")
-        for name in ("../escape", "bad\\name", "win64-local", "con"):
+        for name in ("../escape", "bad\\name", "win64-local", "con", "route_01", "route.01"):
             with self.subTest(name=name):
                 self.version(name)
                 with self.assertRaises(ValueError):
@@ -419,14 +419,17 @@ class PlatformPackageTests(unittest.TestCase):
         put(apps.history, json.dumps(dict(current=build.version(), previous="older")))
         report = dict(build_id=build.version(), revision=candidate["revision"], result="pass",
                       artifact=dict(stamp, installed_build_id=build.version(), installed_path=str(apps.shortcut)),
-                      skipped=[], rollback_checked=True, rules={"fixture": "pass"},
+                      skipped=[], rollback_checked=True, recovery_run={"result": "pass"}, rules={"fixture": "pass"},
                       checks=[dict(id="installed", result="pass", observed={}, screenshots=[])])
         path = self.receipt.with_name("report.json")
         put(path, json.dumps(report))
         self.assertEqual(self.cli("installed", "Mac")["installation"]["previous"], "older")
-        put(path, json.dumps(dict(report, rollback_checked=False)))
-        with self.assertRaises(ValueError):
-            self.cli("installed", "Mac")
+        for change in (dict(rollback_checked=False), dict(rollback_checked=1), dict(rollback_checked="false"),
+                       dict(recovery_run=None), dict(recovery_run={"result": "fail"})):
+            with self.subTest(change=change):
+                put(path, json.dumps(dict(report, **change)))
+                with self.assertRaises(ValueError):
+                    self.cli("installed", "Mac")
         put(self.receipt.with_name("package.json"), json.dumps(dict(stamp, sha256="0" * 64)))
         with self.assertRaises(ValueError):
             self.cli("validate", "Mac")

@@ -4,7 +4,7 @@ Use this procedure for a new, approved candidate. `Tools/platform_package.py` ne
 
 ## Prepare one native checkout per platform
 
-Use Git and Python 3.10+ at the repository root. Use a fresh, dedicated checkout of the agreed commit, one writer and ordinary local directories. Keep `Game` and `Tools` clean, including all tracked farm assets. Commit a new `build` value in `Game/Yonderwood/Content/Tuning/farm.json` before packaging. Start with a lowercase letter or digit. Use up to 64 lowercase letters, digits, hyphens or underscores, for example `farm-042`. Avoid Windows device names and the reserved `win64-local`. Keep the same ID and commit across hosts. Never share their output directories.
+Use Git and Python 3.10+ at the repository root. Use a fresh, dedicated checkout of the agreed commit, one writer and ordinary local directories. Keep `Game` and `Tools` clean, including all tracked farm assets. Commit a new `build` value in `Game/Yonderwood/Content/Tuning/farm.json` before packaging. Start with a lowercase letter or digit. Use up to 64 lowercase letters, digits or hyphens, for example `farm-042`. Avoid Windows device names and the reserved `win64-local`. Keep the same ID and commit across hosts. Never share their output directories.
 
 Set `UE_ROOT` to the local UE 5.9 installation **containing** `Engine`. Check the native architecture, `Engine/Build/Build.version`, batch scripts and editor executable. Only a real build exercises the compiler and SDK.
 

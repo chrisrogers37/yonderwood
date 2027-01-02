@@ -28,7 +28,7 @@ def require(condition, message):
 
 
 def checked_id(value):
-    require(isinstance(value, str) and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", value)
+    require(isinstance(value, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", value)
             and not re.fullmatch(r"win64-local|con|prn|aux|nul|(?:com|lpt)[0-9]", value),
             "Expected a safe, unique build ID in farm.json")
     return value
@@ -264,6 +264,9 @@ def check_mac_records(receipt, candidate, installed):
                 and report.get("revision") == candidate["revision"]
                 and all(artifact.get(k) == v for k, v in expected.items()),
                 "Mac report differs from candidate")
+        recovery = report.get("recovery_run")
+        require(report.get("rollback_checked") is True and isinstance(recovery, dict)
+                and recovery.get("result") == "pass", "Mac recovery did not pass")
         summary = installed_summary(Releases(), ROOT / "Evidence")
         require(summary["build"] == candidate["build_id"], "Another release is installed")
         return summary

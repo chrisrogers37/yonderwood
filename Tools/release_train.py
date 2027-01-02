@@ -19,6 +19,7 @@ import unicodedata
 import build
 import build_scope as scope
 from install import Releases, fingerprint
+from platform_package import checked_id
 from release_summary import installed_summary
 import story_queue
 
@@ -77,7 +78,7 @@ def validate(train):
     digest(train['base'], 40)
     pages, branches, reservations, paths, ids = set(), set(), set(), set(), set()
     if not tools:
-        name(train['build'])
+        checked_id(train['build'])
         fields(train['outcome'], 'page pin')
         pages.add(scope.page_id(train['outcome']['page']))
     checks = ['technical', 'playtest'] + unique(train['combined'], 'combined checks', True)
@@ -159,7 +160,14 @@ def approvals(directory, train):
     return keys
 
 
-def readback(directory, train, action, prerequisites):
+def release_key(value):
+    key = scope.text(value, 'release').strip().casefold()
+    if re.fullmatch(r'[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', key):
+        return scope.page_id(key)
+    return key
+
+
+def readback(directory, train, action, prerequisites, records):
     live = scope.read(directory / 'live.json')
     fields(live, 'at lead authorized approved prerequisites stage run_id')
     require(live['at'] == action and live['lead'] == train['lead'] and live['authorized'] is True,
@@ -168,10 +176,12 @@ def readback(directory, train, action, prerequisites):
     require(approved.keys() == approvals(directory, train) and all(v is True for v in approved.values()),
             'Missing approval')
     require(live['prerequisites'].keys() == prerequisites, 'Missing or unexpected prerequisite')
+    withdrawn = {release_key(r['release']['id']) for r in records.values()
+                 if r['phase'] == 'rollback' and 'release' in r}
     for receipt in live['prerequisites'].values():
         fields(receipt, 'stage release verified')
         require(receipt['stage'] == 'Done' and receipt['verified'] is True
-                and scope.text(receipt['release'], 'release'), 'Unverified prerequisite')
+                and release_key(receipt['release']) not in withdrawn, 'Unverified or withdrawn prerequisite')
     stage = 'Tools' if train['kind'] == 'tools' else {
         'plan': 'Ready', 'start': 'In progress'}.get(action, 'In review')
     require(live['stage'] == stage, f'Expected {stage}')
@@ -399,9 +409,11 @@ def package(record, closing):
 def link_release(directory, record, records):
     release = scope.read(directory / 'release.json')
     fields(release, 'id revision build members')
-    uid = scope.text(release['id'], 'release')
-    require(all(r.get('release', {}).get('id') != uid for r in records.values()),
-            'Release ID already linked')
+    uid = release_key(release['id'])
+    known = {release_key(r['release']['id']) for r in records.values() if 'release' in r}
+    known.update(release_key(receipt['release']) for r in records.values()
+                 for receipt in r['gates']['plan']['prerequisites'].values())
+    require(uid not in known, 'Release ID already linked or used by a prerequisite')
     require(release['revision'] == record['proof']['revision']
             and release['build'] == record['train']['build']
             and release['members'] == [m['id'] for m in record['train']['members']],
@@ -456,7 +468,7 @@ def advance(args, common, records):
     require(phase in flow[:-1] and flow[flow.index(phase) + 1] == action,
             f'Cannot advance from {phase} to {action}')
     prerequisites = validate(train)
-    live = readback(directory, train, action, prerequisites)
+    live = readback(directory, train, action, prerequisites, records)
     if phase:
         require(live['prerequisites'] == record['gates']['plan']['prerequisites'],
                 'Prerequisite release changed')
