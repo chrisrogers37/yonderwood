@@ -73,6 +73,8 @@ and a check. Only the lead edits shared files. Keep dependent work in sequence.
 
 ## Review and land one batch
 
+Use the [release train guide](docs/release-trains.md) to check compatible changes together. Keep one approved scope and separate evidence for each member.
+
 1. Fetch again. From a topic branch, run
    `python3 -B Tools/check_overlap.py origin/main` and include other fetched
    topic refs when relevant. Use the upstream remote name for a fork.

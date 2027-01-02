@@ -6,6 +6,7 @@ import runpy
 from tempfile import TemporaryDirectory
 import unittest
 
+from playtest import receipt
 from valley_weather_walk import check_returns, valley_weather_motion, valley_weather_views
 
 
@@ -138,13 +139,15 @@ class ValleyWeather(unittest.TestCase):
                     payload = frame['file'].encode()
                     (run/frame['file']).write_bytes(payload)
                     frame['digest'] = hashlib.sha256(payload).hexdigest()
-                report.update(result='pass', app=str(app), build_id=version, valley={})
+                report.update(result='pass', app=str(app), build_id=version, valley={},
+                              script=str(run/'walk.txt'), case=run.name, checks=list(walk.expected))
                 (run/'result.json').write_text(json.dumps(report))
-                checked = runner['previous'](root, app, name)
+                proof = receipt(run, name, walk, 'package')
+                (run/'.verified.json').write_text(json.dumps(proof))
+                checked = runner['previous'](root, app, name, 'package')
                 self.assertTrue(checked['valley'])
                 (run/report['frames'][0]['file']).write_bytes(b'changed')
-                with self.assertRaisesRegex(AssertionError, 'Frame changed'):
-                    runner['previous'](root, app, name)
+                self.assertIsNone(runner['previous'](root, app, name, 'package'))
 
     def test_static_pair_fails(self):
         walk = valley_weather_motion()
