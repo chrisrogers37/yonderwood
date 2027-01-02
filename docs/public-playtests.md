@@ -38,7 +38,8 @@ leave its protections in place and wait for an updated build.
 
 Walk with **WASD** or the arrows. Click and drag to look around. Face the
 cottage door and press **E** to open it. **Esc** pauses. Quitting or restarting
-clears your outing.
+clears your outing. The game periodically writes a local diagnostic snapshot
+called `LastEvening.json` in its Saved folder. It cannot restore your outing.
 
 ## Maintainers
 
