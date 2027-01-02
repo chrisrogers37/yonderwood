@@ -97,7 +97,9 @@ public:
     double ForecastHour() const;
     void RefreshForecast();
     Farm::Weather::Endpoint OutingWeather;
-    const Farm::Weather::Sample& Forecast() const { return OutingWeather.Read(); }
+    bool HasCrossingWeather() const;
+    const Farm::Climate::Region& ForecastRegion() const;
+    const Farm::Weather::Sample& Forecast() const;
     virtual void BeginPlay() override;
     virtual void Tick(float Delta) override;
     void Play(float Dt,AHands* Hands);
@@ -441,6 +443,7 @@ public:
     int32 NextCommand=0, Blocked=0;
     double Stalled=0,BestDistance=1.e10;
     bool WaitingForFrame=false;
+    FString RestoredShot;
     FVector Position=FVector(-500,-2984,0);
     double Heading=180,Tilt=-7,PostY=0;
 };

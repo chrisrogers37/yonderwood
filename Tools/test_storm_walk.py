@@ -32,6 +32,16 @@ class StormTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, 'missing rain voice'):
             storm.verify_storm_audio({'restored': dict(dry, forecast=wet['forecast'], storm_rain=.85)})
 
+    def test_restore_uses_local_rain_on_the_road(self):
+        sample = dict(forecast=dict(precipitation=.85), storm_rain=.82873, volume=.76,
+                      menu=-1, storm_voices=1, storm_playing=1, storm_queued_bytes=5632)
+        expected = {'restored': .82873}
+        storm.verify_storm_audio({'restored': sample}, expected)
+        for change in (dict(storm_rain=.85), dict(storm_rain=0), dict(storm_voices=2),
+                       dict(storm_playing=0)):
+            with self.subTest(change=change), self.assertRaises(AssertionError):
+                storm.verify_storm_audio({'restored': dict(sample, **change)}, expected)
+
     def test_commands(self):
         route = storm.storm_walk()
         self.assertIn('shot half', route.steps)

@@ -2,7 +2,7 @@
 
 from free_hand_walk import BARN
 from probe import check
-from weather_observations import verify_forecasts
+from weather_observations import verify_packaged as verify_forecasts
 
 
 def forecast_walk():

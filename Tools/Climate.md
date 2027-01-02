@@ -1,5 +1,10 @@
 # Give an existing place different weather
 
+For the current two-place test and its third profile, see
+[Two climates on one road](climate-crossing.md). The valley-1 and neighbor-1
+package comparison below describes the original import baseline.
+
+
 Edit [climates.json](../Game/Yonderwood/Content/Tuning/climates.json). A place points to a weather region, which points to a profile. Changing a profile affects **every region that uses it**. The farm and Glenoran must share a weather region. The two test settlements start with separate regions using the same valley profile.
 
 To make only the neighboring settlement rainy, copy `climate.valley` to a second profile named `climate.rain`. Keep its timing and environment settings. Set the percentages for clear, overcast, rain and mist to 0, 0, 100 and 0. Update just the neighbor’s row and set the catalog revision to `neighbor-1`.

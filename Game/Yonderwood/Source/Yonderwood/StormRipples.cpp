@@ -95,6 +95,7 @@ void AWalker::ShowStormRipples(const BreezeResponse::Wind& Air,double Precipitat
         Topology(Batch);
         Batch.Points=StormVertices;
         StormRipples=Batch.Mount(Land->GetOwner(),Lit,Land,false);
+        StormRipples->ComponentTags.Add(TEXT("RainImpacts"));
         ++StormSections;
     }else{
         StormRipples->UpdateMeshSection(0,StormVertices,{},{},{},{});

@@ -1,6 +1,6 @@
 # A Forecast That Holds
 
-Two players who reach the same weather region at the same world time get the same forecast when their world seed and climate data match. The farm and Glenoran share the valley forecast. The rehearsal yards illustrate independent regions using the same odds. This step supplies a schedule to the game. The existing sky preview and sound still work as before.
+Two players who reach the same weather region at the same world time get the same forecast when their world seed and climate data match. The farm and Glenoran share the valley forecast. The [road rehearsal](climate-crossing.md) uses two independent regions. The valley keeps its original odds and the neighbor uses the rain control. A preview changes the light without moving the forecast clock.
 
 ## Ask once at the world endpoint
 
@@ -17,9 +17,10 @@ Each 14,400-second valley period includes its first second and excludes the next
 With `valley-1` and seed 61226 the valley changes from overcast to clear at 20:00. The cloud control is 0.8 on the boundary, 0.475 ten minutes later and 0.15 after twenty minutes. At 07:00 the next day the target is clear whether you walked, waited or restored the test morning.
 
 ```sh
-c++ -std=c++17 -Wall -Wextra -Werror Tools/test_weather_schedule.cpp -o /tmp/yonderwood-schedule
+c++ -std=c++17 -Wall -Wextra -Werror Tools/test_weather_schedule.cpp Game/Yonderwood/Source/Yonderwood/ClimateImport.cpp -o /tmp/yonderwood-schedule
 /tmp/yonderwood-schedule
 /tmp/yonderwood-schedule --sample valley.farm 20
+/tmp/yonderwood-schedule --catalog fixture.neighbor 16.7 < Game/Yonderwood/Content/Tuning/climates.json
 python3 -B -m unittest discover -s Tools -p 'test_weather*.py'
 python3 -B -m unittest discover -s Tools -p test_forecast_walk.py
 ```

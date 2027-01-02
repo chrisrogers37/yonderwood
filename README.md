@@ -4,13 +4,21 @@ A first-person fantasy life sim about the pull of home. My sister and I are buil
 
 You start on a cottage step, between a kitchen garden and a road through the woods. There’s a jar you can return to the village potter. You can also leave it where it is, follow the river, or go inside and set two places for supper.
 
-## One Storm, Many Surfaces
+## Two Climates, One World
 
-**`weather-response-03` · Unreal Engine 5.9 · tested on Apple silicon**
+**`climate-crossing-04` · Unreal Engine 5.9 · tested on Apple silicon**
 
 New here? Start with [Windows editor setup](#windows-editor-setup) or [Mac setup](#run-from-source-on-a-mac). This is the source project. It does not include a Windows executable.
 
 Walk from Etta’s gate to the bridge. Watch the curve of the road and listen for the change from grass to planks. Turn around and head home. You can also go straight inside for supper.
+
+### Walk between two skies
+
+The optional rehearsal uses the two existing bell yards. At the same hour one yard is overcast and the other is rainy. Turn back on the road and the rain fades with each step. A rejected test restore leaves the current yard alone. Return to the place where you saved the outing to recover both forecasts.
+
+Run `python3 -B Tools/playtest.py climate_crossing` against a matching Mac package. The [crossing guide](Tools/climate-crossing.md) shows how to give both yards a shared forecast, add a third climate through tuning and compare twenty return trips. The second yard and the in-memory checkpoint are test tools. The ordinary walk, controls and supper work as before.
+
+Mac play starts at up to 120 frames per second. Lower limits still apply. The editor and fixed-step tests keep their existing timing.
 
 ### Listen from the loft
 
