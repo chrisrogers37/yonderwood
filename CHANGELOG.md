@@ -4,7 +4,7 @@
 
 1 January 2027 · In the road rehearsal, walk from an overcast yard to the striped fruit stall. Look for the rain beside the awning. Turn back and listen as the shower fades. Come home a day later or restore the earlier outing. Both places keep their own weather history.
 
-The two yards can also share a weather region. The [crossing guide](Tools/climate-crossing.md) covers both arrangements, a third profile and the tests for time, shelter and sound. The regular valley keeps its four-hour chances. The extra yard and restore remain test-only.
+The two yards can also share a weather region. Use [the current package comparison](README.md#compare-two-climate-packages-on-mac) to try a third profile. It replaces the example in the frozen tuning notes. The regular valley keeps its four-hour chances. The extra yard and restore remain test-only.
 
 On Mac, real-time play starts with a 120 fps ceiling. A lower limit stays in effect. This bounds the frame rate during repeated trips without writing to your saved settings.
 

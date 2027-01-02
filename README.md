@@ -16,7 +16,7 @@ Walk from Etta’s gate to the bridge. Watch the curve of the road and listen fo
 
 The optional rehearsal uses the two existing bell yards. At the same hour one yard is overcast and the other is rainy. Turn back on the road and the rain fades with each step. A rejected test restore leaves the current yard alone. Return to the place where you saved the outing to recover both forecasts.
 
-Run `python3 -B Tools/playtest.py climate_crossing` against a matching Mac package. The [crossing guide](Tools/climate-crossing.md) shows how to give both yards a shared forecast, add a third climate through tuning and compare twenty return trips. The second yard and the in-memory checkpoint are test tools. The ordinary walk, controls and supper work as before.
+Run `python3 -B Tools/playtest.py climate_crossing` against a matching Mac package. Use [Compare two climate packages on Mac](#compare-two-climate-packages-on-mac) for the current commands. It replaces the two-package example in the frozen notes. See [tuning and validation](Tools/climate-crossing.md#add-a-third-profile) for the percentages and [the timing procedure](Tools/climate-crossing.md#review-a-release-candidate) for twenty return trips. The second yard and the in-memory checkpoint are test tools. The ordinary walk, controls and supper work as before.
 
 Mac play starts at up to 120 frames per second. Lower limits still apply. The editor and fixed-step tests keep their existing timing.
 
@@ -302,6 +302,42 @@ open "Builds/$build/Mac/Yonderwood.app"
 ```
 
 For the full test suite, quit the game and run `Tools/game verify --resume`. The runner packages the game if necessary, plays scripted routes and writes results to `Evidence/<build-id>/report.json`. It can take a while. Keep the game closed during timing tests. For a new build after changing game files, choose an unused build ID in [farm.json](Game/Yonderwood/Content/Tuning/farm.json). Each ID gets its own build and test folders.
+
+### Compare two climate packages on Mac
+
+Use this procedure for **climate-crossing-04**. It supersedes “Compare two Mac packages” in the [frozen tuning notes](Tools/climate-crossing.md#add-a-third-profile). That example looks up `game["test"]`, which raises `KeyError` after the first build. The runner exposes `candidate` and the separate playtest command runs the walk. If you already tried the earlier example, keep those files and choose a fresh pair of IDs.
+
+Start in the root of a disposable checkout with the generated farm assets present. Reserve the Mac build slot. The example changes two tuning files in that checkout and creates two new packages. Run the whole block in one shell. Use a new value of `pair` if either ID already exists.
+
+```sh
+set -eu
+pair=crossing-proof-01
+tuning=Game/Yonderwood/Content/Tuning
+trial=$(mktemp -d)
+for mode in contrast third; do
+    test ! -e "Builds/$pair-$mode"
+    test ! -e "Evidence/$pair-$mode"
+    python3 -B Tools/climate_crossing_data.py "$tuning/climates.json" "$mode" > "$trial/$mode.json"
+done
+for mode in contrast third; do
+    id="$pair-$mode"
+    cp "$trial/$mode.json" "$tuning/climates.json"
+    python3 -B - "$tuning/farm.json" "$id" <<'PY'
+import json, pathlib, sys
+path = pathlib.Path(sys.argv[1])
+farm = json.loads(path.read_text())
+farm["build"] = sys.argv[2]
+path.write_text(json.dumps(farm, indent=2) + "\n")
+PY
+    python3 -B Tools/climate_proof.py record
+    PYTHONPATH=Tools python3 -B -c 'import runpy; runpy.run_path("Tools/game")["candidate"]()'
+    python3 -B Tools/playtest.py climate_walk
+done
+python3 -B Tools/climate_crossing_proof.py "Evidence/$pair-contrast"/climate_walk-* \
+    --compare "Evidence/$pair-third"/climate_walk-*
+```
+
+Look for `Verified third profile and unchanged remaining package inputs`. The comparison opens both staged catalogs, replays the observations and checks that the farm and every other input match after removing the build ID. The neighbor changes from rain to heath. For the full outing, use [the crossing and timing checks](Tools/climate-crossing.md#review-a-release-candidate).
 
 ## Where to look in the code
 
