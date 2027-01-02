@@ -95,6 +95,13 @@ out="$(dirname "$PWD")/out"
    runtime files, third-party notices, permissions and symlinks. Inspect the
    archive, including binaries and metadata, for personal paths, credentials,
    logs, saves, debug symbols and unrelated files. Resolve any leaks first.
+   On Mac, stage the generated `Yonderwood-Mac-Shipping.app` as
+   `Yonderwood.app` in a separate folder. Preserve its executable name and
+   sandbox. Check for debugging entitlements, sign the distribution copy
+   without them and verify the extracted app with
+   `codesign --verify --deep --strict Yonderwood.app`. State the actual
+   signing and notarization status. Record the public ZIP hash separately
+   from the [native package receipt](platform-packaging.md).
 2. Extract the final ZIP into a fresh folder on the target OS. Verify
    prerequisites, launch normally, walk outside, open the cottage door,
    set out two bowls and sit for supper. Pause, resume, quit and relaunch.
