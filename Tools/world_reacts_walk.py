@@ -1,7 +1,8 @@
 """One walk from the garden to the loft and barn, then matched aperture trials."""
 from math import cos, sin
 
-from homestead_walks import OPEN, SHUT, REACH
+from homestead_walks import BOTTOM, HATCH, LANDED, OPEN, SHUT, REACH
+from interaction_ids import Aim
 from probe import check
 
 CLOSE = 'E / Click   Close shutters'
@@ -125,7 +126,8 @@ def world_reacts_walk():
     w.do('pointer', .5, .5).key('LeftMouseButton').wait(.28)
     w.shot('unlatch', home_sound=3, shutter_starts=2, shutter_hint='', **REACH)
     w.wait(.9).shot('again', hint=CLOSE, shutter_starts=2, home_sound=0, **LOFT_OPEN)
-    w.go(-126, -2720).look(-100, -10).key().wait(2.85).go(-316, -2984).go(-530, -2984)
+    w.go(-126, -2720).aim(HATCH).mark('hatch', target=Aim.LeaveLoft)
+    w.key().wait(2.85).mark('descended', **BOTTOM).go(-316, -2984).go(-530, -2984)
     w.go(-557, -1920).go(145, -1880).go(152, -1210).go(835, -1210).go(835, -1280).look(-90, -39)
     w.shot('water', hud=False, inside=False).wait(.78).shot('water_later', hud=False, inside=False)
     for name, count in PAIRS.items():
@@ -146,8 +148,9 @@ def world_reacts_walk():
     # The shutter is on the left of the screen. The key still aims ahead.
     w.look(120, -16).do('pointer', .20, .50).down('LeftMouseButton').wait(.15)
     w.shot('side_offer', hint='Click   Open shutters', shutter_starts=2, **visible, **LOFT_SHUT)
-    w.key().mark('side_key', shutter_starts=2, **LOFT_SHUT)
-    w.up('LeftMouseButton').wait(1.).mark('side_click', shutter_starts=3, **LOFT_OPEN)
+    upstairs = dict(z=344, target=Aim.NONE, **LANDED)
+    w.key().mark('side_key', shutter_starts=2, **upstairs, **LOFT_SHUT)
+    w.up('LeftMouseButton').wait(1.).mark('side_click', shutter_starts=3, **upstairs, **LOFT_OPEN)
     w.reset().at(83, -4030).look(90, -12).key().mark('outside', inside=False, shutter_hint='',
                                                     shutter_starts=0, **LOFT_OPEN)
     w.at(114, -3744).look(-102, -12).option(21, 'Enter').key('F').close().wait(.3)

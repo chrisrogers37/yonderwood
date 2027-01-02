@@ -15,6 +15,12 @@ struct LoftMotion
     void Begin(double Now,bool Ascending){Start=Now;Up=Ascending;}
     bool Active()const{return Start>=0.;}
     bool Finished(double Now)const{return Active()&&Now>=Start+Duration;}
+    // The window and the hatch share the same landing. Keep the old
+    // approach limit and require a view within 30 degrees of the hatch.
+    static bool AtHatch(double Y,double Cosine)
+    {
+        return Y>-2860. && Cosine>=.8660254037844386;
+    }
     double Path(double Now)const
     {
         const double P=std::clamp((Now-Start)/Duration,0.,1.);

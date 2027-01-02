@@ -31,7 +31,7 @@ int main()
     // listener hears only the nearby one, even with both shutters wide.
     struct Point { double X,Y,Z; };
     const Point Windows[]={{-82,-2544,485},{83,-3890,160}};
-    const Point Eyes[]={{-82,-2650,508},{114,-3744,186}};
+    const Point Eyes[]={{-82,-2650,515},{114,-3744,186}};
     const auto Range=[](Point A,Point B){
         return std::hypot(A.X-B.X,A.Y-B.Y,A.Z-B.Z);
     };
@@ -61,7 +61,8 @@ int main()
     LoftMotion Loft;
     BucketMotion Bucket;
     HomesteadSound::Frame F={46.7,Loft,Bucket,46.7,false,false,0.,0.};
-    const auto Wind=[&](){return Levels(ValleyAir::Sample(F.Now).Gust,1.,150.,true,true).Wind;};
+    const double LoftCm=Range(Eyes[0],Windows[0]);
+    const auto Wind=[&](){return Levels(ValleyAir::Sample(F.Now).Gust,1.,LoftCm,true,true).Wind;};
     const double Open=Wind();
     assert(std::abs(Open-.99565)<.00001);
     for(int Run=0;Run<2;++Run){

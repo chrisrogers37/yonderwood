@@ -646,6 +646,9 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     const bool CarryingPail=D.PailHome>=0;
     if(CarryingPail && (Action(H,TEXT("Inspect"),true)||Action(H,TEXT("Lunch"),true)))
         Tell(TEXT("I'll put the bucket back first."));
+    // Use aims through the camera even while the pointer is held. Only a
+    // successfully projected click may start a shutter or ladder action.
+    const bool MouseAim=!Press&&HasPointer&&H->DownAt.Y>=0;
     auto HandleWindow=[&](int Start,int End){
         if(CarryingPail||!D.Inside||D.Touch>0.||D.Choice!=Aim::None||
            D.Gesture.Busy()||D.Find(1)>=0||D.Meal.InHands()||D.Doing!=Aim::None)return false;
@@ -653,8 +656,6 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
             const auto& Win=LoftWindow::Windows[W];
             const FVector Ray=Win.Center-Head;
             const auto Inward=FRotator(0,Win.Yaw,0).RotateVector(FVector(0,1,0));
-            // Use always aims through the camera. A failed projection cannot stand in for a click.
-            const bool MouseAim=!Press&&HasPointer&&H->DownAt.Y>=0;
             const auto Direction=Ray.GetSafeNormal();
             const bool CanUse=ShutterContact::Aligned(Ray.Size(),Direction|View,Ray|Inward);
             if(!(MouseAim?ShutterContact::Aligned(Ray.Size(),Direction|Pointer,Ray|Inward):CanUse))continue;
@@ -677,10 +678,12 @@ void AWalker::Interact(AHands* H,float Dt,bool Press,bool Held)
     if(Position.Z>=340){if(HandleWindow(0,1))return;}
     else if(P.Y < -3424){if(HandleWindow(5,6))return;}
     if(D.Inside && Position.Z>=340 && Valley::Indoors(P)){
-        if(P.Y>-2860){
+        const FVector Hatch(-265,-2650,395);
+        const double Alignment=(Hatch-Head).GetSafeNormal()|(MouseAim?Pointer:View);
+        if(LoftMotion::AtHatch(P.Y,Alignment)){
             D.Looking=Aim::LeaveLoft;
-            D.Target=FVector(-265,-2650,395);
-            if(Press||H->Click)BeginLadder(false);
+            D.Target=Hatch;
+            if(Press||(H->Click&&MouseAim))BeginLadder(false);
         }
         return;
     }

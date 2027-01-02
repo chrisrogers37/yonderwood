@@ -52,6 +52,39 @@ class StormTests(unittest.TestCase):
         self.assertLess(wet.index('record return_end'), wet.index('mix end'))
         self.assertIn('wait 10', storm.storm_cost().steps)
 
+    def test_loft_route_and_recordings(self):
+        for walk, wet in ((storm.storm_walk(), True), (storm.storm_mix(), True),
+                          (storm.storm_mix(False), False)):
+            with self.subTest(wet=wet, route='half' in walk.expected):
+                script = walk.text()
+                self.assertIn('go -82 -2650 10\nlook 90 -16', script)
+                self.assertIn('go -126 -2720 10\naim -265 -2650 395', script)
+                for mark in ('open', 'closed'):
+                    expected = walk.expected[mark]
+                    self.assertEqual(expected['bearing'], 90.)
+                    self.assertEqual(expected['pitch'], -16.)
+                    self.assertFalse(expected['climbing'])
+                    self.assertEqual(expected['loft_left'], expected['loft_right'])
+                    if 'half' not in walk.expected:
+                        self.assertEqual(expected, walk.expected[mark + '_end'])
+        self.assertTrue(storm.storm_walk().expected['half']['shutter_reach'])
+
+    def test_loft_aperture_and_orientation(self):
+        # Half open at yaw 180. Across and inward both reverse in local space.
+        s = dict(loft_left=45., loft_right=45., storm_bend_x=4., storm_bend_y=2., gust=.5,
+                 linen_rod=0., linen_left=3.332, linen_right=3.22,
+                 storm_rain=.85, storm_roof=.85, storm_outside=.289)
+        storm._loft_response('half', s)
+        storm._loft_response('dry', dict(s, storm_rain=0., storm_roof=0., storm_outside=0.))
+        # A quarter of the travel transmits 15.625% of the open response.
+        storm._loft_response('quarter', dict(s, loft_left=22.5, loft_right=22.5,
+                                             linen_left=1.04125, linen_right=1.00625,
+                                             storm_outside=.0903125))
+        for field in ('loft_right', 'linen_left', 'linen_right', 'linen_rod',
+                      'storm_roof', 'storm_outside'):
+            with self.subTest(field=field), self.assertRaises(AssertionError):
+                storm._loft_response('half', dict(s, **{field: s[field] + .05}))
+
     def test_rate_script_endpoints(self):
         # Simulate only the command types in storm_sync. In Rehearse,
         # look/fixture/world_second consume one tick. A key changes state
@@ -85,7 +118,8 @@ class StormTests(unittest.TestCase):
         for name in storm.storm_walk().expected:
             states[name] = dict(storm_travel=5, storm_trail=3, depth=0, fill_level=0,
                                 water=0, storm_water_z=15, clock_seconds=10, loft_left=0,
-                                linen_left=0, storm_bend_x=.5, storm_bend_y=.1, storm_starts=1,
+                                loft_right=0, linen_left=0, linen_right=0, storm_roof=0,
+                                storm_bend_x=.5, storm_bend_y=.1, storm_starts=1,
                                 storm_impacts=0, storm_playing=0, storm_outside=0, storm_writes=10,
                                 place_starts=1, place_voices=0)
         for label in ('barn', 'paddock'):
@@ -93,12 +127,16 @@ class StormTests(unittest.TestCase):
                                  storm_rain=.85, ripple_0_z=1.22, ripple_1_z=1.22,
                                  ripple_0_x=1.065, ripple_1_x=2., ripple_0_y=.5325, ripple_1_y=1.)
         states['mill']['place_starts'] = 0  # The return path can cross the audible boundary.
-        states['open'].update(storm_outside=.5, linen_left=1)
-        states['half']['storm_outside'] = .25
+        for name, travel in (('open', 1.), ('half', .5), ('closed', 0.)):
+            states[name].update(storm_rain=.85, storm_roof=.85, storm_outside=.578*travel,
+                                gust=.5, storm_bend_x=4., storm_bend_y=2., linen_rod=0.,
+                                linen_left=6.664*travel, linen_right=6.44*travel,
+                                loft_left=90.*travel, loft_right=90.*travel)
         for i in range(3):
             states[f'back_{i}']['place_starts'] = 2 + i
         storm._route(states, {})
         for label, field in (('held', 'storm_playing'), ('held', 'storm_bend_x'),
+                             ('held', 'loft_right'), ('held', 'linen_right'), ('held', 'storm_outside'),
                              ('away_1', 'place_voices'), ('away_2', 'storm_impacts'),
                              ('back_0', 'place_starts'), ('outside', 'storm_starts'),
                              ('half', 'storm_outside'), ('held_away', 'storm_writes'),

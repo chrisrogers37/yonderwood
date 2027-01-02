@@ -1,5 +1,6 @@
 """Replay known air vectors and make sure a broken consumer fails the walk."""
 import unittest
+from interaction_ids import Aim
 from test_homestead import samples
 from world_reacts_walk import world_reacts_walk, _motion
 
@@ -49,7 +50,9 @@ class WorldReacts(unittest.TestCase):
                 ('ready', 'foot_sounds', 0), ('latch', 'foot_sounds', 10),
                 ('settled', 'weight_contacts', 1), ('again', 'home_starts', 4),
                 ('side_offer', 'hint', 'E / Click   Open shutters'), ('side_key', 'shutter_starts', 3),
-                ('side_click', 'shutter_starts', 2), ('prompt', 'hud', False), ('outside', 'shutters_closed', 1), ('reverse', 'prompts', False),
+                ('side_key', 'climbing', True), ('side_key', 'target', Aim.LeaveLoft), ('side_key', 'ladder_phase', .98),
+                ('side_click', 'z', 22), ('side_click', 'climbing', True), ('side_click', 'shutter_starts', 2),
+                ('prompt', 'hud', False), ('outside', 'shutters_closed', 1), ('reverse', 'prompts', False),
                 ('reach', 'left_grip', 'free'), ('latch', 'loft_left', 83.),
                 ('held', 'clock_seconds', 39.9), ('held', 'home_sound_left', .2),
                 ('paused', 'wind_paused', False), ('too_soon', 'shutter_hint', 'Open'),
