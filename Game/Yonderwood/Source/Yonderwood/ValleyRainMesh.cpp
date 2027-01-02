@@ -48,6 +48,7 @@ void AWalker::MakeRain()
     RainTint=RainMaterial(Root);
     if(!RainTint)UE_LOG(LogTemp,Fatal,TEXT("Missing translucent valley rain material"));
     RainMesh=NewObject<UProceduralMeshComponent>(Root);
+    RainMesh->ComponentTags.Add(TEXT("RainField"));
     RainMesh->SetupAttachment(Land);
     RainMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     RainMesh->SetCanEverAffectNavigation(false);

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "valley-1",
+  "revision": "crossing-1",
   "profiles": [
     {
       "id": "climate.valley",
@@ -12,12 +12,23 @@
         "rain": {"percent": 15, "cloud": 1, "precipitation": 0.85, "mist": 0.16, "wind": 1.35},
         "mist": {"percent": 10, "cloud": 0.55, "precipitation": 0, "mist": 0.8, "wind": 0.55}
       }
+    },
+    {
+      "id": "climate.rain",
+      "period_seconds": 14400,
+      "transition_seconds": 1200,
+      "events": {
+        "clear": {"percent": 0, "cloud": 0.15, "precipitation": 0, "mist": 0, "wind": 0.85},
+        "overcast": {"percent": 0, "cloud": 0.8, "precipitation": 0, "mist": 0.08, "wind": 1},
+        "rain": {"percent": 100, "cloud": 1, "precipitation": 0.85, "mist": 0.16, "wind": 1.35},
+        "mist": {"percent": 0, "cloud": 0.55, "precipitation": 0, "mist": 0.8, "wind": 0.55}
+      }
     }
   ],
   "regions": [
     {"id": "weather.valley", "profile": "climate.valley"},
     {"id": "weather.home", "profile": "climate.valley"},
-    {"id": "weather.neighbor", "profile": "climate.valley"}
+    {"id": "weather.neighbor", "profile": "climate.rain"}
   ],
   "places": [
     {"id": "valley.farm", "region": "weather.valley"},

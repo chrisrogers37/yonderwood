@@ -469,6 +469,7 @@ void AWalker::SetupAudio()
     CottageVoice=MakeVoice();
     HomesteadVoice=MakeVoice();
     RainVoice=MakeVoice();
+    RainVoice->ComponentTags.Add(TEXT("RainBed"));
     PreparePlaceAudio();
     for(std::size_t i=0;i<Farm::PlaceAudio::MaxVoices;++i)
         PlaceComponents.Add(MakeVoice());

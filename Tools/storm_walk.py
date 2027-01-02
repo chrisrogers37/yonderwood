@@ -44,10 +44,10 @@ def _bounds(name, s):
     check(abs(s['storm_rain'] - s['forecast']['precipitation']) < .0001, name + ' inconsistent rain')
 
 
-def verify_storm_audio(samples):
+def verify_storm_audio(samples, local_rain=None):
     """A trial can commit dawn or restore and record before the next tick."""
     for name, state in samples.items():
-        rain = state['forecast']['precipitation']
+        rain = state['forecast']['precipitation'] if local_rain is None else local_rain[name]
         check(abs(state['storm_rain'] - rain) < .0001, name + ' stale rain')
         if not rain or not state['volume']:
             check(state['storm_voices'] == state['storm_playing'] == state['storm_queued_bytes'] == 0,

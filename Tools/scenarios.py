@@ -23,6 +23,7 @@ from world_reacts_walk import world_reacts_walk, installed_reacts
 from bend_walk import bend_walk
 from climate_walk import climate_walk
 from forecast_walk import forecast_walk
+from climate_crossing_walk import climate_crossing
 from settlement_walk import settlement_walk, settlement_reverse
 from river_walk import readable_river
 from nearby_walk import nearby_walk
