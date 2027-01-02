@@ -80,7 +80,15 @@ A dedicated local checkout of that commit also works. From the repo root run
 `python -B Tools/playtest_release.py package Win64 <commit> <build> <new-output>`
 or substitute `Mac`. Stop on any nonzero exit. Keep the parent directory in place.
 The editor uses Development for cooking. The game uses Shipping with
-debug files excluded, the playtest terms and third-party notices. Windows
+debug files excluded, the playtest terms and third-party notices. UE 5.9
+can put the app or launcher directly in the archive directory or inside
+`Mac` or `Windows`, depending on the names of parent folders. The packager
+requires exactly one matching layout. Start with a fresh checkout if it
+finds both.
+
+On Mac, the build uses `DEVELOPER_DIR` if set. Otherwise it selects
+`/Applications/Xcode.app/Contents/Developer` when installed, for the build
+process only. This leaves the system’s `xcode-select` setting unchanged. Windows
 requires both UE 5.9 Visual C++ redistributables under `Engine/Extras/Redist/en-us`.
 The Mac copy keeps its executable and sandbox, drops debugging access and
 uses an ad hoc signature. These are separate from [Development packages](platform-packaging.md).

@@ -1,5 +1,6 @@
 """Native Shipping ZIPs, manual playtest evidence and a separate draft publication gate."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -55,6 +56,7 @@ def plan(target, clean=False):
     else:
         uat.append("-prereqs")
     return dict(source, configuration="Shipping", commands=[editor, uat],
+                archive=str(Path(source["archive"]).parent),
                 zip=filename(target, source["build_id"]))
 
 
@@ -117,11 +119,29 @@ def check_layout(folder, target):
     return native.fingerprint(folder)
 
 
+def archive_folder(source):
+    # UE skips the platform subdirectory if any archive path component
+    # starts with the platform name. Only inspect these two exact layouts.
+    base = Path(source["archive"])
+    target = source["platform"]
+    launcher = SHIPPING + ".app" if target == "Mac" else "Yonderwood.exe"
+    candidates = []
+    for folder in (base, base / native.ARCHIVES[target]):
+        if os.path.lexists(folder):
+            native.checked_node(folder)
+        if os.path.lexists(folder / launcher):
+            native.checked_node(folder / launcher)
+            candidates.append(folder)
+    require(len(candidates) == 1, f"Expected exactly one {launcher} archive under {base}")
+    return candidates[0]
+
+
 def stage(source, output):
     target = source["platform"]
-    archive = Path(source["archive"])
+    archive = archive_folder(source)
     stage_dir = output / "stage"
     if target == "Mac":
+        check_files(archive / (SHIPPING + ".app"), target)
         stage_dir.mkdir()
         app = stage_dir / "Yonderwood.app"
         subprocess.run(["/usr/bin/ditto", archive / (SHIPPING + ".app"), app], check=True)
@@ -144,15 +164,36 @@ def stage(source, output):
                 tree=tree, terms=digest(stage_dir / TERMS))
 
 
+@contextmanager
+def native_environment(target):
+    """Keep the Mac host check and native child processes on the same Xcode."""
+    if target != "Mac":
+        yield
+        return
+    require(os.environ.get("DEVELOPER_DIR") != "", "Unset DEVELOPER_DIR or set it to Xcode's developer directory")
+    default = build.ENV["DEVELOPER_DIR"]
+    use_default = "DEVELOPER_DIR" not in os.environ and Path(default).is_dir()
+    if use_default:
+        os.environ["DEVELOPER_DIR"] = default
+    build.ENV["DEVELOPER_DIR"] = os.environ.get("DEVELOPER_DIR", default)
+    try:
+        yield
+    finally:
+        build.ENV["DEVELOPER_DIR"] = default
+        if use_default:
+            os.environ.pop("DEVELOPER_DIR", None)
+
+
 def package(target, revision, build_id, output):
     source = plan(target, clean=True)
     require((source["revision"], source["build_id"]) == (revision, build_id),
             "Expected the reviewed revision and build")
     require(not native.git("status", "--porcelain", "--ignored"), "Use a fresh dedicated checkout")
     require(not output.is_relative_to(native.ROOT), "Keep output outside the checkout")
-    native.native_host(target)
-    output.mkdir()
-    native.run_package(source, native.archive_path(source), native.receipt_path(build_id).parent)
+    with native_environment(target):
+        native.native_host(target)
+        output.mkdir()
+        native.run_package(source, native.archive_path(source), native.receipt_path(build_id).parent)
     require(source == plan(target, clean=True), "Source changed while packaging")
     receipt = stage(source, output)
     write_new(output / "receipt.json", receipt)

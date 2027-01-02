@@ -57,18 +57,19 @@ class PlaytestTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
         return patcher.start()
 
-    def simulate(self, args, log):
+    def simulate(self, args, log, *, direct=False):
         if "BuildCookRun" not in args:
             return
         win = "-platform=Win64" in args
         if win:
-            root = self.archive / "Windows"
+            root = self.archive if direct else self.archive / "Windows"
             put(root / "Yonderwood.exe", win64_image())
             put(root / "Yonderwood/Binaries/Win64/Yonderwood-Win64-Shipping.exe", win64_image())
             for arch in ("x64", "arm64"):
                 put(root / release.REDIST / f"vc_redist.{arch}.exe")
         else:
-            contents = self.archive / "Mac" / (release.SHIPPING + ".app") / "Contents"
+            archive = self.archive if direct else self.archive / "Mac"
+            contents = archive / (release.SHIPPING + ".app") / "Contents"
             put(contents / "Info.plist", plistlib.dumps(dict(CFBundleExecutable=release.SHIPPING)))
             exe = contents / "MacOS" / release.SHIPPING
             put(exe, mac_image())
@@ -101,6 +102,33 @@ class PlaytestTests(unittest.TestCase):
                          "-map=/Game/Farm/Evening", "-archive"):
                 self.assertIn(flag, uat)
             self.assertEqual("-prereqs" in uat, target == "Win64")
+
+    def test_mac_sdk_selection_is_local_and_respects_explicit_paths(self):
+        os.environ.pop("DEVELOPER_DIR", None)
+        default = self.base / "Xcode.app/Contents/Developer"
+        with patch.dict(build.ENV, DEVELOPER_DIR=str(default)):
+            with release.native_environment("Mac"):
+                self.assertNotIn("DEVELOPER_DIR", os.environ)
+            default.mkdir(parents=True)
+            with release.native_environment("Win64"):
+                self.assertNotIn("DEVELOPER_DIR", os.environ)
+            with self.assertRaisesRegex(RuntimeError, "failed"):
+                with release.native_environment("Mac"):
+                    self.assertEqual(os.environ["DEVELOPER_DIR"], str(default))
+                    raise RuntimeError("failed")
+            self.assertNotIn("DEVELOPER_DIR", os.environ)
+            os.environ["DEVELOPER_DIR"] = str(self.base)
+            with release.native_environment("Mac"):
+                self.assertEqual(build.ENV["DEVELOPER_DIR"], str(self.base))
+            self.assertEqual(os.environ["DEVELOPER_DIR"], str(self.base))
+            self.assertEqual(build.ENV["DEVELOPER_DIR"], str(default))
+
+    def test_explicit_empty_mac_sdk_cannot_resolve_to_the_checkout(self):
+        with patch.dict(os.environ, DEVELOPER_DIR=""):
+            with self.assertRaisesRegex(ValueError, "DEVELOPER_DIR"):
+                with release.native_environment("Mac"):
+                    self.fail("Empty SDK reached the builder")
+            self.assertEqual(os.environ["DEVELOPER_DIR"], "")
 
     def test_wrong_source_or_dirty_output_blocks_native_tools(self):
         with self.assertRaises(ValueError):
@@ -156,10 +184,10 @@ class PlaytestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ZIP changed"):
             release.attest(args)
 
-    def mac_stage(self, output):
+    def mac_stage(self, output, *, direct=False):
         stage = output / "stage"
         source = release.plan("Mac")
-        self.simulate(source["commands"][1], None)
+        self.simulate(source["commands"][1], None, direct=direct)
         output.mkdir()
 
         def simulate(command, **kwargs):
@@ -175,6 +203,37 @@ class PlaytestTests(unittest.TestCase):
         with patch.object(release, "entitlements", side_effect=[rights, release.SANDBOX]), \
              patch.object(subprocess, "run", side_effect=simulate):
             return release.stage(source, output)
+
+    def test_archive_directly_under_uat_output(self):
+        mac = self.mac_stage(self.output, direct=True)
+        self.assertEqual(mac["platform"], "Mac")
+        shutil.rmtree(self.archive)
+        win = release.plan("Win64")
+        self.simulate(win["commands"][1], None, direct=True)
+        windows = self.base / "windows"
+        windows.mkdir()
+        self.assertEqual(release.stage(win, windows)["platform"], "Win64")
+
+    def test_archive_ambiguity_rejected_before_staging(self):
+        for platform in ("Mac", "Win64"):
+            source = release.plan(platform)
+            for direct in (False, True):
+                self.simulate(source["commands"][1], None, direct=direct)
+            with self.assertRaisesRegex(ValueError, "exactly one"):
+                release.stage(source, self.output)
+            self.assertFalse(self.output.exists())
+            shutil.rmtree(self.archive)
+
+    def test_mac_links_must_stay_inside_the_app(self):
+        app = self.base / "app"
+        put(app / "framework/version")
+        link = app / "current"
+        link.symlink_to("framework/version")
+        release.check_files(app, "Mac")
+        link.unlink()
+        link.symlink_to("../source")
+        with self.assertRaisesRegex(ValueError, "External link"):
+            release.check_files(app, "Mac")
 
     def test_mac_stage_signs_copy_and_preserves_mode(self):
         receipt = self.mac_stage(self.output)
