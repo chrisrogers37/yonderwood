@@ -10,7 +10,7 @@ import json
 import math
 from pathlib import Path
 
-from homestead_walks import HATCH
+from homestead_walks import approach_hatch, climb_to_window
 from probe import check
 from world_reacts_walk import LOFT_OPEN, LOFT_SHUT, MOVING
 
@@ -90,14 +90,8 @@ def _freeze(w, wet=True):
     return w.option(3, 'Left', 12).close()
 
 
-def _loft(w):
-    # The loft window is W0. Bedroom shutters have no effect here.
-    w.go(-338, -2765).look(95, -3).key().wait(2.85).look(-97, -12)
-    return w.go(-82, -2650).look(90, -16)
-
-
 def _return(w):
-    w.go(-126, -2720).aim(HATCH).key().wait(2.85)
+    approach_hatch(w).key().wait(2.85)
     return w.go(-316, -2984).go(-530, -2984).go(-650, -2984).look(179, -4)
 
 
@@ -173,7 +167,8 @@ def storm_walk():
     path(w, MILL_PATH[:-1]).look(67, 5).wait(1).shot('mill', wheel_gain=(1e-7, 1), **LIVE)
     path(w, MILL_PATH[2::-1]).go(-4800, -1016).go(-3594, -766).route('home').go(*STEP)
     w.enter().look(27, -10).wait(.6).shot('cottage', inside=True, storm_roof=.85, **LIVE)
-    _loft(w).wait(.8).shot('open', shutter_starts=0, storm_roof=.85, **LOFT_VIEW, **LOFT_OPEN, **LIVE)
+    climb_to_window(w.go(-338, -2765)).wait(.8)
+    w.shot('open', shutter_starts=0, storm_roof=.85, **LOFT_VIEW, **LOFT_OPEN, **LIVE)
     w.key().wait(.28).shot('half', shutter_starts=1, **LOFT_VIEW, **MOVING, **LIVE)
     w.key('Escape').mark('paused', menu=0, storm_playing=0, storm_voices=1)
     w.wait(1.4).mark('held', menu=0, storm_playing=0, storm_voices=1)
@@ -279,7 +274,8 @@ def storm_mix(wet=True):
     w.do('mix', 'begin').mark('sync', **expected)
     for name in ('yard', 'open', 'closed', 'return'):
         if name == 'open':
-            _loft(w.at(-338, -2765))
+            # Keep the same approach tick as the continuous walk after the fixture.
+            climb_to_window(w.at(-338, -2765).go(-338, -2765))
         elif name == 'closed':
             w.key()
         elif name == 'return':

@@ -1,6 +1,6 @@
 """One continuous walk through the house, then repeatable daylight and dusk views."""
 
-from homestead_walks import BOTTOM, HATCH, TOP
+from homestead_walks import BOTTOM, TOP, approach_hatch, approach_window
 from interaction_ids import Aim
 from world_reacts_walk import CLOSE, LOFT_OPEN, LOFT_SHUT, OPEN_AGAIN
 
@@ -32,7 +32,7 @@ def comparisons(w):
         view('flue', -80, -1, z=344)
         view('ceiling', -125, 22, z=344)
         view('window', 90, -6, z=344)
-        w.go(-126, -2720).aim(HATCH).key().wait(2.85).mark(prefix + 'down', **BOTTOM)
+        approach_hatch(w).key().wait(2.85).mark(prefix + 'down', **BOTTOM)
     return w
 
 
@@ -53,10 +53,11 @@ def cottage_walk():
     for point in reversed(passage):
         w.go(*point)
     w.go(94, -2984).go(-316, -2984).go(-338, -2765).look(95, -3).key().wait(2.85)
-    w.mark('above', **TOP).go(-82, -2650).look(90, -16).wait(.6)
+    w.mark('above', **TOP)
+    approach_window(w).wait(.6)
     w.shot('shutter', z=344, hint=CLOSE, **LOFT_OPEN)
     w.key().wait(1).shot('closed', z=344, hint=OPEN_AGAIN, **LOFT_SHUT)
-    w.go(-126, -2720).aim(HATCH).mark('hatch', target=Aim.LeaveLoft)
+    approach_hatch(w).mark('hatch', target=Aim.LeaveLoft)
     w.do('pointer', .5, .5).key('LeftMouseButton').wait(2.85).mark('down', **BOTTOM)
     w.go(-316, -2984).go(-557, -2984).go(-557, -1970).go(-82, -1970).look(-90, 28)
     w.shot('outside_closed', inside=False, crossings=4, invites=0, **LOFT_SHUT)
@@ -69,7 +70,7 @@ def installed_cottage(w):
     """Check the normal front step, window and hatch through the installed shortcut."""
     w.key('H').enter().go(-338, -2765).look(95, -3).key().wait(2.85)
     w.look(-97, -12).wait(.55).shot('cottage_loft', hud=False, **TOP)
-    w.go(-82, -2650).look(90, -16).wait(.6).shot('cottage_open', hud=False, hint=CLOSE, **LOFT_OPEN)
+    approach_window(w).wait(.6).shot('cottage_open', hud=False, hint=CLOSE, **LOFT_OPEN)
     w.key().wait(1).shot('cottage_shut', hud=False, hint=OPEN_AGAIN, **LOFT_SHUT)
-    w.go(-126, -2720).aim(HATCH).do('pointer', .5, .5).key('LeftMouseButton')
+    approach_hatch(w).do('pointer', .5, .5).key('LeftMouseButton')
     return w.wait(2.85).mark('cottage_down', **BOTTOM).key('H')
